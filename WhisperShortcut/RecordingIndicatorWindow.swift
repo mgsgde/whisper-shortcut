@@ -90,6 +90,9 @@ final class RecordingIndicatorModel: ObservableObject {
   /// The status word next to the spinner / level bars. Names the mode ("Prompting", "Thinking")
   /// so Dictate and Dictate Prompt no longer both read "Listening"/"Transcribing".
   @Published var statusLabel = String(localized: "Listening")
+  /// True from the shortcut press until the microphone is actually recording. The bars stay
+  /// at rest and dim so the pill can appear before the first sample exists.
+  @Published var isPending = false
   /// `.recording` only: the CoreAudio name of the input device this recording actually uses
   /// (the chosen mic when connected, else the macOS default). Shown dim in the pill so a wrong
   /// headset is visible the moment recording starts. nil hides the suffix.
@@ -195,6 +198,7 @@ final class RecordingIndicatorModel: ObservableObject {
 
 private struct LevelBarsView: View {
   let levels: [CGFloat]
+  let isPending: Bool
 
   private enum Metrics {
     static let barWidth: CGFloat = 3
@@ -210,12 +214,16 @@ private struct LevelBarsView: View {
           .fill(Color.white)
           .frame(
             width: Metrics.barWidth,
-            height: Metrics.minHeight + levels[index] * (Metrics.maxHeight - Metrics.minHeight)
+            height: isPending
+              ? Metrics.minHeight
+              : Metrics.minHeight + levels[index] * (Metrics.maxHeight - Metrics.minHeight)
           )
       }
     }
     .frame(height: Metrics.maxHeight)
+    .opacity(isPending ? 0.35 : 1)
     .animation(.easeOut(duration: 0.1), value: levels)
+    .animation(.easeOut(duration: 0.12), value: isPending)
   }
 }
 
@@ -470,6 +478,7 @@ private struct QuickActionCardView: View {
   let templateChoiceIndex: Int
   let onChooseTemplate: (Int) -> Void
   let levels: [CGFloat]
+  let isPending: Bool
   @Binding var typedText: String
   let onSelect: (Int) -> Void
   let onSubmitTyped: () -> Void
@@ -860,7 +869,7 @@ private struct QuickActionCardView: View {
       PillCircleButton(
         symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
         accessibilityLabel: "Discard recording", action: onCancel)
-      LevelBarsView(levels: levels)
+      LevelBarsView(levels: levels, isPending: isPending)
       Text(footerLabel)
         .font(.system(size: 11, weight: .semibold))
         .foregroundColor(.white)
@@ -992,6 +1001,7 @@ struct RecordingIndicatorView: View {
           templateChoiceIndex: model.templateChoiceIndex,
           onChooseTemplate: onChooseTemplate,
           levels: model.levels,
+          isPending: model.isPending,
           typedText: $model.typedPrompt,
           onSelect: onQuickAction,
           onSubmitTyped: onSubmitTyped,
@@ -1016,7 +1026,7 @@ struct RecordingIndicatorView: View {
         PillCircleButton(
           symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
           accessibilityLabel: "Discard recording", action: onCancel)
-        LevelBarsView(levels: model.levels)
+        LevelBarsView(levels: model.levels, isPending: model.isPending)
         Text(model.statusLabel)
           .font(.system(size: 11, weight: .semibold))
           .foregroundColor(.white)
@@ -1303,6 +1313,8 @@ final class RecordingIndicatorManager {
   var onTypedPrompt: ((String) -> Void)?
 
   private(set) var isVisible = false
+  /// True while the recording pill is up for a press whose microphone is not hot yet.
+  var isPending: Bool { model.isPending }
 
   private let model = RecordingIndicatorModel()
   private var panel: RecordingIndicatorPanel?
@@ -1340,18 +1352,21 @@ final class RecordingIndicatorManager {
 
   // MARK: Phase transitions
 
-  func showRecording(label: String = String(localized: "Listening")) {
+  func showRecording(label: String = String(localized: "Listening"), pending: Bool = false) {
     if model.keyOwner == .speakingPill {
       releaseKeyFocus()
     }
     model.resetLevels()
+    model.isPending = pending
     model.statusLabel = label
     model.promptContext = []
     // The pill names the device this recording actually uses (the chosen mic when
     // connected, else the macOS default).
+    let deviceStart = ProcessInfo.processInfo.systemUptime
     model.inputDeviceName = MicrophoneSelection.activeInputDeviceName()
+    let deviceMs = Int((ProcessInfo.processInfo.systemUptime - deviceStart) * 1000)
     model.phase = .recording
-    orderFrontPanel()
+    orderFrontPanel(deviceMs: deviceMs, pending: pending)
   }
 
   /// Switches to the spinner. When the pill is already on screen (Dictate / Dictate
@@ -1429,6 +1444,7 @@ final class RecordingIndicatorManager {
   }
 
   func hide() {
+    model.isPending = false
     releaseKeyFocus()
     stopKeepingInFront()
     panel?.endDrag()
@@ -1625,9 +1641,10 @@ final class RecordingIndicatorManager {
   /// Otherwise the previous instance is closed and a new one is built: a reused NSPanel keeps a
   /// stale Space membership and can miss the active Space when the front app is in native full
   /// screen (pilot report 2026-11-24).
-  private func orderFrontPanel() {
+  private func orderFrontPanel(deviceMs: Int = 0, pending: Bool = false) {
     didAttemptSpaceRecovery = false
     let panel: RecordingIndicatorPanel
+    var panelMs = 0
     if let existing = self.panel, isVisible {
       panel = existing
       lastShowWasFresh = false
@@ -1642,26 +1659,33 @@ final class RecordingIndicatorManager {
         existing.orderOut(nil)
         existing.close()
       }
+      let panelStart = ProcessInfo.processInfo.systemUptime
       panel = makePanel()
+      panelMs = Int((ProcessInfo.processInfo.systemUptime - panelStart) * 1000)
       lastShowWasFresh = true
     }
     self.panel = panel
+    let screenStart = ProcessInfo.processInfo.systemUptime
     pillScreen = screenForNewPill()
+    let screenMs = Int((ProcessInfo.processInfo.systemUptime - screenStart) * 1000)
     position(panel)
-    panel.alphaValue = 0
+    // No fade-in: the pill has to be on screen at the press. Fade-out in `hide()` stays.
+    panel.alphaValue = 1
     // Re-applied on every show: the panel is reused, and anything that lowers its level once
     // (a stray `window.level = .floating` on the key window) would otherwise stick for good.
     panel.level = .statusBar
     panel.orderFrontRegardless()
+    if StartLatencyTrace.pressUptime != nil, !StartLatencyTrace.loggedOrderFront {
+      StartLatencyTrace.loggedOrderFront = true
+      let panelWord = lastShowWasFresh ? "built" : "reused"
+      DebugLogger.log(
+        "SPEED: PILL fn→orderFront=\(StartLatencyTrace.sinceMs())ms panel=\(panelWord) panelMs=\(panelMs) screenMs=\(screenMs) deviceMs=\(deviceMs) pending=\(pending)")
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
       self?.checkPillUncovered()
     }
     isVisible = true
     takeKeyFocusIfListed(panel)
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = Constants.fadeDuration
-      panel.animator().alphaValue = 1
-    }
     startKeepingInFront()
   }
 
@@ -2028,5 +2052,32 @@ extension AppState.ProcessingMode {
     case .splitting, .processingChunks, .merging:
       return isTTSContext ? String(localized: "Preparing") : String(localized: "Transcribing")
     }
+  }
+}
+
+/// Press-to-pill latency. `ProcessInfo.systemUptime` and `NSEvent.timestamp` share one clock.
+enum StartLatencyTrace {
+  /// Uptime of the Fn (or shortcut) press that started the current attempt. Nil when none is open.
+  static var pressUptime: TimeInterval?
+  /// The first `orderFront` after a press logs once; later phase changes on the same press do not.
+  static var loggedOrderFront = false
+
+  static func markPress(uptime: TimeInterval) {
+    pressUptime = uptime
+    loggedOrderFront = false
+  }
+
+  /// Carbon shortcuts have no Fn event. A press already stamped within the last second stands,
+  /// so a shortcut that follows an Fn edge does not restart the clock.
+  static func markPressIfMissing() {
+    let now = ProcessInfo.processInfo.systemUptime
+    if let pressUptime, now - pressUptime <= 1.0 { return }
+    markPress(uptime: now)
+  }
+
+  /// Milliseconds since `pressUptime`, or −1 when no press is open.
+  static func sinceMs() -> Int {
+    guard let pressUptime else { return -1 }
+    return Int((ProcessInfo.processInfo.systemUptime - pressUptime) * 1000)
   }
 }

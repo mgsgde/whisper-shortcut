@@ -119,6 +119,13 @@ final class FnDictationToggle {
   private func handleFlagsChanged(_ event: NSEvent) {
     guard event.keyCode == UInt16(kVK_Function) else { return }
     if event.modifierFlags.contains(.function) {
+      // Same uptime clock as NSEvent.timestamp. Stamp before any work so the pill trace
+      // starts at the key edge, not after the handler has already started a recording.
+      if Self.isEnabled {
+        StartLatencyTrace.markPress(uptime: event.timestamp)
+        let handlerMs = Int((ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000)
+        DebugLogger.log("SPEED: PILL fn→handler=\(handlerMs)ms")
+      }
       fnDown()
     } else {
       fnUp()
