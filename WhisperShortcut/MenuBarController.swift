@@ -109,6 +109,9 @@ class MenuBarController: NSObject {
 
   // MARK: - UI Components
   private var statusItem: NSStatusItem?
+  /// `updateUI` defers the menu rebuild to the next turn and coalesces repeats on this flag,
+  /// so the recording pill is ordered front before the status menu is rebuilt.
+  private var menuRefreshScheduled = false
   /// Rows the unfinished-setup gate hid, so it puts back exactly those once (and no others).
   private var hiddenBySetupGate: [NSMenuItem] = []
   private var blinkTimer: Timer?
@@ -837,6 +840,14 @@ class MenuBarController: NSObject {
 
   // MARK: - Recording Indicator
 
+  /// Label for the recording pill. Prompt keeps its own word; Dictate Live says "Live" once that
+  /// flag is set, and every other recording mode uses its own `pillLabel`.
+  private func recordingPillLabel(for mode: AppState.RecordingMode) -> String {
+    if mode == .prompt { return AppState.RecordingMode.prompt.pillLabel }
+    if recording?.isLiveDictation == true { return String(localized: "Live") }
+    return mode.pillLabel
+  }
+
   /// Keeps the floating bottom-center pill in sync with `presentedState`. It shows the
   /// recording pill for Dictate / Dictate Prompt, and the compact processing spinner
   /// for both those flows (handed off from recording) and Read Aloud / TTS synthesis
@@ -864,11 +875,10 @@ class MenuBarController: NSObject {
     switch presentedState {
     case .recording(.prompt):
       offerQuickActionsIfNeeded()
-      indicator.showRecording(label: AppState.RecordingMode.prompt.pillLabel)
+      indicator.showRecording(label: recordingPillLabel(for: .prompt), pending: false)
     case .recording(let mode) where mode != .liveMeeting:
       dismissQuickActions()
-      let label = recording?.isLiveDictation == true ? String(localized: "Live") : mode.pillLabel
-      indicator.showRecording(label: label)
+      indicator.showRecording(label: recordingPillLabel(for: mode), pending: false)
     case .processing(let mode):
       dismissQuickActions()
       // TTS has no recording phase, so summon the processing pill directly;
@@ -886,6 +896,9 @@ class MenuBarController: NSObject {
         indicator.showSpeaking(isPaused: ttsPlayback.isPaused, speed: ReadAloudPreferences.speed)
         indicator.updateProgress(
           position: ttsPlayback.position, duration: ttsPlayback.duration, received: ttsPlayback.received)
+      } else if recording != nil && recording?.captureStarted == false {
+        // A start is still waiting on the microphone. A feedback → idle transition in that gap
+        // used to hide the pill the press had just shown.
       } else {
         indicator.hide()
       }
@@ -1306,7 +1319,13 @@ class MenuBarController: NSObject {
   // MARK: - UI Updates (Single Method!)
   private func updateUI() {
     updateMenuBarIcon()
-    if let menu = statusItem?.menu { refreshMenu(menu) }
+    if !menuRefreshScheduled {
+      menuRefreshScheduled = true
+      DispatchQueue.main.async { [weak self] in
+        self?.menuRefreshScheduled = false
+        if let menu = self?.statusItem?.menu { self?.refreshMenu(menu) }
+      }
+    }
     updateBlinking()
   }
 
@@ -1454,6 +1473,13 @@ class MenuBarController: NSObject {
   /// Brings every state-dependent row of the status menu up to date. Runs on every `updateUI` and
   /// when the menu opens, so it is the one place that decides what the rows say.
   private func refreshMenu(_ menu: NSMenu) {
+    let refreshStart = ProcessInfo.processInfo.systemUptime
+    defer {
+      let refreshMs = (ProcessInfo.processInfo.systemUptime - refreshStart) * 1000
+      if refreshMs >= 5 {
+        DebugLogger.log("SPEED: MENU refresh=\(Int(refreshMs))ms")
+      }
+    }
     // Update status
     menu.item(withTag: MenuTag.status.rawValue)?.title = presentedStatusText
 
@@ -1792,6 +1818,8 @@ class MenuBarController: NSObject {
     rotation: ChunkedDictateRecorder.RotationPolicy = .standard,
     speakResult: Bool = false
   ) {
+    // Carbon shortcuts have no Fn event. An Fn press already stamped this second stands.
+    StartLatencyTrace.markPressIfMissing()
     // Set on every start, so a live recording whose start failed (mic permission denied) cannot
     // leave its short-pause cutting behind for the next normal Dictate.
     (audioRecorder as? ChunkedDictateRecorder)?.rotationPolicy = rotation
@@ -1817,6 +1845,32 @@ class MenuBarController: NSObject {
       recording?.templateChoices = templateChoices
       DebugLogger.log("DICTATION-TEMPLATE: \(template.displayName) started from its shortcut")
     }
+    // Dictate and Dictate Prompt, including a segment inside a meeting. A live meeting itself
+    // stays pill-less: it runs for an hour.
+    if mode == .transcription || mode == .prompt {
+      // The Dictate Prompt card appears at the press too, instead of the plain pill jumping to the card when the mic comes up.
+      if mode == .prompt { offerQuickActionsIfNeeded() }
+      RecordingIndicatorManager.shared.showRecording(
+        label: recordingPillLabel(for: mode), pending: true)
+      let pendingTraceJobID = recording?.traceJobID
+      let pendingRecordingID = recording?.id
+      DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+        guard let self else { return }
+        // traceJobID exists for Dictate and Dictate Prompt. A mode without one is matched by
+        // the recording's own id, so a later recording is not this start.
+        let stillThisStart: Bool
+        if let pendingTraceJobID {
+          stillThisStart = self.recording?.traceJobID == pendingTraceJobID || self.recording == nil
+        } else {
+          stillThisStart = self.recording?.id == pendingRecordingID || self.recording == nil
+        }
+        guard stillThisStart, self.recording?.captureStarted != true,
+          RecordingIndicatorManager.shared.isPending
+        else { return }
+        RecordingIndicatorManager.shared.hide()
+        DebugLogger.log("SPEED: PILL pending watchdog — mic not hot after 2s, pill hidden")
+      }
+    }
     audioRecorder.startRecording()
   }
 
@@ -1825,6 +1879,7 @@ class MenuBarController: NSObject {
     discardStreamingSession()  // a Dictate Live session must not outlive a start that never began
     clipboardManager.discardRestorePoint()
     _ = audioRecorder.stopRecording()
+    RecordingIndicatorManager.shared.hide()
   }
 
   private func handleStopRecordingResult(_ didStop: Bool) {
@@ -4807,6 +4862,7 @@ class MenuBarController: NSObject {
 extension MenuBarController: AudioRecorderDelegate {
   func audioRecorderDidBeginRecording() {
     guard var intent = recording, !intent.captureStarted else { return }
+    DebugLogger.log("SPEED: PILL fn→micHot=\(StartLatencyTrace.sinceMs())ms")
     intent.captureStarted = true
     recording = intent
     switch intent.target {
@@ -5146,6 +5202,7 @@ extension MenuBarController: AudioRecorderDelegate {
     // A meeting owns `appState`; a failed segment shows its popup only.
     let meetingOwnsState = isLiveMeetingActive
     recording = nil
+    RecordingIndicatorManager.shared.hide()
     clipboardManager.discardRestorePoint()
     dismissQuickActions()
     let errorCode = (error as NSError).code

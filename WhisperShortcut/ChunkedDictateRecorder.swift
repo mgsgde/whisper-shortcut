@@ -168,6 +168,8 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
 
   private var meteringTimer: Timer?
   private var meteringTickCount = 0
+  /// One `SPEED: PILL fn→firstAudio` line per session, on the first sample above digital silence.
+  private var loggedFirstAudio = false
   private var peakPowerDuringRecording: Float = -160
   /// Peak within the current chunk only; reset at rotation. Lets consumers skip
   /// transcribing fully-silent chunks.
@@ -300,6 +302,7 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
     lastTwoMeterSamples = (-160, -160)
     meterSampleCount = 0
     meteringTickCount = 0
+    loggedFirstAudio = false
     consecutiveSilenceSamples = 0
     noiseFloorDB = nil
     lastRecordingWasSilent = false
@@ -403,6 +406,11 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
     let power = recorder.averagePower(forChannel: 0)
     if power > peakPowerDuringRecording { peakPowerDuringRecording = power }
     if power > peakPowerDuringChunk { peakPowerDuringChunk = power }
+    // Digital silence sits at or below −100 dB; the first sample above that is real audio.
+    if !loggedFirstAudio, peakPowerDuringRecording > -100 {
+      loggedFirstAudio = true
+      DebugLogger.logAudio("SPEED: PILL fn→firstAudio=\(StartLatencyTrace.sinceMs())ms")
+    }
     onLevelSample?(power)
 
     meteringTickCount += 1
