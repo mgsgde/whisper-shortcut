@@ -49,6 +49,16 @@ whether the PR gets merged. The short version, in case your tool does not open i
   run the onboarding there; drive and screenshot it with `WS_PROFILE=<name>` and the
   `run-whisper-shortcut` driver. A plain sidecar shares the Dev build's settings and data: never
   change anything in one. Details: `.agents/skills/run-whisper-shortcut/SKILL.md` → "Test profiles".
+- **One Xcode run per Mac, and it shares the machine.** Every build and test goes through
+  `scripts/lib/build-lock.sh` (`run-tests.sh`, `rebuild-and-restart.sh`, the benchmark and
+  replay scripts, the release jobs; a bare `xcodebuild build|test|archive` hits the
+  `~/.local/bin/xcodebuild` shim and is refused while the lock is held). Since 2026-11-29 the lock
+  also takes the whole `heavy` pool of `machine-slot` (`~/.local/bin/machine-slot`, source and
+  docs in `~/sabaki.dance.v3/scripts/machine-slot.sh` / `docs/machine-slot.md`), shared with
+  sabaki.dance's checks and sabaki.vault's Gradle. A run that prints `waiting` is queued, not
+  hung: start it with `run_in_background`, never retry in a loop, never bypass with
+  `XCODEBUILD_SHIM_DISABLE` / `MACHINE_SLOT=off` to get ahead. `machine-slot status` shows who
+  holds the machine. Exit 75 means busy, not failed.
 - **Never pipe a command whose exit code decides something.** `bash scripts/run-tests.sh | tail`
   reports `tail`'s status. Redirect to a file and read it, or set `pipefail`. Test output is
   quoted verbatim in the report — never summarised, never `| tail`.
