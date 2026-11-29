@@ -70,8 +70,14 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
 
   /// Same read as `read()`, plus why it failed and whether a window image is still allowed.
   /// A password field or password manager is not an image fallback.
-  static func readResult() -> ReadResult {
-    let frontmost = NSWorkspace.shared.frontmostApplication
+  ///
+  /// `frontmostPID`: the app that was in front when the shortcut was pressed, captured on the main
+  /// actor before any of our UI showed. The read asks that app for its focused element rather than
+  /// the system-wide one, so our own card taking key status cannot change the answer. Nil falls
+  /// back to the app in front right now.
+  static func readResult(frontmostPID: pid_t? = nil) -> ReadResult {
+    let frontmost = frontmostPID.flatMap { NSRunningApplication(processIdentifier: $0) }
+      ?? NSWorkspace.shared.frontmostApplication
     let bundleID = frontmost?.bundleIdentifier
     if let bundleID, let ownBundleID = Bundle.main.bundleIdentifier, bundleID == ownBundleID {
       return ReadResult(snapshot: nil, bundleID: bundleID, reason: "own app", allowsWindowImage: true)
@@ -83,10 +89,21 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
       return ReadResult(snapshot: nil, bundleID: bundleID, reason: "secure input", allowsWindowImage: false)
     }
 
-    let systemWide = AXUIElementCreateSystemWide()
-    AXUIElementSetMessagingTimeout(systemWide, 0.15)
-    guard let element = focusedElement(from: systemWide) else {
+    let root: AXUIElement
+    if let pid = frontmost?.processIdentifier {
+      root = AXUIElementCreateApplication(pid)
+    } else {
+      root = AXUIElementCreateSystemWide()
+    }
+    AXUIElementSetMessagingTimeout(root, 0.15)
+    guard let element = focusedElement(from: root) else {
       return ReadResult(snapshot: nil, bundleID: bundleID, reason: "no focused element", allowsWindowImage: true)
+    }
+    // Our own panel answered: whatever the user had focused is unknown, so a window image is not
+    // allowed (it could be a password field).
+    var elementPID: pid_t = 0
+    if AXUIElementGetPid(element, &elementPID) == .success, elementPID == getpid() {
+      return ReadResult(snapshot: nil, bundleID: bundleID, reason: "own process answered", allowsWindowImage: false)
     }
     AXUIElementSetMessagingTimeout(element, 0.15)
     if copyAttribute(element, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole as String {

@@ -1014,6 +1014,8 @@ class MenuBarController: NSObject {
     let fromClipboard = AppConstants.dictatePromptUsesScreenshotSelection
     Task { @MainActor [weak self] in
       let text = await capture.value()
+      // The card takes key status when this returns, so the focused-field AX read must be over.
+      await capture.waitForFieldRead()
       // A later recording has its own capture; this answer belongs to the one that asked.
       guard let self, self.recording?.promptSelection === capture else { return }
       RecordingIndicatorManager.shared.updateQuickActionContext(
@@ -3260,6 +3262,8 @@ class MenuBarController: NSObject {
     forgetLastLiveInsertion()
     let ownWindowAtStart = Self.ownFocusedTextWindowNumber()
     let speechService = self.speechService
+    // A delayed restore from the previous Dictate would otherwise rewrite the clipboard mid-session.
+    pasteGeneration += 1
     liveClipboardSnapshot = Self.restoreClipboardEnabled ? clipboardManager.snapshot() : nil
     livePiecesUsedPasteboard = false
     let punctuationMode = PunctuationMode.effective(
@@ -4307,12 +4311,14 @@ class MenuBarController: NSObject {
     // Opt-in: field text and the window picture are both off by default. Read on the main actor.
     let sendsField = DictationPreferences.promptSendsFocusedFieldTextEnabled
     let sendsWindow = DictationPreferences.screenshotInPromptModeEnabled
+    // The app in front now, before the card or any other window of ours shows.
+    let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
     if !sendsField && !sendsWindow {
       DebugLogger.log("PROMPT-CONTEXT: field text and front window both off, field not read")
       selection.resolveField(nil)
     } else {
       Task.detached(priority: .userInitiated) {
-        let result = FocusedFieldSnapshot.readResult()
+        let result = FocusedFieldSnapshot.readResult(frontmostPID: frontmostPID)
         if !sendsField {
           // Read only for the password-field / password-manager check; the text is dropped here.
           DebugLogger.log(
@@ -4432,6 +4438,8 @@ class MenuBarController: NSObject {
   /// `noteSelectionCopy` on a newer job's restore point.
   @MainActor
   private func copySelection(logPrefix: String, watchLateCopy: Bool = false) async -> SelectionCopyResult {
+    // The speaking pill or card may hold key: the ⌘C would land in our own panel.
+    await RecordingIndicatorManager.shared.releaseKeyFocusAndWait(logPrefix: logPrefix)
     let before = NSPasteboard.general.changeCount
     let copyStarted = Date()
     DebugLogger.log("\(logPrefix): Posting synthetic Cmd+C; before changeCount = \(before)")
@@ -4580,6 +4588,9 @@ class MenuBarController: NSObject {
   /// back after the synthetic ⌘V. No-op unless the user turned the setting on.
   private func captureClipboardRestorePointIfEnabled() {
     guard Self.restoreClipboardEnabled else { return }
+    // A restore still pending from an auto-paste a moment ago must not act on this job's ⌘C:
+    // its `.discard` would drop the restore point this job now relies on. The old point stays.
+    pasteGeneration += 1
     clipboardManager.captureRestorePointIfNeeded()
   }
 
