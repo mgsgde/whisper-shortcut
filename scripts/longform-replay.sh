@@ -32,6 +32,8 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
+# shellcheck source=lib/build-lock.sh
+source "$ROOT/scripts/lib/build-lock.sh"
 
 MODEL="parakeet-ultra"
 DIR=""
@@ -85,7 +87,7 @@ OUT="$ROOT/build/longform-replay"
 CONFIG="$OUT/config.json"
 LOG="$OUT/xcodebuild.log"
 mkdir -p "$OUT"
-trap 'rm -f "$CONFIG"' EXIT
+trap 'release_build_lock; rm -f "$CONFIG"' EXIT
 
 rm -f "$OUT"/*.wav "$OUT"/*.pieces.log "$OUT"/*.meta.json
 cp "${WAVS[@]}" "$OUT"/
@@ -121,12 +123,15 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
+# Heavy local-model test run: one Xcode run per Mac + machine-slot.
+if [[ "${CI:-}" != "true" ]]; then lock_rc=0; acquire_build_lock || lock_rc=$?; [[ "$lock_rc" -eq 0 ]] || exit "$lock_rc"; fi
 xcodebuild test -scheme WhisperShortcut-AppStore -testPlan WhisperShortcut-AppStore \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData-tests \
   -skipPackagePluginValidation -skipMacroValidation -parallel-testing-enabled NO \
   -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1800 \
   '-only-testing:WhisperShortcutTests/LongformSeamReplayTests/replay()' > "$LOG" 2>&1
 STATUS=$?
+release_build_lock
 
 LOG="$LOG" OUT="$OUT" OUT_FILE="$OUT_FILE" python3 - <<'PY'
 import os, sys

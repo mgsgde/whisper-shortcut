@@ -24,6 +24,8 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
+# shellcheck source=lib/build-lock.sh
+source "$ROOT/scripts/lib/build-lock.sh"
 
 MODEL="parakeet-ultra"
 VOICES="Anna,Eddy (German (Germany))"
@@ -47,7 +49,7 @@ OUT="$ROOT/build/dictation-benchmark"
 CONFIG="$OUT/config.json"
 LOG="$OUT/xcodebuild.log"
 mkdir -p "$OUT"
-trap 'rm -f "$CONFIG"' EXIT
+trap 'release_build_lock; rm -f "$CONFIG"' EXIT
 
 if [ -z "$REAL_AUDIO" ]; then
   DEFAULT_REAL="$ROOT/../business/pilot-praxis/benchmark-audio/magnus"
@@ -83,11 +85,14 @@ if ! grep -q '"kind"' "$CONFIG"; then
   exit 2
 fi
 
+# Heavy local-model test run: one Xcode run per Mac + machine-slot.
+if [[ "${CI:-}" != "true" ]]; then lock_rc=0; acquire_build_lock || lock_rc=$?; [[ "$lock_rc" -eq 0 ]] || exit "$lock_rc"; fi
 xcodebuild test -scheme WhisperShortcut-AppStore -testPlan WhisperShortcut-AppStore \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData-tests \
   -skipPackagePluginValidation -skipMacroValidation -parallel-testing-enabled NO \
   '-only-testing:WhisperShortcutTests/DictationBenchmarkTests/benchmark()' > "$LOG" 2>&1
 STATUS=$?
+release_build_lock
 
 LOG="$LOG" OUT="$OUT" ROOT="$ROOT" UPDATE="$UPDATE" python3 - <<'PY'
 import json, os, sys
