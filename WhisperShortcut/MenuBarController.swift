@@ -840,6 +840,14 @@ class MenuBarController: NSObject {
 
   // MARK: - Recording Indicator
 
+  /// Label for the recording pill. Prompt keeps its own word; Dictate Live says "Live" once that
+  /// flag is set, and every other recording mode uses its own `pillLabel`.
+  private func recordingPillLabel(for mode: AppState.RecordingMode) -> String {
+    if mode == .prompt { return AppState.RecordingMode.prompt.pillLabel }
+    if recording?.isLiveDictation == true { return String(localized: "Live") }
+    return mode.pillLabel
+  }
+
   /// Keeps the floating bottom-center pill in sync with `presentedState`. It shows the
   /// recording pill for Dictate / Dictate Prompt, and the compact processing spinner
   /// for both those flows (handed off from recording) and Read Aloud / TTS synthesis
@@ -853,14 +861,6 @@ class MenuBarController: NSObject {
   /// work is not feedback but furniture. A Dictate / Dictate Prompt segment *inside* a meeting does
   /// show it, via `presentedState` — it is as short-lived as any other dictation, and it was the one
   /// recording in the app with no on-screen trace at all.
-  /// Label for the recording pill. Prompt keeps its own word; Dictate Live says "Live" once that
-  /// flag is set, and every other recording mode uses its own `pillLabel`.
-  private func recordingPillLabel(for mode: AppState.RecordingMode) -> String {
-    if mode == .prompt { return AppState.RecordingMode.prompt.pillLabel }
-    if recording?.isLiveDictation == true { return String(localized: "Live") }
-    return mode.pillLabel
-  }
-
   private func updateRecordingIndicator() {
     let indicator = RecordingIndicatorManager.shared
     // A segment's transcription is deliberately non-cancellable (cancelling would reach into the
@@ -1848,6 +1848,8 @@ class MenuBarController: NSObject {
     // Dictate and Dictate Prompt, including a segment inside a meeting. A live meeting itself
     // stays pill-less: it runs for an hour.
     if mode == .transcription || mode == .prompt {
+      // The Dictate Prompt card appears at the press too, instead of the plain pill jumping to the card when the mic comes up.
+      if mode == .prompt { offerQuickActionsIfNeeded() }
       RecordingIndicatorManager.shared.showRecording(
         label: recordingPillLabel(for: mode), pending: true)
       let pendingTraceJobID = recording?.traceJobID
