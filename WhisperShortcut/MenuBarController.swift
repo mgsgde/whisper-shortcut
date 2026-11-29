@@ -4361,7 +4361,9 @@ class MenuBarController: NSObject {
   /// accepts below its 0.6 similarity floor ("Lasse" for "Lasègue").
   @objc internal func addSelectionToGlossary() {
     guard AccessibilityPermissionManager.checkPermissionForPromptUsage(for: .glossary) else { return }
-    captureClipboardRestorePointIfEnabled()
+    // A Dictate Prompt job may already hold the restore point; on "nothing selected" only a point
+    // taken here is dropped, never that job's.
+    let ownsRestorePoint = captureClipboardRestorePointIfEnabled()
 
     Task { @MainActor in
       switch await self.copySelection(logPrefix: "GLOSSARY") {
@@ -4384,7 +4386,7 @@ class MenuBarController: NSObject {
         }
       case .editorLineCopy, .nothing:
         DebugLogger.log("GLOSSARY: Nothing copied — no selection to add")
-        self.clipboardManager.discardRestorePoint()
+        if ownsRestorePoint { self.clipboardManager.discardRestorePoint() }
         PopupNotificationWindow.showInfo(
           "Select the correctly spelled term first, then press the shortcut again.",
           title: "Nothing Selected")
@@ -4506,7 +4508,8 @@ class MenuBarController: NSObject {
       guard DictatePromptSelectionDecision.copyProducedSelection(
         changeCountBefore: changeCountBefore, changeCountAfter: after)
       else { continue }
-      clipboardManager.noteSelectionCopy(atChangeCount: after)
+      // Log only: any pasteboard change in the window (the user's own copy, another job's ⌘C)
+      // would otherwise be recorded as this job's selection copy.
       let elapsedMs = Int(Date().timeIntervalSince(copyStarted) * 1000)
       DebugLogger.logWarning(
         "\(logPrefix): ⌘C copy arrived late after \(elapsedMs) ms (deadline 500 ms) — treated as compose")
@@ -4586,12 +4589,15 @@ class MenuBarController: NSObject {
 
   /// Non-destructive paste: remembers the current clipboard so `autoPasteIfEnabled()` can put it
   /// back after the synthetic ⌘V. No-op unless the user turned the setting on.
-  private func captureClipboardRestorePointIfEnabled() {
-    guard Self.restoreClipboardEnabled else { return }
+  /// - Returns: `true` when this job took the restore point; `false` when it is disabled or an
+  ///   in-flight job already holds one (only that job may discard it).
+  @discardableResult
+  private func captureClipboardRestorePointIfEnabled() -> Bool {
+    guard Self.restoreClipboardEnabled else { return false }
     // A restore still pending from an auto-paste a moment ago must not act on this job's ⌘C:
     // its `.discard` would drop the restore point this job now relies on. The old point stays.
     pasteGeneration += 1
-    clipboardManager.captureRestorePointIfNeeded()
+    return clipboardManager.captureRestorePointIfNeeded()
   }
 
   private static var restoreClipboardEnabled: Bool {

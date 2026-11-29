@@ -132,9 +132,13 @@ class ClipboardManager {
   /// Remembers the current contents for a later `restorePendingSnapshot()`, unless this job
   /// already captured a restore point (Dictate Prompt clobbers the pasteboard twice: once
   /// with the synthetic ⌘C, once with the result — only the first snapshot is the user's).
-  func captureRestorePointIfNeeded() {
-    guard pendingRestore == nil else { return }
+  /// - Returns: `true` when this call took the snapshot, `false` when a restore point was already
+  ///   held (it belongs to another job, which alone may discard it).
+  @discardableResult
+  func captureRestorePointIfNeeded() -> Bool {
+    guard pendingRestore == nil else { return false }
     pendingRestore = snapshot()
+    return true
   }
 
   /// Records that `changeCount` is the pasteboard state the job's selection copy produced, so the
