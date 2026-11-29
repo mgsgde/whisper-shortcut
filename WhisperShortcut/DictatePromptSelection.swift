@@ -355,6 +355,11 @@ final class DictatePromptSelectionCapture: @unchecked Sendable {
     waiter.continuation.resume(returning: FieldSlot(snapshot: nil, allowsWindowImage: false))
   }
 
+  /// Suspends until the focused-field read has finished (or `timeout`, so it never hangs).
+  func waitForFieldRead(timeout: Duration = .milliseconds(400)) async {
+    _ = await fieldSlot(timeout: timeout)
+  }
+
   /// The selected text, or nil for "nothing selected — compose". Suspends only while the copy poll
   /// is still running, which always ends within `pollDeadline`.
   func value() async -> String? {

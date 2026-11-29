@@ -1467,8 +1467,9 @@ final class RecordingIndicatorManager {
   }
 
   /// Grows the pill into the Dictate Prompt card. `preselectIndex` highlights that entry (the
-  /// last one run) so ↩ repeats it; nil highlights nothing. The field takes
-  /// keyboard focus either way, so the user can type right away. `templateName`: the dictation template
+  /// last one run) so ↩ repeats it; nil highlights nothing. The field takes keyboard focus
+  /// right away, except while the ⌘C capture is pending (`.reading`): then focus is deferred
+  /// to `updateQuickActionContext`, so the copy reaches the user's app. `templateName`: the dictation template
   /// bound to the app underneath; the card then shows even with no quick actions, so the header can
   /// say what stopping does. `templateChoices`: with two or more, the card opens the template
   /// picker on `templateChoiceIndex`, whose name `templateName` must be.
@@ -1517,6 +1518,7 @@ final class RecordingIndicatorManager {
     {
       model.quickActionIndex = nil
     }
+    if isVisible, let panel { takeKeyFocusIfListed(panel) }
   }
 
   /// Cycles entries and the field below them: ↓ from the field lands on the first entry, ↑ on
@@ -1572,7 +1574,13 @@ final class RecordingIndicatorManager {
   private var keyFocusReturnApp: NSRunningApplication?
 
   private func takeKeyFocusIfListed(_ panel: RecordingIndicatorPanel) {
-    guard model.keyOwner == .card, !panel.acceptsKeyInput else { return }
+    // isKeyWindow, not acceptsKeyInput: that stays true after a click into another app.
+    guard model.keyOwner == .card, !(panel.acceptsKeyInput && panel.isKeyWindow) else { return }
+    // The synthetic ⌘C must reach the user's app, not the card: claim only once the capture settled.
+    if model.quickActionContext == .reading {
+      DebugLogger.log("QUICK-ACTIONS: key focus deferred until the selection copy settles")
+      return
+    }
     claimKeyFocus(panel)
   }
 
@@ -1591,6 +1599,20 @@ final class RecordingIndicatorManager {
     keyFocusReturnApp = NSWorkspace.shared.frontmostApplication
     panel.acceptsKeyInput = true
     panel.makeKey()
+  }
+
+  /// Before a synthetic ⌘C: gives up key status the panel holds (speaking pill, card), then waits
+  /// until the window server agrees, so the copy reaches the user's app. At most 150 ms.
+  @MainActor
+  func releaseKeyFocusAndWait(logPrefix: String) async {
+    guard let panel, panel.acceptsKeyInput || panel.isKeyWindow else { return }
+    let start = Date()
+    releaseKeyFocus()
+    while panel.isKeyWindow, Date().timeIntervalSince(start) < 0.15 {
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+    let ms = Int(Date().timeIntervalSince(start) * 1000)
+    DebugLogger.log("\(logPrefix): Released pill key focus before ⌘C (\(ms) ms, stillKey=\(panel.isKeyWindow))")
   }
 
   private func releaseKeyFocus() {
