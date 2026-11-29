@@ -1147,6 +1147,8 @@ private final class RecordingIndicatorPanel: NSPanel {
   var onSpeakingKey: ((NSEvent) -> Bool)?
   /// A click landed on the pill. The event is still delivered afterwards.
   var onMouseDown: (() -> Void)?
+  /// The panel became the key window (by claim or by a click into it).
+  var onBecomeKey: (() -> Void)?
   /// Whether a drag may move the pill right now (not while the Read Aloud scrubber needs it).
   var canDrag: (() -> Bool)?
   /// The user let go after moving the pill.
@@ -1155,6 +1157,11 @@ private final class RecordingIndicatorPanel: NSPanel {
   private var isDragging = false
   override var canBecomeKey: Bool { acceptsKeyInput }
   override var canBecomeMain: Bool { false }
+
+  override func becomeKey() {
+    super.becomeKey()
+    onBecomeKey?()
+  }
 
   /// Moves the pill by hand. The first few points of travel still belong to the click, so a
   /// button press is unaffected; past that, the button gets a release far outside it (so it does
@@ -1404,14 +1411,25 @@ final class RecordingIndicatorManager {
     if isVisible, let panel {
       if phaseChanged {
         position(panel)
-        takeKeyFocusForSpeaking(panel)
+        autoClaimSpeakingKeyFocus(panel)
       }
     } else {
       orderFrontPanel()
       if phaseChanged, let panel {
-        takeKeyFocusForSpeaking(panel)
+        autoClaimSpeakingKeyFocus(panel)
       }
     }
+  }
+
+  /// Whether this Read Aloud session already took key focus on its own. The pill claims once, when
+  /// the utterance starts; coming back from a dictation that ran meanwhile must not steal the
+  /// user's typing again (a click on the pill may still claim). Reset by `hide()`.
+  private var speakingKeyAutoClaimed = false
+
+  private func autoClaimSpeakingKeyFocus(_ panel: RecordingIndicatorPanel) {
+    guard !speakingKeyAutoClaimed else { return }
+    speakingKeyAutoClaimed = true
+    takeKeyFocusForSpeaking(panel)
   }
 
   /// Feeds the scrubber. Ignored while the user is dragging it, so the knob follows the mouse.
@@ -1445,6 +1463,7 @@ final class RecordingIndicatorManager {
 
   func hide() {
     model.isPending = false
+    speakingKeyAutoClaimed = false
     releaseKeyFocus()
     stopKeepingInFront()
     panel?.endDrag()
@@ -1621,7 +1640,11 @@ final class RecordingIndicatorManager {
     panel.acceptsKeyInput = false
     panel.resignKey()
     // Only hand focus back if the user didn't move on to another app meanwhile.
-    if hadKey, let app = keyFocusReturnApp, app == NSWorkspace.shared.frontmostApplication {
+    // Fall back to the app in front now when none was recorded (never our own).
+    let front = NSWorkspace.shared.frontmostApplication
+    let target = keyFocusReturnApp
+      ?? (front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front)
+    if hadKey, let app = target, app == front {
       app.activate()
     }
     keyFocusReturnApp = nil
@@ -1630,12 +1653,29 @@ final class RecordingIndicatorManager {
   /// A key the Read Aloud pill does not handle belongs to the app the user is typing in: after
   /// focus is handed back, the same key is posted again so it is not lost. Needs Accessibility
   /// (the App Store build usually lacks it); without it the key is dropped as before.
-  private static func forwardToFrontApp(_ event: NSEvent) {
+  private func forwardToFrontApp(_ event: NSEvent) {
     guard AXIsProcessTrusted(), let cgEvent = event.cgEvent?.copy() else { return }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-      cgEvent.post(tap: .cghidEventTap)
+    forwardQueue.append(cgEvent)
+    guard forwardTask == nil else { return }
+    forwardTask = Task { @MainActor [weak self] in
+      // Repost once the panel has really given up key status (the first post would hit our own
+      // still-key panel and be dropped); a short settle lets the user's app take over.
+      let start = Date()
+      try? await Task.sleep(for: .milliseconds(20))
+      while let panel = self?.panel, panel.isKeyWindow, Date().timeIntervalSince(start) < 0.15 {
+        try? await Task.sleep(for: .milliseconds(10))
+      }
+      guard let self else { return }
+      // Keys that arrived meanwhile go out in the order they were typed.
+      let events = self.forwardQueue
+      self.forwardQueue = []
+      self.forwardTask = nil
+      for event in events { event.post(tap: .cghidEventTap) }
     }
   }
+
+  private var forwardQueue: [CGEvent] = []
+  private var forwardTask: Task<Void, Never>?
 
   private func submitTyped() {
     let text = typedPrompt
@@ -1748,10 +1788,12 @@ final class RecordingIndicatorManager {
     if !panel.isOnActiveSpace, !didAttemptSpaceRecovery {
       didAttemptSpaceRecovery = true
       DebugLogger.log("PILL: not on active Space — recovering")
+      // Re-claim only if the panel held key before: the user may have clicked into their app.
+      let wasKey = panel.isKeyWindow
       panel.orderOut(nil)
       panel.collectionBehavior = Constants.panelCollectionBehavior
       panel.orderFrontRegardless()
-      if panel.acceptsKeyInput { panel.makeKey() }
+      if wasKey, panel.acceptsKeyInput { panel.makeKey() }
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak panel] in
         guard let panel else { return }
         let occluded = !panel.occlusionState.contains(.visible)
@@ -1904,6 +1946,14 @@ final class RecordingIndicatorManager {
       self.saveAnchor(of: panel)
       self.position(panel)
     }
+    panel.onBecomeKey = { [weak self] in
+      // The user may have moved to another app and back into the card; the app in front now is
+      // where release must hand focus to (the panel never activates our own app).
+      guard let front = NSWorkspace.shared.frontmostApplication,
+        front.processIdentifier != ProcessInfo.processInfo.processIdentifier
+      else { return }
+      self?.keyFocusReturnApp = front
+    }
     panel.onMouseDown = { [weak self] in
       guard let self, let panel = self.panel else { return }
       self.takeKeyFocusForSpeaking(panel)
@@ -1919,7 +1969,7 @@ final class RecordingIndicatorManager {
       let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
       if modifiers.contains(.command) {
         self.releaseKeyFocus()
-        Self.forwardToFrontApp(event)
+        self.forwardToFrontApp(event)
         DebugLogger.log("READ-ALOUD-KEYS: ⌘ shortcut, focus returned")
         return true
       }
@@ -1955,7 +2005,7 @@ final class RecordingIndicatorManager {
         }
       }
       self.releaseKeyFocus()
-      Self.forwardToFrontApp(event)
+      self.forwardToFrontApp(event)
       DebugLogger.log("READ-ALOUD-KEYS: Unhandled key, focus returned")
       return true
     }
