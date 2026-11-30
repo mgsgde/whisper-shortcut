@@ -119,6 +119,20 @@ struct MCPClientInstallerTests {
     }
   }
 
+  @Test("Stale-token repair access: bookmark, direct, skip")
+  func staleRepairAccess() {
+    for client in MCPClient.allCases {
+      #expect(MCPClientInstaller.staleRepairAccess(client: client, hasBookmark: true, fileReachable: true) == .bookmark)
+      #expect(MCPClientInstaller.staleRepairAccess(client: client, hasBookmark: true, fileReachable: false) == .bookmark)
+    }
+    #expect(MCPClientInstaller.staleRepairAccess(client: .claudeCode, hasBookmark: false, fileReachable: true) == .skip)
+    #expect(MCPClientInstaller.staleRepairAccess(client: .claudeCode, hasBookmark: false, fileReachable: false) == .skip)
+    for client in [MCPClient.claudeDesktop, .codex] {
+      #expect(MCPClientInstaller.staleRepairAccess(client: client, hasBookmark: false, fileReachable: true) == .direct)
+      #expect(MCPClientInstaller.staleRepairAccess(client: client, hasBookmark: false, fileReachable: false) == .skip)
+    }
+  }
+
   @Test("Codex: append to nil and empty")
   func codexEmpty() {
     #expect(MCPClientInstaller.mergeCodex(existing: nil, serverName: name, url: url, token: token) == codexBlock)
