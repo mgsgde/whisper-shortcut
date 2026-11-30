@@ -96,10 +96,18 @@ struct ChatAgentRunnerTests {
     #expect(result.records.map(\.name) == ["fake_lookup"])
     #expect(result.records.first?.resultJSON.contains("C42") == true)
     // Second request carries the model's call turn and the tool response turn.
+    // No `.modelTurn` was yielded, so the call is still rebuilt from name and args.
     let second = provider.requests[1].contents
     #expect(second.count == 3)
+    let modelParts = (second[1]["parts"] as? [[String: Any]]) ?? []
+    #expect(modelParts.count == 1)
+    let fc = modelParts.first?["functionCall"] as? [String: Any]
+    #expect(fc?["name"] as? String == "fake_lookup")
+    #expect(fc?["id"] == nil)
     let responsePart = (second[2]["parts"] as? [[String: Any]])?.first
     #expect(responsePart?["functionResponse"] != nil)
+    let fr = responsePart?["functionResponse"] as? [String: Any]
+    #expect(fr?["id"] == nil)
   }
 
   @Test("The round cap ends with a tool-less final round and reports exhaustion")
@@ -163,6 +171,10 @@ struct ChatAgentRunnerTests {
     let result = try await runner.run(contents: [["role": "user", "parts": [["text": "slot?"]]]])
     #expect(result.text.contains("Let me check."))
     #expect(result.finalRoundText == "Thursday 3 pm works.")
+    // Without a model turn, the narration is still inserted in front of the rebuilt call.
+    let modelParts = (provider.requests[1].contents[1]["parts"] as? [[String: Any]]) ?? []
+    #expect(modelParts.first?["text"] as? String == "Let me check.")
+    #expect((modelParts.dropFirst().first?["functionCall"] as? [String: Any])?["name"] as? String == "fake_lookup")
   }
 
   @Test("A denied approval never runs the tool and tells the model")
@@ -321,5 +333,40 @@ struct ChatAgentRunnerTests {
     #expect(asked == 1)
     #expect(ranCount == 2)
     #expect(result.text == "Done.")
+  }
+
+  @Test("A Gemini model turn is echoed verbatim and function responses keep call ids")
+  func geminiModelTurnEchoedVerbatim() async throws {
+    let modelParts: [[String: Any]] = [
+      ["text": "Checking three.", "thoughtSignature": "sig-text"],
+      ["functionCall": ["name": "fake_lookup", "args": ["q": "1"], "id": "a"]],
+      ["functionCall": ["name": "fake_lookup", "args": ["q": "2"], "id": "b"]],
+      ["functionCall": ["name": "fake_lookup", "args": ["q": "3"], "id": "c"]],
+    ]
+    let provider = ScriptedProvider([
+      [
+        .textDelta("Checking three."),
+        .modelTurn(parts: modelParts),
+        .functionCall(name: "fake_lookup", args: ["q": "1"], thoughtSignature: nil),
+        .functionCall(name: "fake_lookup", args: ["q": "2"], thoughtSignature: nil),
+        .functionCall(name: "fake_lookup", args: ["q": "3"], thoughtSignature: nil),
+        .finished(sources: [], supports: [], finishReason: "STOP"),
+      ],
+      [.textDelta("All three are in.")],
+    ])
+    let runner = makeRunner(provider, handlers: [
+      "fake_lookup": { _ in ChatToolOutcome(response: ["ok": true]) }
+    ])
+    let result = try await runner.run(contents: [["role": "user", "parts": [["text": "go"]]]])
+
+    #expect(result.text.contains("Checking three."))
+    #expect(result.text.contains("All three are in."))
+    let second = provider.requests[1].contents
+    let echoed = (second[1]["parts"] as? [[String: Any]]) ?? []
+    #expect(NSArray(array: echoed).isEqual(modelParts))
+    let responses = (second[2]["parts"] as? [[String: Any]]) ?? []
+    #expect(responses.count == 3)
+    let ids = responses.map { ($0["functionResponse"] as? [String: Any])?["id"] as? String }
+    #expect(ids == ["a", "b", "c"])
   }
 }

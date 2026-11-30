@@ -173,4 +173,46 @@ struct AnthropicMessagesConverterTests {
       #expect(body["tool_choice"] == nil, "\(row.note)")
     }
   }
+
+  @Test("An echoed Gemini turn with call ids and unknown parts does not throw")
+  func skipsUnknownGeminiEchoParts() {
+    let contents: [[String: Any]] = [
+      ["role": "user", "parts": [["text": "Go"]]],
+      [
+        "role": "model",
+        "parts": [
+          ["text": "Checking.", "thoughtSignature": "text-sig"],
+          [
+            "functionCall": ["name": "gmail_search", "args": ["q": "x"], "id": "a"],
+            "thoughtSignature": "sig-a",
+          ],
+          ["toolCall": ["name": "google_search"]],
+          ["mystery": ["kept": true]],
+        ],
+      ],
+      [
+        "role": "user",
+        "parts": [[
+          "functionResponse": [
+            "name": "gmail_search",
+            "response": ["ok": true],
+            "id": "a",
+          ],
+        ]],
+      ],
+    ]
+    let anthropic = AnthropicMessagesConverter.messages(from: contents)
+    #expect(anthropic.count == 3)
+    let blocks = anthropic[1]["content"] as? [[String: Any]] ?? []
+    #expect(blocks.contains {
+      ($0["type"] as? String) == "tool_use" && ($0["name"] as? String) == "gmail_search"
+    })
+    #expect(blocks.allSatisfy { ($0["type"] as? String) != "toolCall" })
+
+    let openAI = OpenAIChatCompletionsConverter.messages(from: contents)
+    #expect(openAI.contains { ($0["role"] as? String) == "assistant" && $0["tool_calls"] != nil })
+
+    let responses = OpenAIResponsesAPIConverter.input(from: contents)
+    #expect(responses.contains { ($0["type"] as? String) == "function_call" })
+  }
 }

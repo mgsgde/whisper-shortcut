@@ -561,6 +561,9 @@ class GeminiAPIClient {
     /// `thoughtSignature` must be echoed back in the model turn on the next request
     /// (required by Gemini 3 — missing it returns HTTP 400).
     case functionCall(name: String, args: [String: Any], thoughtSignature: String?)
+    /// The round's model turn exactly as received (`GeminiModelTurnAccumulator.echoParts`).
+    /// Yielded once, before the function-call events, when the turn contains at least one call.
+    case modelTurn(parts: [[String: Any]])
     /// Final event with grounding metadata and finish reason. Emitted exactly once, just before the stream ends.
     case finished(sources: [GroundingSource], supports: [GroundingSupport], finishReason: String?)
     /// The model is busy with something the user cannot see yet (a Google-Search grounding
@@ -675,18 +678,12 @@ class GeminiAPIClient {
           var aggregatedSources: [GroundingSource] = []
           var aggregatedSupports: [GroundingSupport] = []
           var finishReason: String?
-          // Accumulate function call parts across streaming chunks. A functionCall
-          // and its thoughtSignature do NOT necessarily arrive together: per the
-          // Gemini thinking docs the signature streams as its own delta ("the last
-          // delta before step.stop"), so the chunk carrying it may not repeat the
-          // functionCall part. Echoing a function call back without its signature
-          // makes Gemini 3 reject the next request with HTTP 400, so we keep the
-          // latest snapshot, preserve any signature already seen, and also pick up
-          // a signature that lands on a later signature-only delta.
-          var latestFunctionCallParts: [[String: Any]] = []
-          func signatureOf(_ part: [String: Any]) -> String? {
-            part["thoughtSignature"] as? String ?? part["thought_signature"] as? String
-          }
+          // The model turn is echoed verbatim (ids, signatures, server-side tool parts).
+          // Rebuilding a function call from name/args drops the id Gemini sets when
+          // `include_server_side_tool_invocations` is on, and Gemini 3 then rejects the
+          // next request with HTTP 400. A signature that arrives on its own text part
+          // stays on that part; it is not moved onto a function call.
+          var modelTurn = GeminiModelTurnAccumulator()
 
           // Decode one complete top-level JSON object from the stream.
           // Highest token total seen so far: usage chunks repeat verbatim while the model is
@@ -731,8 +728,7 @@ class GeminiAPIClient {
                 }
               }
             }
-            // Snapshot the function call parts from each chunk, then attach
-            // signatures that stream separately.
+            // Feed every part of the chunk into the model-turn accumulator.
             //
             // Deliberately NOT gated on `functionDeclarations` being non-empty: Gemini 3.x keeps
             // emitting functionCall parts even when the request declares no tools at all (verified
@@ -744,28 +740,10 @@ class GeminiAPIClient {
                let candidates = obj["candidates"] as? [[String: Any]],
                let content = candidates.first?["content"] as? [String: Any],
                let parts = content["parts"] as? [[String: Any]] {
-              let fcParts = parts.filter { $0["functionCall"] != nil || $0["function_call"] != nil }
-              if !fcParts.isEmpty {
+              if parts.contains(where: GeminiModelTurnAccumulator.isFunctionCall) {
                 progress.touch()
-                // Refresh the snapshot but don't drop a signature we already captured
-                // for the call at this position (a later snapshot can omit it).
-                latestFunctionCallParts = fcParts.enumerated().map { index, part in
-                  var part = part
-                  if signatureOf(part) == nil, index < latestFunctionCallParts.count,
-                     let prev = signatureOf(latestFunctionCallParts[index]) {
-                    part["thoughtSignature"] = prev
-                  }
-                  return part
-                }
               }
-              // A signature-only delta (no functionCall part) belongs to the most
-              // recent function call still missing one — attach it there.
-              for part in parts where part["functionCall"] == nil && part["function_call"] == nil {
-                guard let sig = signatureOf(part) else { continue }
-                if let index = latestFunctionCallParts.lastIndex(where: { signatureOf($0) == nil }) {
-                  latestFunctionCallParts[index]["thoughtSignature"] = sig
-                }
-              }
+              modelTurn.feed(parts: parts)
             }
           }
 
@@ -796,23 +774,28 @@ class GeminiAPIClient {
             }
             DebugLogger.logWarning(
               "GEMINI-CHAT-STREAM: stalled after streaming text — finishing with the partial reply (objects=\(chunkCount))")
-            latestFunctionCallParts.removeAll()
+            // A stalled round's calls are incomplete. Yield neither the model turn nor the calls.
+            modelTurn = GeminiModelTurnAccumulator()
             finishReason = "STALL"
           }
           DebugLogger.logNetwork("GEMINI-CHAT-STREAM: stream end, totalObjects=\(chunkCount)")
 
-          // Yield accumulated function calls now that the stream is complete
-          // and all thoughtSignatures have been received.
-          if functionDeclarations.isEmpty && !latestFunctionCallParts.isEmpty {
+          // Yield the verbatim model turn, then the calls derived from it.
+          let callParts = modelTurn.functionCallParts
+          if functionDeclarations.isEmpty && !callParts.isEmpty {
             DebugLogger.logWarning(
-              "GEMINI-CHAT-STREAM: model emitted \(latestFunctionCallParts.count) function call(s) although no tools were declared")
+              "GEMINI-CHAT-STREAM: model emitted \(callParts.count) function call(s) although no tools were declared")
           }
-          for part in latestFunctionCallParts {
+          if !callParts.isEmpty {
+            DebugLogger.logNetwork(
+              "GEMINI-CHAT-STREAM: model turn parts=[\(GeminiModelTurnAccumulator.logSummary(of: modelTurn.echoParts))]")
+            continuation.yield(.modelTurn(parts: modelTurn.echoParts))
+          }
+          for part in callParts {
             if let fc = part["functionCall"] as? [String: Any] ?? part["function_call"] as? [String: Any],
                let name = fc["name"] as? String {
               let args = (fc["args"] as? [String: Any]) ?? [:]
-              let thoughtSignature = part["thoughtSignature"] as? String
-                ?? part["thought_signature"] as? String
+              let thoughtSignature = GeminiModelTurnAccumulator.signature(of: part)
               DebugLogger.logNetwork("GEMINI-CHAT-STREAM: functionCall name=\(name) sig=\(thoughtSignature != nil ? "yes" : "no")")
               continuation.yield(.functionCall(name: name, args: args, thoughtSignature: thoughtSignature))
             }

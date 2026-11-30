@@ -147,7 +147,9 @@ final class ChatAgentRunner {
       var pendingCalls: [(name: String, args: [String: Any], thoughtSignature: String?)] = []
       // Narration the model emits in THIS round; echoed back in the model turn that carries
       // the round's function calls so the re-sent history is faithful (see executeToolCalls).
+      // Gemini sends the whole turn as `.modelTurn`; when that arrives it is echoed instead.
       var roundText = ""
+      var roundModelTurn: [[String: Any]]?
       // Grounding supports index this round's own stream; earlier rounds' text (and any image
       // markers) already sit in front of it in the final reply.
       let roundOffset = (markerPrefix + streamed).count
@@ -217,6 +219,8 @@ final class ChatAgentRunner {
             lastRoundText = roundText
             break toolLoop
           }
+        case .modelTurn(let parts):
+          roundModelTurn = parts
         case .functionCall(let name, let args, let thoughtSignature):
           steps.finishActive(named: ChatToolRegistry.webSearchStepName)
           pendingCalls.append((name, args, thoughtSignature))
@@ -253,7 +257,10 @@ final class ChatAgentRunner {
       }
       executedToolCalls += pendingCalls.count
       let (turns, imageMarkers) = try await executeToolCalls(
-        pendingCalls, narration: ChatViewModel.stripLeakedThoughtTokens(roundText), memo: toolMemo)
+        pendingCalls,
+        narration: ChatViewModel.stripLeakedThoughtTokens(roundText),
+        modelTurn: roundModelTurn,
+        memo: toolMemo)
       // Generated images go straight into the reply: the image shows up the moment the tool
       // finishes, and the model's follow-up narration streams below it. The marker becomes part
       // of the persisted message content (rendered inline); buildContents strips it again before
@@ -313,19 +320,33 @@ final class ChatAgentRunner {
   private func executeToolCalls(
     _ calls: [(name: String, args: [String: Any], thoughtSignature: String?)],
     narration: String,
+    modelTurn: [[String: Any]]?,
     memo: ChatToolTurnMemo
   ) async throws -> (turns: [[String: Any]], imageMarkers: [String]) {
-    var callParts: [[String: Any]] = calls.map { call in
-      var part: [String: Any] = ["functionCall": ["name": call.name, "args": call.args]]
-      if let sig = call.thoughtSignature { part["thoughtSignature"] = sig }
-      return part
-    }
-    // Echo the narration the model emitted alongside the calls: the function-calling contract
-    // (Gemini docs; the Responses/Chat Completions converters mirror it) expects the model turn
-    // re-sent as received. Without it the model can't see what it already told the user
-    // mid-loop and may repeat itself across rounds.
-    if !narration.isEmpty {
-      callParts.insert(["text": narration], at: 0)
+    // Gemini's `.modelTurn` is the round exactly as received (text, signatures, call ids,
+    // server-side tool parts). The narration is already in there. Other providers leave
+    // `modelTurn` nil and still get the rebuilt call parts plus the narration text.
+    let callParts: [[String: Any]]
+    let responseIDs: [String?]
+    if let modelTurn {
+      callParts = modelTurn
+      responseIDs = modelTurn.filter(GeminiModelTurnAccumulator.isFunctionCall)
+        .map(GeminiModelTurnAccumulator.functionCallID(in:))
+    } else {
+      var rebuilt: [[String: Any]] = calls.map { call in
+        var part: [String: Any] = ["functionCall": ["name": call.name, "args": call.args]]
+        if let sig = call.thoughtSignature { part["thoughtSignature"] = sig }
+        return part
+      }
+      // Echo the narration the model emitted alongside the calls: the function-calling contract
+      // (Gemini docs; the Responses/Chat Completions converters mirror it) expects the model turn
+      // re-sent as received. Without it the model can't see what it already told the user
+      // mid-loop and may repeat itself across rounds.
+      if !narration.isEmpty {
+        rebuilt.insert(["text": narration], at: 0)
+      }
+      callParts = rebuilt
+      responseIDs = []
     }
     var responseParts: [[String: Any]] = []
     // ⟦GEMINI_IMG:…⟧ markers produced by generate_image. They go straight into the reply,
@@ -337,19 +358,23 @@ final class ChatAgentRunner {
     // tool list is the policy (Dictate Prompt offers read-only tools only), and an undeclared call
     // such as `copy_to_clipboard` must not slip past it just because it needs no approval.
     let declaredNames = Set(tools.map(\.name))
-    for call in calls {
+    func appendResponse(name: String, response: [String: Any], callIndex: Int) {
+      var body: [String: Any] = ["name": name, "response": response]
+      // Present only when the model turn was echoed verbatim. The i-th response carries the
+      // id of the i-th functionCall part; a call with no id gets no key.
+      if callIndex < responseIDs.count, let id = responseIDs[callIndex] {
+        body["id"] = id
+      }
+      responseParts.append(["functionResponse": body])
+    }
+    for (index, call) in calls.enumerated() {
       try Task.checkCancellation()
       guard declaredNames.contains(call.name) else {
         let stepId = steps.begin(name: call.name, args: call.args)
         steps.finish(stepId, phase: .failed, summary: String(localized: "Not available here"))
         DebugLogger.logWarning("CHAT-TOOL-UNDECLARED: refused \(call.name)")
         let response = ["error": "The tool \(call.name) is not available in this conversation."]
-        responseParts.append([
-          "functionResponse": [
-            "name": call.name,
-            "response": response,
-          ]
-        ])
+        appendResponse(name: call.name, response: response, callIndex: index)
         record(call, response: response, stepId: stepId)
         continue
       }
@@ -375,12 +400,7 @@ final class ChatAgentRunner {
           DebugLogger.log("CHAT-TOOL-DENIED: \(call.name)")
           ChatToolRegistry.onDenied(name: call.name, args: call.args)
           let response = ["error": "The user denied this \(call.name) call."]
-          responseParts.append([
-            "functionResponse": [
-              "name": call.name,
-              "response": response,
-            ]
-          ])
+          appendResponse(name: call.name, response: response, callIndex: index)
           record(call, response: response, stepId: stepId)
           continue
         }
@@ -409,7 +429,7 @@ final class ChatAgentRunner {
       let sent = ChatToolHistory.cappedForModel(response)
       toolResultChars += sent.chars
       largestToolResultChars = max(largestToolResultChars, sent.chars)
-      responseParts.append(["functionResponse": ["name": call.name, "response": sent.response]])
+      appendResponse(name: call.name, response: sent.response, callIndex: index)
       record(call, response: sent.response, stepId: stepId)
     }
     DebugLogger.log("CHAT: executed \(calls.count) tool call(s), continuing stream")

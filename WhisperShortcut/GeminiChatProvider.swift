@@ -62,6 +62,8 @@ final class GeminiChatProvider: LLMChatProvider {
               continuation.yield(.textDelta(text))
             case .functionCall(let name, let args, let sig):
               continuation.yield(.functionCall(name: name, args: args, thoughtSignature: sig))
+            case .modelTurn(let parts):
+              continuation.yield(.modelTurn(parts: parts))
             case .finished(let sources, let supports, let reason):
               continuation.yield(.finished(sources: sources, supports: supports, finishReason: reason))
             case .activity(let activity):
