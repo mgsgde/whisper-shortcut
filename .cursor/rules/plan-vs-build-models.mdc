@@ -1,14 +1,11 @@
 ---
-description: Claude Opus 5.5 plans, evaluates and designs/writes UI; Grok 4.7 (or Sonnet 5.5 over its daily cap) types. Never the other way around.
+description: Claude Opus 5.5 plans, evaluates and writes UI; Grok 4.7 (or Sonnet 5.5 over its daily cap) types. Rules live in ~/.claude/CLAUDE.md.
 alwaysApply: true
 ---
 
 # Plan vs build models
 
-Plan/spec/review/judgment = Claude Opus 5.5 (`claude-opus-5-5`), never Fable. Build/typing = Grok
-4.7 (`grok-4.7-high`, never `auto`) via `cursor-agent`, or Sonnet 5.5 when Grok fails or is over
-its daily cap. UI is written by the Opus 5.5 session itself. Details: `AGENTS.md` → "Model
-tiering".
+Plan/spec/review/judgment = Claude Opus 5.5 (`claude-opus-5-5`); Fable 5.2 only as a consultant on Magnus's word or a proposal he accepted. Build/typing = Grok 4.7 (`grok-4.7-high`, never `auto`) via `cursor-agent`, or Sonnet 5.5 when Grok fails or is over its daily cap. UI is written by the Opus 5.5 session itself. The rules live only in `~/.claude/CLAUDE.md` → "Models"; repo mechanics: `AGENTS.md` → "Model tiering".
 
 **In an interactive Cursor session (this is Grok):**
 
