@@ -153,3 +153,4 @@ __pycache__/
 plans/growth-ledger.md
 plans/growth-reviews/
 plans/usage-reviews/
+.worktrees/
