@@ -63,5 +63,16 @@
 			<string>/.cache/huggingface/</string>
 			<string>/.lmstudio/models/</string>
 		</array>
+
+		<!-- Lets the MCP stale-token repair rewrite Claude Desktop's and Codex's config
+		     when this build holds no folder bookmark (another build ran Connect). Direct
+		     build only: the App Store entitlements carry no such exception and stay
+		     bookmark-only. ~/.claude.json is omitted: an atomic write in $HOME would need
+		     the whole home folder. -->
+		<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+		<array>
+			<string>/Library/Application Support/Claude/</string>
+			<string>/.codex/</string>
+		</array>
 	</dict>
 </plist>

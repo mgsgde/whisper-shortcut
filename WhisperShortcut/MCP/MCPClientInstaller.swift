@@ -95,6 +95,17 @@ enum MCPClientInstaller {
 
   // MARK: - Stale token repair (pure)
 
+  enum StaleRepairAccess: Equatable { case bookmark, direct, skip }
+
+  /// Bookmark first. Without one, a direct build (home-relative exception) may still reach the
+  /// config; Claude Code's ~/.claude.json is never reached directly.
+  static func staleRepairAccess(client: MCPClient, hasBookmark: Bool, fileReachable: Bool) -> StaleRepairAccess {
+    if hasBookmark { return .bookmark }
+    if client == .claudeCode { return .skip }
+    if fileReachable { return .direct }
+    return .skip
+  }
+
   /// New config bytes when `existing` holds our entry (`ownURL`) and the token is stale or the
   /// found url differs from `url`. Nil when nothing should change: no entry, a url `ownURL`
   /// rejects, the found url already equal to `url` with a current token, or an unparseable file.
@@ -205,8 +216,9 @@ enum MCPClientInstaller {
   }
 
   /// Rewrites a stale token or a previous loopback URL in configs of clients connected earlier
-  /// (a stored folder bookmark). Silent: never shows UI, never adds an entry, errors are logged
-  /// and skipped.
+  /// (a stored folder bookmark, or, without one, direct access to Claude Desktop's and Codex's
+  /// config on a direct build). Claude Code's ~/.claude.json is never reached without a bookmark.
+  /// Silent: never shows UI, never adds an entry, errors are logged and skipped.
   ///
   /// `executablePath` defaults to this launch's stable path. Nil (missing, translocated, or a
   /// disk image) skips the repair: Claude Desktop's entry stores that path as `command`, and an
@@ -225,32 +237,61 @@ enum MCPClientInstaller {
       return
     }
     for client in MCPClient.allCases {
-      guard let bookmark = defaults.data(forKey: bookmarkKey(client)) else { continue }
+      if let bookmark = defaults.data(forKey: bookmarkKey(client)) {
+        do {
+          var stale = false
+          let folder = try URL(
+            resolvingBookmarkData: bookmark, options: .withSecurityScope, relativeTo: nil,
+            bookmarkDataIsStale: &stale)
+          let scoped = folder.startAccessingSecurityScopedResource()
+          defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+          let kind = MCPTokenKind(rawValue: defaults.string(forKey: tokenKindKey(client)) ?? "") ?? .read
+          if stale { saveBookmark(for: folder, client: client, tokenKind: kind) }
+          // The bookmark may be an ancestor of the config folder (a client that had not run yet).
+          let file = client.configFolder.appendingPathComponent(client.configFileName)
+          try writeRepairedConfig(
+            client: client, file: file, kind: kind, url: url, readToken: readToken,
+            writeToken: writeToken, serverName: serverName, executablePath: path, directAccess: false)
+        } catch {
+          DebugLogger.logError("MCP-INSTALL: token repair for \(client.displayName) failed: \(error.localizedDescription)")
+        }
+        continue
+      }
+      let file = client.configFolder.appendingPathComponent(client.configFileName)
+      let fileReachable = FileManager.default.isReadableFile(atPath: file.path)
+        && FileManager.default.isWritableFile(atPath: file.path)
+      guard staleRepairAccess(client: client, hasBookmark: false, fileReachable: fileReachable) == .direct else {
+        continue
+      }
       do {
-        var stale = false
-        let folder = try URL(
-          resolvingBookmarkData: bookmark, options: .withSecurityScope, relativeTo: nil,
-          bookmarkDataIsStale: &stale)
-        let scoped = folder.startAccessingSecurityScopedResource()
-        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         let kind = MCPTokenKind(rawValue: defaults.string(forKey: tokenKindKey(client)) ?? "") ?? .read
-        if stale { saveBookmark(for: folder, client: client, tokenKind: kind) }
-        // The bookmark may be an ancestor of the config folder (a client that had not run yet).
-        let file = client.configFolder.appendingPathComponent(client.configFileName)
-        guard FileManager.default.fileExists(atPath: file.path) else { continue }
-        let existing = try Data(contentsOf: file)
-        guard let output = repairedConfig(
-          client: client, existing: existing, serverName: serverName, url: url,
-          ownURL: { $0 == url || isOwnLoopbackMCPURL($0) },
-          readToken: readToken, writeToken: writeToken, tokenKind: kind,
-          executablePath: path)
-        else { continue }
-        try writeConfigAtomically(output, to: file)
-        DebugLogger.logSuccess("MCP-INSTALL: repaired stale token or URL for \(client.displayName)")
+        try writeRepairedConfig(
+          client: client, file: file, kind: kind, url: url, readToken: readToken,
+          writeToken: writeToken, serverName: serverName, executablePath: path, directAccess: true)
       } catch {
         DebugLogger.logError("MCP-INSTALL: token repair for \(client.displayName) failed: \(error.localizedDescription)")
       }
     }
+  }
+
+  /// Reads `file`, rewrites a stale token or URL, and logs success. A missing file or a config
+  /// that needs no change returns without writing. `directAccess` marks a repair that reached
+  /// the file without a folder bookmark; that path does not save one.
+  private static func writeRepairedConfig(
+    client: MCPClient, file: URL, kind: MCPTokenKind, url: String, readToken: String,
+    writeToken: String, serverName: String, executablePath: String, directAccess: Bool
+  ) throws {
+    guard FileManager.default.fileExists(atPath: file.path) else { return }
+    let existing = try Data(contentsOf: file)
+    guard let output = repairedConfig(
+      client: client, existing: existing, serverName: serverName, url: url,
+      ownURL: { $0 == url || isOwnLoopbackMCPURL($0) },
+      readToken: readToken, writeToken: writeToken, tokenKind: kind,
+      executablePath: executablePath)
+    else { return }
+    try writeConfigAtomically(output, to: file)
+    let note = directAccess ? " (no bookmark, direct access)" : ""
+    DebugLogger.logSuccess("MCP-INSTALL: repaired stale token or URL for \(client.displayName)\(note)")
   }
 
   // MARK: - Pure merge functions
