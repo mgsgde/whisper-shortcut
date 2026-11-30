@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # WhisperShortcut Test Runner
-# Runs the WhisperShortcut-AppStore test plan (live LLM + transcription roundtrips).
+# Default is the hermetic (offline) test plan. Pass --live for live LLM and transcription roundtrips.
 #
 # Usage:
-#   bash scripts/run-tests.sh              # full plan (live tests skip without .env)
-#   bash scripts/run-tests.sh --hermetic   # offline subset; no .env, no live network
-#   bash scripts/run-tests.sh --only WhisperShortcutTests/SomeTests[/method]   # filter; repeatable
+#   bash scripts/run-tests.sh              # hermetic (offline) plan — the default
+#   bash scripts/run-tests.sh --live       # full plan incl. live, billable provider roundtrips (.env keys)
+#   bash scripts/run-tests.sh --only ...   # filter; repeatable (works with or without --live)
 
 set -e
 
@@ -17,7 +17,9 @@ source "$SCRIPT_DIR/lib/daily-app.sh"
 # shellcheck source=lib/build-lock.sh
 source "$SCRIPT_DIR/lib/build-lock.sh"
 
-HERMETIC_RUN=false
+# Hermetic (offline) is the default. --live opts into billable provider roundtrips.
+# --hermetic is still accepted (now a no-op unless it follows --live; last flag wins).
+HERMETIC_RUN=true
 # One test is a legitimate thing to run. Without this option agents call xcodebuild directly for
 # it and walk past the build lock, which is how two runs got around it on 2026-11-10. A --only run
 # is a normal run with a filter, so it takes the lock like any other.
@@ -25,6 +27,7 @@ ONLY_TESTING=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --hermetic) HERMETIC_RUN=true ;;
+    --live) HERMETIC_RUN=false ;;
     --only)
       if [[ $# -lt 2 || "$2" == -* ]]; then
         echo "--only needs a test identifier (Target, Target/Class or Target/Class/method)" >&2
@@ -35,7 +38,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown argument: $1" >&2
-      echo "Usage: bash scripts/run-tests.sh [--hermetic] [--only <Target[/Class[/method]]>]..." >&2
+      echo "  bash scripts/run-tests.sh              # hermetic (offline) plan — the default" >&2
+      echo "  bash scripts/run-tests.sh --live       # full plan incl. live, billable provider roundtrips (.env keys)" >&2
+      echo "  bash scripts/run-tests.sh --only ...   # filter; repeatable (works with or without --live)" >&2
       exit 1
       ;;
   esac
@@ -49,8 +54,8 @@ done
 # no secret ever lands in the committed .xctestplan. Tests for a provider whose
 # key is absent simply skip.
 #
-# Hermetic runs skip this on purpose: CI has no .env, and live-network suites
-# are filtered out of WhisperShortcut-Hermetic.xctestplan.
+# The default run is hermetic and skips this on purpose: CI has no .env, and live-network suites
+# are filtered out of WhisperShortcut-Hermetic.xctestplan. Pass --live to load .env and run them.
 # The test host is a new binary on every build, so a keychain read in it can never be trusted by
 # the legacy item's ACL; KeychainManager makes such lookups fail instead of prompting. `.env` is
 # gitignored, so a fresh git worktree starts without it, and KeychainManager.dotEnvValues reads the
@@ -83,6 +88,7 @@ ENV_FILE="$PROJECT_DIR/.env"
 if [[ "$HERMETIC_RUN" == true ]]; then
   export HERMETIC=1
   echo "ℹ️  Hermetic run — not loading .env; live-network tests are skipped."
+  echo "ℹ️  Live provider roundtrips skipped — pass --live to run them (billable)."
 elif [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
   set -a; source "$ENV_FILE"; set +a

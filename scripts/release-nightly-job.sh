@@ -378,7 +378,7 @@ else
   fi
   TEST_LOG="$STATE/tests-${TARGET:0:8}.log"
   log "running the live test plan at ${TARGET:0:8} (log: $TEST_LOG)"
-  ( cd "$SRC" && BUILD_LOCK_WAIT_SECONDS=0 bash scripts/run-tests.sh ) >"$TEST_LOG" 2>&1
+  ( cd "$SRC" && BUILD_LOCK_WAIT_SECONDS=0 bash scripts/run-tests.sh --live ) >"$TEST_LOG" 2>&1
   rc=$?
   if [[ $rc -eq 75 ]]; then
     log "build slot busy (exit 75), retry next tick."

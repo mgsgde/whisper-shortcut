@@ -117,7 +117,7 @@ if [ "$SKIP_TESTS" = true ]; then
     echo -e "\n${YELLOW}Skipping tests (--skip-tests).${NC}"
 else
     echo -e "\n${YELLOW}Running tests before release...${NC}"
-    bash "$(dirname "$0")/run-tests.sh"
+    bash "$(dirname "$0")/run-tests.sh" --live
     if [ $? -ne 0 ]; then
         echo -e "\n${RED}❌ Tests failed. Release aborted.${NC}"
         exit 1

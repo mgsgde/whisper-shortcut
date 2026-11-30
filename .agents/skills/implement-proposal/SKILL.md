@@ -84,9 +84,10 @@ xcodebuild test -project WhisperShortcut.xcodeproj -scheme WhisperShortcut-AppSt
 ```
 
 The two skipped suites are the only ones that spend real money on the app's provider keys; the
-runner skips them too unless `IMPLEMENTER_LIVE_TESTS=1`. Do not run `scripts/run-tests.sh` — it
-runs them. If your change touches a provider request path, say so in the notes so the human can
-re-run the gate with live tests on. Source of truth: the gate block in `scripts/implementer/run-implementer.sh`.
+runner skips them too unless `IMPLEMENTER_LIVE_TESTS=1`. A plain `scripts/run-tests.sh` is
+hermetic now, but still use the xcodebuild command above (it is what the gate runs). If your
+change touches a provider request path, say so in the notes so the human can re-run the gate
+with live tests on. Source of truth: the gate block in `scripts/implementer/run-implementer.sh`.
 
 Trust the build, not IDE diagnostics: SourceKit shows transient cross-file "Cannot find type"
 errors that `xcodebuild` does not.

@@ -278,8 +278,8 @@ Refactors must not change behavior. For each applied change:
 3. Prefer executing the code over reasoning about it. In order of confidence:
    - drive the affected flow in the real app (skill **run-whisper-shortcut**), then read
      `bash scripts/logs.sh -t 5m`;
-   - `bash scripts/run-tests.sh` **only** when the refactor touches the provider / transcription /
-     TTS request paths — it makes live, billable API calls, so don't run it as a reflex.
+   - `bash scripts/run-tests.sh --live` only when the refactor touches provider / transcription /
+     TTS request paths (billable); a plain run is hermetic.
 4. New shared helpers on non-trivial logic deserve a test in `WhisperShortcutTests/` — it doubles as
    the equivalence lock against the old copies.
 5. Keep comments and naming at the density of the surrounding code. Document _why_ the seam exists,
