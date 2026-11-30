@@ -115,6 +115,8 @@ enum ChatStreamEvent {
   /// append the response, and re-invoke the stream.
   /// `thoughtSignature` is Gemini-specific (required by Gemini 3); nil for other providers.
   case functionCall(name: String, args: [String: Any], thoughtSignature: String?)
+  /// Gemini-only, the round's model turn exactly as received, to be echoed back verbatim.
+  case modelTurn(parts: [[String: Any]])
   /// Final event with optional grounding metadata and finish reason.
   /// Grounding sources/supports are Gemini-specific; empty for other providers.
   case finished(sources: [GroundingSource], supports: [GroundingSupport], finishReason: String?)

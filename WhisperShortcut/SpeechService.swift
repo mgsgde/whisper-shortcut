@@ -2837,7 +2837,7 @@ class SpeechService {
         combined += delta
       case .finished(_, _, let reason):
         finishReason = reason
-      case .functionCall, .activity:
+      case .functionCall, .activity, .modelTurn:
         break  // no tools are sent on this path
       }
     }
