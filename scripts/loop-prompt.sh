@@ -4,7 +4,7 @@
 # scripts/implementer/proposal-prompt.sh, and for the same reason: a rule that lives in four
 # prompts drifts in four directions.
 #
-#     bash scripts/loop-prompt.sh improvement >> "$PROMPT_FILE"   # usage-review
+#     bash scripts/loop-prompt.sh improvement   # usage review (scheduled task, reads it in-session)
 #     bash scripts/loop-prompt.sh null-ok     >> "$PROMPT_FILE"   # model-audit, growth-review, agent-loops
 #
 # Ported from sabaki.dance's scripts/routines/run-routine.sh on 2026-09-12 (their runner prompt
