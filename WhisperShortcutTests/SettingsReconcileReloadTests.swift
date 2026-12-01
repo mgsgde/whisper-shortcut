@@ -31,4 +31,18 @@ struct SettingsReconcileReloadTests {
 
     #expect(viewModel.data.selectedTranscriptionModel == target)
   }
+
+  /// Reads the real defaults but never writes them: the user's Dev app is running against the
+  /// same domain while the tests run.
+  @Test("The test host never reconciles the real defaults")
+  func testHostNeverReconcilesRealDefaults() {
+    let keys = [UserDefaultsKeys.selectedPromptModel, UserDefaultsKeys.selectedChatModel,
+                UserDefaultsKeys.selectedTranscriptionModel, UserDefaultsKeys.selectedReadAloudModel]
+    let before = keys.map { UserDefaults.standard.string(forKey: $0) }
+
+    ModelSelectionReconciler.reconcileAll()
+    _ = SettingsViewModel()
+
+    #expect(keys.map { UserDefaults.standard.string(forKey: $0) } == before)
+  }
 }
