@@ -8,6 +8,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/lib/model-candidates.sh"
 ENV_FILE="$SCRIPT_DIR/../.env"
 if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
@@ -55,6 +57,7 @@ declare -a LEGACY_RETIRED_TEXT_MODELS=(
 declare -a CANDIDATE_TEXT_MODELS=(
   "gemini-flash-lite-latest"
 )
+model_candidates_append CANDIDATE_TEXT_MODELS gemini text
 
 BASE="https://generativelanguage.googleapis.com/v1beta/models"
 BODY='{"contents":[{"parts":[{"text":"Reply with exactly: OK"}]}]}'
@@ -139,6 +142,7 @@ declare -a CANDIDATE_TTS=(
   "gemini-2.5-flash-preview-tts"
   "gemini-2.5-pro-preview-tts"
 )
+model_candidates_append CANDIDATE_TTS gemini tts
 TTS_BODY='{"contents":[{"parts":[{"text":"Say the following: Hello"}]}],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Charon"}}}}}'
 
 test_tts_model() {

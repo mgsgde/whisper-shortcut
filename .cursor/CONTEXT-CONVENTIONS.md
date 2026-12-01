@@ -23,10 +23,11 @@ Symlinks (edit the **target**, never the link): `.claude/commands` → `.cursor/
 **A skill directory name is a public interface.** `scripts/*-job.sh` and
 `scripts/implementer/run-implementer.sh` resolve `.agents/skills/<name>/SKILL.md` by name and
 fail on a missing directory, so renaming one breaks its launchd job. Currently load-bearing:
-skills `review-agent-loops`, `review-growth`, `implement-proposal` (loaded by path), and command
-`.cursor/commands/audit-llm-models.md` (`model-audit-job.sh`); `analyze-user-interactions` and
-`analyze-chat-freeze` are named in job prompts, so a rename leaves dangling pointers. Rename one
-→ update the script, re-install its launchd job.
+skills `review-agent-loops`, `review-growth`, `implement-proposal` (loaded by path).
+`analyze-user-interactions` and `analyze-chat-freeze` are named in job prompts, so a rename
+leaves dangling pointers. `.cursor/commands/audit-llm-models.md` is the workflow the Claude
+Desktop task `whispershortcut-modell-audit` follows; `model-audit-job.sh` only measures.
+Rename one → update the script or the task, and re-install its launchd job where it still has one.
 
 Keep portable frontmatter (`name`, `description`) only. Cursor-only extras (`globs`,
 `alwaysApply`) are ignored by Claude and fine; Claude-only extras (`when_to_use`, `argument-hint`,

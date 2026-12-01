@@ -3,8 +3,10 @@
 #
 # Every open PR against main (drafts included) is classified by why it is still open.
 # Age is whole days since createdAt. At 3 days it goes on the mail; at 14 days it is
-# closed and the branch is kept. No mail when nothing is that old. See
-# scripts/merge-train/README.md.
+# closed and the branch is kept. The mail also goes out when the model audit has not
+# run for 40 days, even if no PR is that old. Stamp:
+# ${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run.
+# See scripts/merge-train/README.md.
 #
 #     stale-prs.sh [--dry-run]   print the mail, close nothing, send nothing
 #
@@ -49,25 +51,63 @@ record() {  # listed closed — listed is everyone in the mail, closed is the su
     printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$1" "$2" >>"$RUNS"
 }
 
-command -v gh >/dev/null 2>&1 || { warn "gh is not on PATH"; exit 0; }
+# One line for the Monday mail when the model audit has not run for 40 days.
+# Prints nothing and returns 1 when the last run is recent enough.
+model_audit_overdue_line() {
+    local state stamp last epoch now age
+    local redo="Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh"
+    state="${MODEL_AUDIT_STATE:-${HOME}/.local/state/whispershortcut-model-audit}"
+    stamp="${state}/last-run"
+    if [[ ! -f "$stamp" ]]; then
+        printf 'Modell-Audit seit mehr als 40 Tagen nicht gelaufen (letzter Lauf: nie). %s\n' "$redo"
+        return 0
+    fi
+    last="$(tr -d '[:space:]' <"$stamp")"
+    epoch="$(date -j -f '%Y-%m-%d' "$last" '+%s' 2>/dev/null || true)"
+    if [[ -z "${epoch:-}" ]]; then
+        printf 'Modell-Audit seit mehr als 40 Tagen nicht gelaufen (letzter Lauf: nie). %s\n' "$redo"
+        return 0
+    fi
+    now="$(date +%s)"
+    age=$(( (now - epoch) / 86400 ))
+    if (( age > 40 )); then
+        printf 'Modell-Audit seit %s Tagen nicht gelaufen (letzter Lauf: %s). %s\n' "$age" "$last" "$redo"
+        return 0
+    fi
+    return 1
+}
+
+AUDIT_LINE=""
+if overdue="$(model_audit_overdue_line)"; then
+    AUDIT_LINE="$overdue"
+fi
+# A skip before the mail is built. --dry-run still prints an overdue model audit.
+bail() {
+    if [[ "$DRY" == "1" && -n "$AUDIT_LINE" ]]; then
+        printf '%s\n' "$AUDIT_LINE"
+    fi
+    exit 0
+}
+
+command -v gh >/dev/null 2>&1 || { warn "gh is not on PATH"; bail; }
 
 REPO="${MERGE_TRAIN_REPO:-}"
 if [[ -z "$REPO" ]]; then
     REPO="$(cd "$REPO_ROOT" 2>/dev/null && gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" || REPO=""
 fi
-[[ -n "$REPO" ]] || { warn "could not resolve the GitHub repo (offline, or not authenticated) — nothing to do."; exit 0; }
+[[ -n "$REPO" ]] || { warn "could not resolve the GitHub repo (offline, or not authenticated) — nothing to do."; bail; }
 
 mkdir -p "$STATE"
-gh api user >/dev/null 2>&1 || { log "gh is offline or not authenticated — skipping."; exit 0; }
+gh api user >/dev/null 2>&1 || { log "gh is offline or not authenticated — skipping."; bail; }
 
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/stale-prs.XXXXXX")" || { warn "mktemp failed"; exit 0; }
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/stale-prs.XXXXXX")" || { warn "mktemp failed"; bail; }
 trap 'rm -rf "$tmp"' EXIT
 
 if ! gh pr list --repo "$REPO" --state open --base main --limit 100 \
     --json number,title,isDraft,createdAt,headRefName,author,labels,mergeable,statusCheckRollup \
     >"$tmp/prs.json" 2>"$tmp/list.err"; then
     warn "gh pr list failed — skipping. $(head -n 1 "$tmp/list.err" 2>/dev/null)"
-    exit 0
+    bail
 fi
 
 export REPO LABEL
@@ -241,42 +281,56 @@ PY
 
 if ! python3 "$tmp/sweep.py" classify "$tmp/prs.json" "$tmp/items.json"; then
     warn "could not classify PRs — skipping."
-    exit 0
+    bail
 fi
 
 n_items="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))))' "$tmp/items.json")" \
-    || { warn "could not read the classified list — skipping."; exit 0; }
-if [[ "$n_items" == "0" ]]; then
+    || { warn "could not read the classified list — skipping."; bail; }
+if [[ "$n_items" == "0" && -z "$AUDIT_LINE" ]]; then
     record 0 0
     log "no open PR older than 3 days."
     exit 0
 fi
 
-: >"$tmp/closed.txt"
-while IFS=$'\x1f' read -r num age reason; do
-    [[ -n "${num:-}" ]] || continue
-    comment="Closed automatically after 14 days open (reason: ${reason}). The branch is kept; reopen this PR or open a new one from it when it is picked up again."
-    if [[ "$DRY" == "1" ]]; then
-        printf '%s\n' "$num" >>"$tmp/closed.txt"
-        continue
-    fi
-    if out="$(gh pr close "$num" --repo "$REPO" --comment "$comment" 2>&1)"; then
-        log "#${num}: closed after ${age} days."
-        printf '%s\n' "$num" >>"$tmp/closed.txt"
-    else
-        warn "#${num}: could not close — $(printf '%s' "$out" | head -n 2 | tr '\n' ' ')"
-    fi
-done < <(python3 "$tmp/sweep.py" close-list "$tmp/items.json")
+if [[ "$n_items" == "0" ]]; then
+    record 0 0
+    log "no open PR older than 3 days; model audit is overdue."
+    subject="Modell-Audit überfällig"
+    printf '%s\n' "$AUDIT_LINE" >"$tmp/body.txt"
+else
+    : >"$tmp/closed.txt"
+    while IFS=$'\x1f' read -r num age reason; do
+        [[ -n "${num:-}" ]] || continue
+        comment="Closed automatically after 14 days open (reason: ${reason}). The branch is kept; reopen this PR or open a new one from it when it is picked up again."
+        if [[ "$DRY" == "1" ]]; then
+            printf '%s\n' "$num" >>"$tmp/closed.txt"
+            continue
+        fi
+        if out="$(gh pr close "$num" --repo "$REPO" --comment "$comment" 2>&1)"; then
+            log "#${num}: closed after ${age} days."
+            printf '%s\n' "$num" >>"$tmp/closed.txt"
+        else
+            warn "#${num}: could not close — $(printf '%s' "$out" | head -n 2 | tr '\n' ' ')"
+        fi
+    done < <(python3 "$tmp/sweep.py" close-list "$tmp/items.json")
 
-if ! read -r LISTED CLOSED < <(python3 "$tmp/sweep.py" render "$tmp/items.json" "$tmp/closed.txt" "$tmp/body.txt"); then
-    warn "could not render the mail — skipping."
-    exit 0
-fi
-[[ -n "${LISTED:-}" && -n "${CLOSED:-}" ]] || { warn "could not render the mail — skipping."; exit 0; }
+    if ! read -r LISTED CLOSED < <(python3 "$tmp/sweep.py" render "$tmp/items.json" "$tmp/closed.txt" "$tmp/body.txt"); then
+        warn "could not render the mail — skipping."
+        bail
+    fi
+    [[ -n "${LISTED:-}" && -n "${CLOSED:-}" ]] || { warn "could not render the mail — skipping."; bail; }
 
-subject="Offene PRs: ${LISTED} älter als 3 Tage"
-if [[ "$CLOSED" =~ ^[0-9]+$ ]] && (( CLOSED > 0 )); then
-    subject="${subject}, ${CLOSED} geschlossen"
+    subject="Offene PRs: ${LISTED} älter als 3 Tage"
+    if [[ "$CLOSED" =~ ^[0-9]+$ ]] && (( CLOSED > 0 )); then
+        subject="${subject}, ${CLOSED} geschlossen"
+    fi
+    if [[ -n "$AUDIT_LINE" ]]; then
+        {
+            printf '%s\n\n' "$AUDIT_LINE"
+            cat "$tmp/body.txt"
+        } >"$tmp/body-with-audit.txt"
+        mv "$tmp/body-with-audit.txt" "$tmp/body.txt"
+    fi
 fi
 
 if [[ "$DRY" == "1" ]]; then
@@ -293,12 +347,21 @@ if [[ -f "$CONFIG_FILE" ]]; then
     set +a
 fi
 MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
+if [[ "$n_items" == "0" ]]; then
+    VERDICT_ARGS=(--verdict needs-fix --verdict-detail "Das Modell-Audit ist überfällig. Nachholen mit dem Befehl in der Mail; nichts startet es von allein.")
+else
+    VERDICT_ARGS=(--verdict fyi --verdict-detail "Nichts zu tun, außer du willst einen der PRs fertig machen; der Merge-Train mergt grüne PRs selbst.")
+fi
 if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "$subject" --body-file "$tmp/body.txt" \
-    --verdict fyi --verdict-detail "Nichts zu tun, außer du willst einen der PRs fertig machen; der Merge-Train mergt grüne PRs selbst."; then
+    "${VERDICT_ARGS[@]}"; then
     kept="${STATE}/stale-last-mail.txt"
     cp "$tmp/body.txt" "$kept" 2>/dev/null || true
     warn "could not send mail — see ${kept}"
 fi
-notify "Offene PRs" "$subject"
-record "$LISTED" "$CLOSED"
+if [[ "$n_items" == "0" ]]; then
+    notify "Modell-Audit" "$subject"
+else
+    notify "Offene PRs" "$subject"
+    record "$LISTED" "$CLOSED"
+fi
 exit 0

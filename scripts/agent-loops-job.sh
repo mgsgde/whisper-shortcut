@@ -36,8 +36,8 @@ for _v in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; do
 done
 
 
-# Opus, same reasoning as model-audit-job.sh: subscription auth means this costs rate-limit
-# capacity, not dollars, and grading the graders is pure judgement work.
+# Opus, because subscription auth means this costs rate-limit capacity, not dollars, and
+# grading the graders is pure judgement work.
 LOOPS_MODEL="${LOOPS_MODEL:-claude-opus-5-5}"
 LOOPS_EFFORT="${LOOPS_EFFORT:-high}"
 LOOPS_BUDGET_USD="${LOOPS_BUDGET_USD:-10}"

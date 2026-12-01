@@ -48,28 +48,31 @@ but note that a push is not undoable, only followed by a better decision.)*
 
 ## Scheduled jobs that write here
 
-All run **locally** via launchd, not as cloud routines, because each needs something that only
-exists on this Mac: API keys and the audio pipeline, the app's usage logs, or the `asc`/`gh`
-Keychain auth. None changes code — they report, and the user decides. Their shared
-architecture, autonomy policy, and cross-repo coordination: `plans/agent-loops.md`.
+They run on this Mac, not as cloud routines, because each needs something that only
+exists here: API keys and the audio pipeline, the app's usage logs, or the `asc`/`gh`
+Keychain auth. None changes code — they report, and the user decides. The model audit is
+the Claude Desktop scheduled task `whispershortcut-modell-audit`; the others are launchd
+jobs. Their shared architecture, autonomy policy, and cross-repo coordination:
+`plans/agent-loops.md`.
 
 | Job | When | Script | Writes | Notification |
 |---|---|---|---|---|
-| Model audit | Wednesdays 09:17 | `scripts/model-audit-job.sh` | `plans/model-audits/` | mail, macOS notification fallback |
+| Model audit | First Tuesday 11:00, 13:00 catch-up (Claude Desktop task `whispershortcut-modell-audit`) | `scripts/model-lineup-check.sh`, then `scripts/model-audit-job.sh` (measurement); the task judges once | `plans/model-audits/` | none; `stale-prs.sh` warns after 40 days without a run |
 | Usage review | Mondays 08:47 | `scripts/usage-review-job.sh` | `plans/improvement-ledger.md` + `../business/usage-reviews/` (private) | mail, macOS notification fallback |
 | Growth review | Saturdays 09:07 (11-day gate → biweekly) | `scripts/growth-review-job.sh` | `../business/growth-ledger.md` + `../business/growth-reviews/` (private) | mail, macOS notification fallback |
 | Agent-loops review | 6th of month 10:17 | `scripts/agent-loops-job.sh` | `plans/loop-ledger.md` + `plans/loop-reviews/` | mail, macOS notification fallback |
 | Sales scout | Daily 08:17 | parent `scripts/sales/scout-job.sh` | `../sales/ops/` (private) | mail, macOS notification fallback |
 | Sales poster | Daily 15:05 | parent `scripts/sales/poster-job.sh` | queue status in `../sales/ops/queue.jsonl` | mail on activity; `SALES_POST_ENABLED=0` by default |
 
-LaunchAgents: `~/Library/LaunchAgents/com.whispershortcut.{model-audit,usage-review,growth-review,agent-loops,sales-scout,sales-poster}.plist`.
+LaunchAgents: `~/Library/LaunchAgents/com.whispershortcut.{usage-review,growth-review,agent-loops,sales-scout,sales-poster}.plist`.
 App-loop logs: `build/logs/`. Sales-agent logs: `../sales/ops/logs/`. Disable one with
 `launchctl unload ~/Library/LaunchAgents/com.whispershortcut.<name>.plist`.
 
-### Usage review and model audit need Full Disk Access — granted 2026-08-02
+### Usage review needs Full Disk Access — granted 2026-08-02
 
 (The growth and agent-loops jobs read only the repo, `asc`, and `gh` — no container access,
-no Full Disk Access dependency.)
+no Full Disk Access dependency. The model audit is no longer a launchd job; its measurement
+script still reads the same container when the Desktop task runs it.)
 
 A launchd job cannot read the app's container (`~/Library/Containers/com.magnusgoedde.whispershortcut/…`)
 by default. macOS TCC keys the grant to the executable, and launchd's `/bin/bash` does not have it

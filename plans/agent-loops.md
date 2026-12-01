@@ -20,8 +20,7 @@ last, however good it looks locally.
 | Role | Skill / job | Sees | Rewarded for | Writes | Cadence |
 | ---- | ----------- | ---- | ------------ | ------ | ------- |
 | **Usage** | `usage-review-job.sh` (`analyze-user-interactions`) | Local interaction logs + outcome signals | Recurring failures with counts | `plans/improvement-ledger.md` + digest | Mon 08:47 weekly |
-| **Models** | `model-audit-job.sh` (`audit-llm-models`) | Live provider lineups vs shipped defaults, benchmarks | Pareto-justified migrations | `plans/model-audits/` | Wed 09:17 monthly |
-| **Model lineup** | `model-lineup-check.sh` (no Claude) | Provider model-ID lists (Gemini/xAI/OpenAI APIs, Anthropic docs page) **plus offline models on HuggingFace** (`hf-offline-lineup.py`: MLX LLMs the pinned mlx-swift-lm can load at 1.5–10B, WhisperKit variants, FluidAudio ASR repos; since 2026-09-30 — Parakeet Ultra and Qwen3.5 had been found by hand) | Mailing a model ID that is new since the last run and not referenced in the app | Mail only; state in `build/model-lineup/` | Daily launchd tick, 13-day gate → biweekly (since 2026-09-29; grok-4.7 went unnoticed ~9 days between monthly audits) |
+| **Models** | Claude Desktop scheduled task `whispershortcut-modell-audit`: runs `model-lineup-check.sh`, appends candidates to `scripts/model-candidates.txt`, runs `model-audit-job.sh` (measurement), judges once (`audit-llm-models`) | Live provider lineups vs shipped defaults, benchmarks, and new model IDs (Gemini/xAI/OpenAI APIs, Anthropic docs, offline HuggingFace models via `hf-offline-lineup.py`) | Pareto-justified migrations | `plans/model-audits/` | First Tuesday 11:00, 13:00 catch-up. No mail; `stale-prs.sh` warns after 40 days without a run. Seen-ID state stays in `build/model-lineup/` |
 | **Strategy/Growth** | `growth-review-job.sh` (`review-growth`) | App Store Connect, GitHub, git effort, competitors | Naming the ONE binding constraint toward revenue | `../business/growth-ledger.md` + digest | Sat 09:07, effectively monthly (25-day gate, since 2026-09-24) |
 | **Architect** | `agent-loops-job.sh` (`review-agent-loops`) | The loops' own ledgers, hit rates, blind spots, outside best practices, Sabaki's loop docs | The loops finding more true things per run | `plans/loop-ledger.md` + digest | **Unscheduled since 2026-09-24** — launchd job removed; run by hand |
 | **Implementer** | `tick.sh` → `groom-queue.py` + `run-implementer.sh` (`implement-proposal`) — **rung 2** | One released queue row + its source ledger entry | A gated, reviewed branch you can dogfood | Code on a branch, `plans/implementer-{queue,log}.md` | **Unscheduled since 2026-09-24** — launchd job removed; rows are built interactively (see below) |
@@ -208,7 +207,8 @@ Tick log: `build/logs/implementer/tick-<date>.log`.
 merges every open, non-draft PR by the repo owner or Dependabot once CI is green, one per tick
 (opt-out since 2026-11-10: labels `hold` / `needs-device-test` keep a PR out; external and
 `implementer/` PRs need an explicit `merge-train` label). `stale-prs.sh` mails a list of PRs open
-longer than 3 days every Monday and closes those open 14 days, branch kept. It never tags, releases or touches the submodule pointer. See
+longer than 3 days every Monday, plus a line when the model audit has not run for 40 days,
+and closes those open 14 days, branch kept. It never tags, releases or touches the submodule pointer. See
 `scripts/merge-train/README.md`.
 
 **The rules that keep it honest** — all mirrored from Sabaki, all enforced in the script:
@@ -401,9 +401,10 @@ launchctl unload ~/Library/LaunchAgents/com.whispershortcut.sales-scout.plist
 launchctl unload ~/Library/LaunchAgents/com.whispershortcut.sales-poster.plist
 ```
 
-Every job mails its digest (macOS notification as fallback) and reports failures loudly —
-a loop that silently stops running looks exactly like a quiet week, and that is the one
-failure mode this design exists to rule out.
+The launchd jobs mail their digest (macOS notification as fallback) and report failures
+loudly. The model audit does not mail; `stale-prs.sh` warns when it has not run for 40
+days. A loop that silently stops running looks exactly like a quiet week, and that is the
+one failure mode this design exists to rule out.
 
 ## The mail contract — every mail answers "muss ich hier etwas tun?"
 

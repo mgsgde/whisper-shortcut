@@ -56,7 +56,11 @@ draft, merge conflict, red CI, CI running or not started, external author withou
 an `implementer/` branch, or green and waiting for the train.
 
 Fourteen days or older: the PR is closed and the branch is kept. Those lines sit in their own
-block at the top of the mail. No mail when nothing is three days old. The mail goes to
+block at the top of the mail. No mail when nothing is three days old and the model audit has
+run within the last 40 days. If `${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run`
+is missing or older than that, the mail also carries one line
+(`Modell-Audit seit N Tagen nicht gelaufen … Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh`),
+and that line alone is enough to send it. `--dry-run` prints the line. The mail goes to
 `$AUDIT_MAIL_TO` (default `mail@magnus-goedde.de`; `~/.config/whispershortcut-implementer/env`
 is read when it exists) and a notification fires with the same subject.
 

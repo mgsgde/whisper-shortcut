@@ -1,0 +1,19 @@
+# Migration candidates for the monthly model audit.
+#
+# The Claude Desktop scheduled task `whispershortcut-modell-audit` (first Tuesday
+# of each month) appends new model ids here. The test scripts read this file and
+# probe any id that is not already in their candidate arrays, so a candidate can
+# be added without editing shell code.
+#
+# One candidate per line. Blank lines are ignored, and so is anything from the
+# first `#` to the end of the line (a full-line comment, or a note after the id).
+#
+# Format:
+#   <provider> <kind> <model-id>   # optional note
+#
+# Valid pairs:
+#   gemini text
+#   gemini tts
+#   openai chat
+#   openai audio
+#   xai chat

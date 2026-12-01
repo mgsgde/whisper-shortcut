@@ -360,7 +360,7 @@ fi
 
 # ---------------------------------------------------------------- 2. review
 # Prompt via temp file, not a nested heredoc in a command substitution: macOS ships bash 3.2, which
-# mis-parses an apostrophe in that position. Same workaround as model-audit-job.sh.
+# mis-parses an apostrophe in that position.
 PROMPT_FILE="$(mktemp -t wsusagereview)"
 trap 'rm -f "$PROMPT_FILE" "${KILLED_MARKER:-}"' EXIT
 cat > "$PROMPT_FILE" <<EOF
