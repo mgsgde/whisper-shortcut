@@ -6,6 +6,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/lib/model-candidates.sh"
 ENV_FILE="$SCRIPT_DIR/../.env"
 if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
@@ -39,6 +41,7 @@ declare -a LEGACY_MODELS=(
 declare -a CANDIDATE_MODELS=(
   "grok-build-0.1"
 )
+model_candidates_append CANDIDATE_MODELS xai chat
 
 PASS=0
 FAIL=0

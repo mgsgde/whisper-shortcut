@@ -6,6 +6,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/lib/model-candidates.sh"
 ENV_FILE="$SCRIPT_DIR/../.env"
 if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
@@ -58,12 +60,14 @@ declare -a CANDIDATE_CHAT_MODELS=(
   # seen on 2026-07-14 is gone: 10/10 consecutive 200s each). "gpt-5.6" is an alias for -sol.
   # gpt-5.5-pro intentionally NOT listed: 404s on this key (10/10, 2026-07-22) — not entitled.
 )
+model_candidates_append CANDIDATE_CHAT_MODELS openai chat
 # Audio-chat candidates (input_audio) — newer generations of gpt-audio. Empty since 2026-08-03:
 # gpt-audio-1.5 graduated to CURRENT_AUDIO_CHAT_MODELS on 2026-08-02 (OpenAI deprecated `gpt-audio`
 # and the probe now sends real speech, which was the condition this note asked for), and
 # gpt-audio-mini moved to DEPRECATED_AUDIO_CHAT_MODELS.
 declare -a CANDIDATE_AUDIO_CHAT_MODELS=(
 )
+model_candidates_append CANDIDATE_AUDIO_CHAT_MODELS openai audio
 # Deprecated upstream but still serving — probed to prove they have not been pulled early, NOT as
 # migration targets. Do not promote anything from here.
 # gpt-audio-mini: deprecated 2026-08 with shutdown 2027-01-20 and gpt-audio-1.5 named as the

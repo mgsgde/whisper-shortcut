@@ -70,8 +70,8 @@ notify() {
     >/dev/null 2>&1 || true
 }
 
-# report_out <subject> <body-file> [send-report-mail.py flags …] — same contract as
-# model-lineup-check.sh: mail first, local notification when the mail cannot go out.
+# report_out <subject> <body-file> [send-report-mail.py flags …] — mail first, then a local
+# notification when the mail cannot go out.
 report_out() {
   local subject="$1" body="$2"; shift 2
   if python3 "$REPO/scripts/send-report-mail.py" --to "$AUDIT_MAIL_TO" \

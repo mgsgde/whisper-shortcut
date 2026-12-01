@@ -47,9 +47,9 @@ for _v in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; do
 done
 
 
-# Cost controls for the unattended pass. Opus, same reasoning as model-audit-job.sh: the
-# CLI authenticates against a Claude Max subscription, so this consumes rate-limit
-# capacity, not dollars, and the whole value of a strategy verdict is judgement quality.
+# Cost controls for the unattended pass. Opus, because the CLI authenticates against a
+# Claude Max subscription, so this consumes rate-limit capacity, not dollars, and the whole
+# value of a strategy verdict is judgement quality.
 # --max-budget-usd stays as the backstop for a future API-key world.
 GROWTH_MODEL="${GROWTH_MODEL:-claude-opus-5-5}"
 GROWTH_EFFORT="${GROWTH_EFFORT:-high}"
