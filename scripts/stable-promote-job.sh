@@ -16,14 +16,14 @@
 # After a SUCCESSFUL promotion (not in a dry-run), this job also calls
 # scripts/appstore-submit-job.sh for the promoted tag, so the same version that just
 # went live on Stable is submitted to the Mac App Store the same week, release type
-# AFTER_APPROVAL (owner decision, Magnus, 2026-11-20). That script mails on its own
-# success/failure and keeps its own state in build/appstore-weekly/; a failure there
+# AFTER_APPROVAL (owner decision, Magnus, 2026-11-20). That script mails only on
+# failure (owner decision 2026-12-01) and keeps its own state in build/appstore-weekly/; a failure there
 # must never turn this promotion's result into a failure — the promotion already
 # happened — so its exit status is only logged, not checked.
 #
 # State lives in build/stable-channel/ (gitignored):
 #   candidate   one line, "vX.Y YYYY-MM-DD" — the frozen date, not the day it ships
-#   hold        if this file exists, do nothing but mail once a week; its contents
+#   hold        if this file exists, do nothing but log once a week; its contents
 #               are the reason
 #   last-run    YYYY-MM-DD, so a daily launchd fire runs the body at most once a day
 #
@@ -74,6 +74,13 @@ notify() {
 # notification when the mail cannot go out.
 report_out() {
   local subject="$1" body="$2"; shift 2
+  # Only failures mail (owner decision 2026-12-01): every other verdict is logged, body kept.
+  local v="" a prev_arg=""
+  for a in "$@"; do [ "$prev_arg" = "--verdict" ] && v="$a"; prev_arg="$a"; done
+  if [ "$v" != "needs-fix" ]; then
+    echo "not mailed (${v:-no verdict}): $subject, body kept at $body"
+    return 0
+  fi
   if python3 "$REPO/scripts/send-report-mail.py" --to "$AUDIT_MAIL_TO" \
        --subject "$subject" --body-file "$body" "$@"; then
     return 0
@@ -106,7 +113,7 @@ finish() {
 if [ -f "$STATE_DIR/hold" ]; then
   echo "Promotion is on hold."
   if [ "$DRY" -eq 1 ]; then
-    echo "dry-run: would mail (fyi) and exit. hold contains:"
+    echo "dry-run: would log (fyi, not mailed) and exit. hold contains:"
     cat "$STATE_DIR/hold"
     exit 0
   fi
@@ -406,13 +413,13 @@ fi
 # ------------------------------------------------------------------ 5. mail
 if [ "$DRY" -eq 1 ]; then
   if [ -n "$WOULD_PROMOTE" ]; then
-    echo "dry-run: would mail handled: Stable: $WOULD_PROMOTE promoted"
+    echo "dry-run: would log (handled, not mailed): Stable: $WOULD_PROMOTE promoted"
     echo "dry-run: would call scripts/appstore-submit-job.sh $WOULD_PROMOTE"
   fi
   if [ -n "$FROZE" ] && [ -z "$WOULD_PROMOTE" ]; then
-    echo "dry-run: would mail fyi: froze candidate $FROZE"
+    echo "dry-run: would log (fyi, not mailed): froze candidate $FROZE"
   elif [ -n "$FROZE" ]; then
-    echo "dry-run: promotion mail would also mention candidate $FROZE"
+    echo "dry-run: promotion log would also mention candidate $FROZE"
   fi
   if [ -z "$WOULD_PROMOTE" ] && [ -z "$FROZE" ]; then
     echo "dry-run: nothing to promote or freeze; no mail."

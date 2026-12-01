@@ -206,8 +206,9 @@ Tick log: `build/logs/implementer/tick-<date>.log`.
 **Merge train (separate, not an agent):** `scripts/merge-train/train.sh`, every 20 min under launchd,
 merges every open, non-draft PR by the repo owner or Dependabot once CI is green, one per tick
 (opt-out since 2026-11-10: labels `hold` / `needs-device-test` keep a PR out; external and
-`implementer/` PRs need an explicit `merge-train` label). `stale-prs.sh` mails a list of PRs open
-longer than 3 days every Monday, plus a line when the model audit has not run for 40 days,
+`implementer/` PRs need an explicit `merge-train` label). `stale-prs.sh` logs a list of PRs open
+longer than 3 days every Monday (state dir `stale-last-list.txt`, no mail since 2026-12-01; only an
+overdue model audit, 40 days, still mails as needs-fix),
 and closes those open 14 days, branch kept. It never tags, releases or touches the submodule pointer. See
 `scripts/merge-train/README.md`.
 
@@ -401,8 +402,9 @@ launchctl unload ~/Library/LaunchAgents/com.whispershortcut.sales-scout.plist
 launchctl unload ~/Library/LaunchAgents/com.whispershortcut.sales-poster.plist
 ```
 
-The launchd jobs mail their digest (macOS notification as fallback) and report failures
-loudly. The model audit does not mail; `stale-prs.sh` warns when it has not run for 40
+The scheduled jobs mail only failures (verdict needs-fix; macOS notification as fallback). Success
+and FYI results (releases, promotions, holds, digests) are logged and visible in releases and
+`STATE.md` (owner decision 2026-12-01). The model audit does not mail; `stale-prs.sh` warns when it has not run for 40
 days. A loop that silently stops running looks exactly like a quiet week, and that is the
 one failure mode this design exists to rule out.
 
