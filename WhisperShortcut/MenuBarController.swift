@@ -1853,7 +1853,11 @@ class MenuBarController: NSObject {
     // stays pill-less: it runs for an hour.
     if mode == .transcription || mode == .prompt {
       // The Dictate Prompt card appears at the press too, instead of the plain pill jumping to the card when the mic comes up.
-      if mode == .prompt { offerQuickActionsIfNeeded() }
+      if mode == .prompt {
+        offerQuickActionsIfNeeded()
+        // Silero loads while the user speaks, so the first prompt after launch is gated too.
+        Task { await SpeechActivityGate.shared.prepare() }
+      }
       RecordingIndicatorManager.shared.showRecording(
         label: recordingPillLabel(for: mode), pending: true)
       let pendingTraceJobID = recording?.traceJobID

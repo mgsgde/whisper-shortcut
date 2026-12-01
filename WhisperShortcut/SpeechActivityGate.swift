@@ -38,6 +38,13 @@ actor SpeechActivityGate {
 
   private var loadState: LoadState = .notStarted
 
+  private static func isSettled(_ state: LoadState) -> Bool {
+    switch state {
+    case .ready, .failed: return true
+    case .notStarted, .loading: return false
+    }
+  }
+
   /// True only when a cloud dictation may load Silero. The kill switch and Offline Mode
   /// both refuse the download: FluidAudio fetches the model from huggingface.co.
   nonisolated static func shouldPrepare(gateEnabled: Bool, offlineMode: Bool) -> Bool {
@@ -76,17 +83,32 @@ actor SpeechActivityGate {
   }
 
   /// nil means the gate is off, not loaded yet, or could not read this file. The caller
-  /// then does what it did before this gate existed.
-  func decide(for url: URL) async -> Decision? {
-    // Offline Mode and the kill switch never download. The first cloud dictation starts
-    // the load and still uploads this chunk: `decide` does not wait on huggingface.co.
+  /// then does what it did before this gate existed. `waitForLoad` > 0 waits up to that many
+  /// seconds for the model (starting the load itself when needed) before giving up.
+  func decide(for url: URL, waitForLoad: TimeInterval = 0) async -> Decision? {
+    // Offline Mode and the kill switch never download. Without a wait, the first cloud
+    // dictation starts the load and still uploads this chunk.
     guard Self.shouldPrepare(gateEnabled: Self.isEnabled, offlineMode: OfflineMode.isEnabled) else {
       return nil
     }
     if case .notStarted = loadState {
-      Task { await self.prepare() }
+      if waitForLoad > 0 {
+        // Bounded: a hung download must not hold the prompt longer than `waitForLoad`.
+        Task { await self.prepare() }
+        let deadline = Date().addingTimeInterval(waitForLoad)
+        while !Self.isSettled(loadState), Date() < deadline {
+          try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+      } else {
+        Task { await self.prepare() }
+      }
+    } else if case .loading = loadState, waitForLoad > 0 {
+      let deadline = Date().addingTimeInterval(waitForLoad)
+      while !Self.isSettled(loadState), Date() < deadline {
+        try? await Task.sleep(nanoseconds: 50_000_000)
+      }
     }
-    // Do not wait on an in-flight download. A chunk recorded before the model is ready uploads.
+    // Without a wait, a chunk recorded before the model is ready uploads.
     guard case .ready(let vad) = loadState else { return nil }
     let started = CFAbsoluteTimeGetCurrent()
     do {

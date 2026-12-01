@@ -1364,7 +1364,7 @@ class SpeechService {
       turnKind: promptTurnKind, isQuickAction: textInstruction != nil,
       providerIsLocal: selectedPromptModel.provider.isLocal, offlineMode: OfflineMode.isEnabled),
       audioURL.pathExtension.lowercased() == "wav",
-      case .noSpeech = await SpeechActivityGate.shared.decide(for: audioURL)
+      case .noSpeech = await SpeechActivityGate.shared.decide(for: audioURL, waitForLoad: 1.0)
     {
       DebugLogger.logSpeech("SPEECH-GATE: no speech, skipping Dictate Prompt")
       ContextLogger.shared.logNoSpeechDetected(
