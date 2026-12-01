@@ -59,11 +59,12 @@ done
 # The test host is a new binary on every build, so a keychain read in it can never be trusted by
 # the legacy item's ACL; KeychainManager makes such lookups fail instead of prompting. `.env` is
 # gitignored, so a fresh git worktree starts without it, and KeychainManager.dotEnvValues reads the
-# checkout's own `.env` (path from #filePath). Copy (never symlink, never overwrite) the main
-# checkout's `.env` so live tests still find their keys. Candidates: the git main worktree, and for
-# a submodule inside a parent worktree (its own repo, so git names itself main) the parent's
-# main-checkout `whisper-shortcut/.env`.
-if [[ "$HERMETIC_RUN" != true && "${CI:-}" != true && ! -e "$PROJECT_DIR/.env" ]]; then
+# checkout's own `.env` (path from #filePath). Copy (never symlink) the main checkout's `.env`
+# and refresh it when the main copy is newer, so a rotated key reaches every worktree
+# (2026-11-30: the release worktree kept a revoked Google key and held the nightly release).
+# Candidates: the git main worktree, and for a submodule inside a parent worktree (its own repo,
+# so git names itself main) the parent's main-checkout `whisper-shortcut/.env`.
+if [[ "$HERMETIC_RUN" != true && "${CI:-}" != true ]]; then
   MAIN_WT=$(git -C "$PROJECT_DIR" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
   # In a submodule git lists its gitdir (.git/modules/...) as "main"; core.worktree (relative to
   # that gitdir) names the real checkout.
@@ -76,9 +77,15 @@ if [[ "$HERMETIC_RUN" != true && "${CI:-}" != true && ! -e "$PROJECT_DIR/.env" ]
   [[ "$PARENT_ROOT" != "$PROJECT_DIR" ]] && CANDIDATES+=("$PARENT_ROOT/whisper-shortcut")
   for cand in "${CANDIDATES[@]}"; do
     if [[ -n "$cand" && "$cand" != "$PROJECT_DIR" && -f "$cand/.env" ]]; then
-      cp -p "$cand/.env" "$PROJECT_DIR/.env"
-      chmod 600 "$PROJECT_DIR/.env"
-      echo "🔑 Copied .env from the main checkout so live tests find their keys without the keychain"
+      if [[ ! -e "$PROJECT_DIR/.env" ]]; then
+        cp -p "$cand/.env" "$PROJECT_DIR/.env"
+        chmod 600 "$PROJECT_DIR/.env"
+        echo "🔑 Copied .env from the main checkout so live tests find their keys without the keychain"
+      elif ! cmp -s "$cand/.env" "$PROJECT_DIR/.env" && [[ "$cand/.env" -nt "$PROJECT_DIR/.env" ]]; then
+        cp -p "$cand/.env" "$PROJECT_DIR/.env"
+        chmod 600 "$PROJECT_DIR/.env"
+        echo "🔑 Refreshed .env from the main checkout (the main copy is newer)"
+      fi
       break
     fi
   done
