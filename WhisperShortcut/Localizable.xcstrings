@@ -31005,6 +31005,96 @@
           }
         }
       }
+    },
+    "Clean Up Dictation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat bereinigen"
+          }
+        }
+      }
+    },
+    "Off by default." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardmäßig aus."
+          }
+        }
+      }
+    },
+    "Clean up the transcript before inserting it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript vor dem Einfügen bereinigen"
+          }
+        }
+      }
+    },
+    "A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini 3.5 Transcribe." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein zweites, schnelles Textmodell desselben Anbieters entfernt Füllwörter, behält bei Selbstkorrekturen nur die korrigierte Fassung und macht aus gesprochenen Satzzeichen wie „Komma“ Zeichen. Es fügt nichts Eigenes hinzu; schlägt es fehl oder dauert es zu lange, wird das unveränderte Transkript eingefügt. Kostet etwa eine Viertelsekunde, bei langen Diktaten bis zu einer Sekunde. Am besten mit Gemini 3.5 Transcribe."
+          }
+        }
+      }
+    },
+    "Text model: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textmodell: %@"
+          }
+        }
+      }
+    },
+    "Cleaning up…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereinige …"
+          }
+        }
+      }
+    },
+    "⏳ Cleaning up dictation..." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏳ Diktat wird bereinigt ..."
+          }
+        }
+      }
+    },
+    "Cleaning up dictation... Please wait" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat wird bereinigt ... Bitte warten"
+          }
+        }
+      }
+    },
+    "Transcript before cleanup:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript vor der Bereinigung:"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

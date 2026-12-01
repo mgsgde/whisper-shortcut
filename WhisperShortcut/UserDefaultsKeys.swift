@@ -60,6 +60,9 @@ enum UserDefaultsKeys {
   /// GPT Transcribe only: names from the focused text field go along as `keywords`.
   /// Off by default. See `plans/active/dictate-field-hint.md`.
   static let dictateFieldHintEnabled = "dictateFieldHintEnabled"
+  /// Dictate only: a second text model cleans the transcript before it is inserted. Off by
+  /// default. See `plans/active/clean-dictation.md`.
+  static let dictateCleanupEnabled = "dictateCleanupEnabled"
   /// Silero gate in front of cloud dictation. Unset means on. No Settings row;
   /// set this to false to upload every chunk the way the app did before the gate.
   static let speechActivityGateEnabled = "speechActivityGateEnabled"

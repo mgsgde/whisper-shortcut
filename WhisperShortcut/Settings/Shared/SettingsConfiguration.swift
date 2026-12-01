@@ -1880,6 +1880,13 @@ enum DictationPreferences {
       default: SettingsDefaults.dictateFieldHintEnabled)
   }
 
+  /// Whether plain Dictate runs the transcript through a second text model (`DictationCleanup`).
+  static var dictateCleanupEnabled: Bool {
+    UserDefaults.standard.bool(
+      forKey: UserDefaultsKeys.dictateCleanupEnabled,
+      default: SettingsDefaults.dictateCleanupEnabled)
+  }
+
   /// Whether Dictate Prompt sends the text around the cursor of the focused field to the model.
   static var promptSendsFocusedFieldTextEnabled: Bool {
     UserDefaults.standard.bool(
@@ -2527,6 +2534,8 @@ struct SettingsDefaults {
   static let filterKnownWhisperHallucinations = true
   /// Off by default: the field text leaves the Mac (as capitalised terms only), so it is opt-in.
   static let dictateFieldHintEnabled = false
+  /// Off by default: it adds a second model call and sends the transcript to a text model.
+  static let dictateCleanupEnabled = false
 
   // MARK: - Notification Settings
   static let showPopupNotifications = true
@@ -2710,6 +2719,8 @@ struct SettingsData: Equatable {
   var filterKnownWhisperHallucinations: Bool = SettingsDefaults.filterKnownWhisperHallucinations
   /// Send names from the focused field to GPT Transcribe as spelling hints.
   var dictateFieldHintEnabled: Bool = SettingsDefaults.dictateFieldHintEnabled
+  /// Clean up the Dictate transcript with a second text model before inserting it.
+  var dictateCleanupEnabled: Bool = SettingsDefaults.dictateCleanupEnabled
 
   // MARK: - Read Aloud
   var readAloudSmartRewriteEnabled: Bool = SettingsDefaults.readAloudSmartRewriteEnabled

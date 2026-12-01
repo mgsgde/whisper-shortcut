@@ -65,6 +65,11 @@ final class TranscriptionHistoryStore {
     var styleContext: String? = nil
     /// Style rules from memory.md sent with this turn. 0 when none. Nil when unknown.
     var memoryStyleRules: Int? = nil
+    /// Dictate with "Clean up dictation": the transcript before the second text-model step.
+    /// Nil when that step did not run to a cleaned result, and on older entries.
+    var preCleanupText: String? = nil
+    /// `DictationCleanup.Outcome` as a short label ("cleaned", "fellBack:timeout", "skipped:…").
+    var cleanupOutcome: String? = nil
   }
 
   /// How many results are kept for the problem report. The status menu shows only `menuEntries`.
@@ -135,7 +140,8 @@ final class TranscriptionHistoryStore {
     selectedText: String? = nil, selectionCaptured: Bool? = nil,
     userInstruction: String? = nil, frontAppBundleId: String? = nil,
     styleExamples: Int? = nil, styleContext: String? = nil,
-    memoryStyleRules: Int? = nil
+    memoryStyleRules: Int? = nil,
+    preCleanupText: String? = nil, cleanupOutcome: String? = nil
   ) {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
@@ -152,7 +158,8 @@ final class TranscriptionHistoryStore {
         selectedText: cappedSelection, selectionCaptured: selectionCaptured,
         userInstruction: userInstruction, frontAppBundleId: frontAppBundleId,
         styleExamples: styleExamples, styleContext: styleContext,
-        memoryStyleRules: memoryStyleRules), at: 0)
+        memoryStyleRules: memoryStyleRules,
+        preCleanupText: preCleanupText, cleanupOutcome: cleanupOutcome), at: 0)
       if self.storage.count > Self.maxEntries {
         self.storage.removeLast(self.storage.count - Self.maxEntries)
       }

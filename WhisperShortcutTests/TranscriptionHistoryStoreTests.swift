@@ -24,6 +24,8 @@ struct TranscriptionHistoryStoreTests {
     #expect(entries[0].promptHash == nil)
     #expect(entries[0].configHash == nil)
     #expect(entries[0].appVersion == nil)
+    #expect(entries[0].preCleanupText == nil)
+    #expect(entries[0].cleanupOutcome == nil)
   }
 
   @Test("The store keeps 10 and the menu shows 5")

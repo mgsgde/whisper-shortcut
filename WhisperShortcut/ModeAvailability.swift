@@ -64,7 +64,7 @@ extension AppState {
   var isTranscriptionPipelineProcessing: Bool {
     guard case .processing(let mode) = self, !mode.isTTSContext else { return false }
     switch mode {
-    case .transcribing, .splitting, .processingChunks, .merging:
+    case .transcribing, .cleaning, .splitting, .processingChunks, .merging:
       return true
     case .prompting, .ttsProcessing:
       return false

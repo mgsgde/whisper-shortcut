@@ -68,6 +68,10 @@ enum DictationReport {
       lines.append(String(localized: "Model output before cleanup:"))
       lines.append(raw)
     }
+    if let before = entry.preCleanupText, before != entry.text {
+      lines.append(String(localized: "Transcript before cleanup:"))
+      lines.append(before)
+    }
     return lines.joined(separator: "\n")
   }
 
