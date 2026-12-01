@@ -18,7 +18,8 @@
 #   --measure-only  accepted, no effect (this script only measures)
 #   --quick         fewer benchmark rounds (smoke test that the plumbing works, not a real audit)
 set -uo pipefail
-export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+# Homebrew's ffmpeg is needed by the silence benchmark (2026-12-01 run crashed without it).
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
 BENCH_ARGS=()
 for arg in "$@"; do

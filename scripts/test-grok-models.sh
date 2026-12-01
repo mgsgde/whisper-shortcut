@@ -38,9 +38,7 @@ declare -a LEGACY_MODELS=(
 )
 # Candidates surfaced by docs.x.ai/docs/models. (grok-4.20-multi-agent-0309 is excluded —
 # it requires the multi-agent endpoint, not /chat/completions, so it's not a drop-in candidate.)
-declare -a CANDIDATE_MODELS=(
-  "grok-build-0.1"
-)
+declare -a CANDIDATE_MODELS=()
 model_candidates_append CANDIDATE_MODELS xai chat
 
 PASS=0
@@ -85,7 +83,7 @@ for m in "${LEGACY_MODELS[@]}"; do test_model "$m" "legacy"; done
 
 echo ""
 echo "=== Grok chat candidates ==="
-for m in "${CANDIDATE_MODELS[@]}"; do test_model "$m" "candidate"; done
+for m in "${CANDIDATE_MODELS[@]:+${CANDIDATE_MODELS[@]}}"; do test_model "$m" "candidate"; done
 
 # --- Audio paths -------------------------------------------------------------
 # These are NOT chat completions and do NOT appear in GET /v1/models, so the loops above can
