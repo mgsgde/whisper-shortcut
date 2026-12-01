@@ -20,25 +20,39 @@ model_candidates() {
     line="${line%%#*}"
     line="${line#"${line%%[![:space:]]*}"}"
     line="${line%"${line##*[![:space:]]}"}"
-    [[ -z "$line" ]] && continue
+    if [[ -z "$line" ]]; then
+      continue
+    fi
     read -r p k id _ <<< "$line"
-    [[ "${p:-}" == "$provider" && "${k:-}" == "$kind" && -n "${id:-}" ]] || continue
-    printf '%s\n' "$id"
+    if [[ "${p:-}" == "$provider" && "${k:-}" == "$kind" && -n "${id:-}" ]]; then
+      printf '%s\n' "$id"
+    fi
   done < "$file"
+  return 0
 }
 
 model_candidates_append() {
   local name="$1" provider="$2" kind="$3" id existing quoted _mc_e
   while IFS= read -r id || [[ -n "${id:-}" ]]; do
-    [[ -n "$id" ]] || continue
+    if [[ -z "$id" ]]; then
+      continue
+    fi
     existing=0
     # ${arr[@]:+...} is the bash 3.2 empty-array guard: an empty array must not
     # expand under `set -u`, and must not become one empty word.
+    # if/fi, not `[[ ]] && ... && break`: a failed test must never become the
+    # status of the eval, which would abort callers running under `set -e`.
     eval "for _mc_e in \"\${${name}[@]:+\${${name}[@]}}\"; do
-      [[ \"\$_mc_e\" == $(printf '%q' "$id") ]] && existing=1 && break
+      if [[ \"\$_mc_e\" == $(printf '%q' "$id") ]]; then
+        existing=1
+        break
+      fi
     done"
-    [[ "$existing" -eq 1 ]] && continue
+    if [[ "$existing" -eq 1 ]]; then
+      continue
+    fi
     printf -v quoted '%q' "$id"
     eval "${name}+=($quoted)"
   done < <(model_candidates "$provider" "$kind")
+  return 0
 }
