@@ -4171,6 +4171,12 @@ class SpeechService {
   ///
   /// `gpt-transcribe` is the exception both ways — see `isContextFieldStyle` below: it takes
   /// vocabulary through a dedicated `keywords` field and `dictationHint` is dropped for it.
+
+  /// Text the OpenAI-compatible transcription path returns; "" means no speech.
+  static func normalizedOpenAITranscript(_ raw: String) -> String {
+    TextProcessingUtility.normalizeTranscriptionText(raw)
+  }
+
   private func sendOpenAICompatibleTranscriptionRequest(
     url: URL, fieldName: String,
     modelID: String?,
@@ -4348,7 +4354,7 @@ class SpeechService {
     if let parsed = try? JSONDecoder().decode(WhisperResponse.self, from: data) {
       noteRequestTrace(
         rawOutput: parsed.text, audioDurationSeconds: audioDurationSeconds, prompt: tracePrompt)
-      let result = parsed.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      let result = Self.normalizedOpenAITranscript(parsed.text)
       if result.isEmpty {
         DebugLogger.log("\(logPrefix): empty transcription (no speech detected)")
         ContextLogger.shared.logNoSpeechDetected(
@@ -4362,7 +4368,7 @@ class SpeechService {
     if let body = String(data: data, encoding: .utf8) {
       noteRequestTrace(
         rawOutput: body, audioDurationSeconds: audioDurationSeconds, prompt: tracePrompt)
-      let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+      let text = Self.normalizedOpenAITranscript(body)
       if !text.isEmpty {
         let gated = try gatingGlossaryEcho(text, audioDurationSeconds: audioDurationSeconds, logPrefix: logPrefix)
         DebugLogger.logSuccess("\(logPrefix): \(gated.count) chars (plain text)")
