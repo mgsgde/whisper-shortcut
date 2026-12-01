@@ -4,8 +4,9 @@
 # Every open PR against main (drafts included) is classified by why it is still open.
 # Age is whole days since createdAt. At 3 days it goes on the list (log + state dir
 # stale-last-list.txt, no mail since 2026-12-01); at 14 days it is closed and the branch is
-# kept. Only an overdue model audit (40 days without a run) still mails, as needs-fix. Stamp:
-# ${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run.
+# kept. Only an overdue model audit or usage review (40 days without a run) still mails, as
+# needs-fix. Stamps: ${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run and
+# ${USAGE_REVIEW_STATE:-~/.local/state/whispershortcut-usage-review}/last-run.
 # See scripts/merge-train/README.md.
 #
 #     stale-prs.sh [--dry-run]   print the list, close nothing, send nothing
@@ -51,37 +52,45 @@ record() {  # listed closed — listed is everyone in the mail, closed is the su
     printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$1" "$2" >>"$RUNS"
 }
 
-# One line for the Monday mail when the model audit has not run for 40 days.
-# Prints nothing and returns 1 when the last run is recent enough.
-model_audit_overdue_line() {
-    local state stamp last epoch now age
-    local redo="Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh"
-    state="${MODEL_AUDIT_STATE:-${HOME}/.local/state/whispershortcut-model-audit}"
+# loop_overdue_line <label> <state-dir> <redo-hint>: one line for the overdue mail when that loop
+# has not run for 40 days. Prints nothing and returns 1 when the last run is recent enough.
+loop_overdue_line() {
+    local label="$1" state="$2" redo="$3" stamp last epoch now age
     stamp="${state}/last-run"
     if [[ ! -f "$stamp" ]]; then
-        printf 'Modell-Audit seit mehr als 40 Tagen nicht gelaufen (letzter Lauf: nie). %s\n' "$redo"
+        printf '%s seit mehr als 40 Tagen nicht gelaufen (letzter Lauf: nie). %s\n' "$label" "$redo"
         return 0
     fi
     last="$(tr -d '[:space:]' <"$stamp")"
     epoch="$(date -j -f '%Y-%m-%d' "$last" '+%s' 2>/dev/null || true)"
     if [[ -z "${epoch:-}" ]]; then
-        printf 'Modell-Audit seit mehr als 40 Tagen nicht gelaufen (letzter Lauf: nie). %s\n' "$redo"
+        printf '%s seit mehr als 40 Tagen nicht gelaufen (letzter Lauf: nie). %s\n' "$label" "$redo"
         return 0
     fi
     now="$(date +%s)"
     age=$(( (now - epoch) / 86400 ))
     if (( age > 40 )); then
-        printf 'Modell-Audit seit %s Tagen nicht gelaufen (letzter Lauf: %s). %s\n' "$age" "$last" "$redo"
+        printf '%s seit %s Tagen nicht gelaufen (letzter Lauf: %s). %s\n' "$label" "$age" "$last" "$redo"
         return 0
     fi
     return 1
 }
 
+# One line per overdue loop, newline-separated; OVERDUE_LABELS names them for the subject.
 AUDIT_LINE=""
-if overdue="$(model_audit_overdue_line)"; then
-    AUDIT_LINE="$overdue"
-fi
-# A skip before the mail is built. --dry-run still prints an overdue model audit.
+OVERDUE_LABELS=""
+add_overdue() {
+    local overdue
+    if overdue="$(loop_overdue_line "$@")"; then
+        AUDIT_LINE="${AUDIT_LINE:+${AUDIT_LINE}$'\n'}${overdue}"
+        OVERDUE_LABELS="${OVERDUE_LABELS:+${OVERDUE_LABELS} und }$1"
+    fi
+}
+add_overdue "Modell-Audit" "${MODEL_AUDIT_STATE:-${HOME}/.local/state/whispershortcut-model-audit}" \
+    "Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh"
+add_overdue "Nutzungs-Review" "${USAGE_REVIEW_STATE:-${HOME}/.local/state/whispershortcut-usage-review}" \
+    "Nachholen: Claude-Desktop-Task whispershortcut-nutzungs-review starten"
+# A skip before the mail is built. --dry-run still prints overdue loops.
 bail() {
     if [[ "$DRY" == "1" && -n "$AUDIT_LINE" ]]; then
         printf '%s\n' "$AUDIT_LINE"
@@ -294,8 +303,8 @@ fi
 
 if [[ "$n_items" == "0" ]]; then
     record 0 0
-    log "no open PR older than 3 days; model audit is overdue."
-    subject="Modell-Audit überfällig"
+    log "no open PR older than 3 days; ${OVERDUE_LABELS} overdue."
+    subject="${OVERDUE_LABELS} überfällig"
     printf '%s\n' "$AUDIT_LINE" >"$tmp/body.txt"
 else
     : >"$tmp/closed.txt"
@@ -340,7 +349,7 @@ if [[ "$DRY" == "1" ]]; then
 fi
 
 # No mail for the list itself (owner decision 2026-12-01): it goes to the log and to the state
-# dir. Only an overdue model audit (verdict needs-fix, nothing else signals it) still mails.
+# dir. Only an overdue loop (model audit, usage review; verdict needs-fix, nothing else signals it) still mails.
 mkdir -p "$STATE"
 kept="${STATE}/stale-last-list.txt"
 { printf 'Subject: %s\n\n' "$subject"; cat "$tmp/body.txt"; } >"$kept" 2>/dev/null || true
@@ -357,10 +366,10 @@ if [[ "$n_items" == "0" ]]; then
     fi
     MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
     if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "$subject" --body-file "$tmp/body.txt" \
-        --verdict needs-fix --verdict-detail "Das Modell-Audit ist überfällig. Nachholen mit dem Befehl in der Mail; nichts startet es von allein."; then
+        --verdict needs-fix --verdict-detail "Überfällig: ${OVERDUE_LABELS}. Nachholen wie in der Mail; nichts startet es von allein."; then
         warn "could not send mail — see ${kept}"
     fi
-    notify "Modell-Audit" "$subject"
+    notify "Überfällige Loops" "$subject"
 else
     record "$LISTED" "$CLOSED"
 fi
