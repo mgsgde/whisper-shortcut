@@ -611,7 +611,9 @@ enum ModelSelectionReconciler {
     switch provider {
     // Each provider's best-measured tier (plans/model-audits/2026-09-03-audit.md). Gemini is named
     // explicitly: the app-wide default is now an OpenAI model and would dead-end a Gemini-only user.
-    case .gemini: return .gemini31FlashLite
+    // Gemini: the dedicated STT model (2026-12-01 audit: 0/9 silence leaks, faster than 3.1
+    // Flash-Lite at every length; Flash-Lite shuts down 2027-05-07, 3.8 Flash leaks on silence).
+    case .gemini: return .gemini35Transcribe
     case .openai: return .openAIGPTTranscribe
     case .grok: return .xaiTranscribe
     // OpenRouter is in `providerPreference` for chat slots only; the rest are never substitutes.

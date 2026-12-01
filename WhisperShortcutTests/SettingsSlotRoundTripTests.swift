@@ -84,7 +84,7 @@ struct SettingsSlotRoundTripTests {
   /// default fails the comparison instead of coincidentally matching.
   private func makeProbe() -> SettingsData {
     var data = SettingsData()
-    data.selectedTranscriptionModel = .gemini38Flash
+    data.selectedTranscriptionModel = .gemini35Transcribe
     // Prompt's default is already 3.8 Flash; a probe on the default would pass even if the
     // slot fell back. 3.5 Flash-Lite is a real Gemini model that is not that default.
     data.selectedPromptModel = .gemini35FlashLite
@@ -127,7 +127,7 @@ struct SettingsSlotRoundTripTests {
     data.chatFollowNewContent = !SettingsDefaults.chatFollowNewContent
     data.liveMeetingChunkInterval = .thirtySeconds
     data.liveMeetingSafeguardDuration = .twoHours
-    data.selectedTranscriptionModelForMeetings = .gemini38Flash
+    data.selectedTranscriptionModelForMeetings = .gemini35Transcribe
     data.selectedMeetingSummaryModel = .grok43
     return data
   }

@@ -184,9 +184,11 @@ extension TranscriptionModel: PickerCuratedModel {
     case .xaiTranscribe: return 1
     case .openAIGPT4oMiniTranscribe: return 2
     case .openAIGPTTranscribe: return 3
-    case .gemini31FlashLite: return 4
-    case .gemini35FlashLite: return 5
-    case .gemini38Flash: return 6
+    // 675 / 787 / 1011 ms vs 1030 / 1185 / 1453 ms for 3.1 Flash-Lite (2026-12-01 audit).
+    case .gemini35Transcribe: return 4
+    case .gemini31FlashLite: return 5
+    case .gemini35FlashLite: return 6
+    case .gemini38Flash: return 7
     case .openAIGPT4oTranscribe, .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .whisperTiny, .whisperBase,
          .whisperSmall, .whisperMedium, .whisperLarge, .whisperLargeTurbo, .parakeetUltra,
          .qwen3ASR, .selfHostedTranscription, .openRouterTranscription:

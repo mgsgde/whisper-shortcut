@@ -101,6 +101,17 @@ struct TranscriptionRoundtripTests {
     }
 
     @Test(
+        "Gemini 3.5 Transcribe returns a non-empty reply",
+        .enabled(if: GeminiCredentialProvider.shared.hasCredential(),
+                 "No Google credential (env WHISPERSHORTCUT_GOOGLE_API_KEY or Keychain)")
+    )
+    func gemini35Transcribe() async throws {
+        // Audio-only request shape (no text part, no generationConfig), transcript in
+        // `audioTranscription.text`: a different wire format from every other Gemini tier.
+        try await Self.expectTranscript(.gemini35Transcribe, "Gemini 3.5 Transcribe")
+    }
+
+    @Test(
         "OpenRouter transcription returns a non-empty reply",
         .enabled(if: KeychainManager.shared.hasNonEmpty(.openRouter),
                  "No OpenRouter API key (env WHISPERSHORTCUT_OPENROUTER_API_KEY or Keychain)")

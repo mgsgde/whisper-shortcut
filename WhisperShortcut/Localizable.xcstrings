@@ -30985,6 +30985,26 @@
           }
         }
       }
+    },
+    "Google's Gemini 3.5 Transcribe • Dedicated speech-to-text • Fast, no invented text on silence • Ignores the Dictation prompt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemini 3.5 Transcribe von Google • Eigenes Spracherkennungsmodell • Schnell, erfindet bei Stille keinen Text • Ignoriert den Diktat-Prompt"
+          }
+        }
+      }
+    },
+    "%@ ignores the system prompt below — it is a dedicated speech-recognition model that takes audio only. Your Glossary is not sent either, and filler-word removal, punctuation and formatting rules have no effect. Pick another Gemini model if you want the prompt and Glossary honoured." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell, das nur Audio annimmt. Auch Ihr Glossar wird nicht mitgeschickt, und Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht. Wählen Sie ein anderes Gemini-Modell, wenn Prompt und Glossar beachtet werden sollen."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

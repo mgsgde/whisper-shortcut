@@ -157,7 +157,7 @@ struct ModelSelectionReconcilerTests {
   func preferredCloudTranscriptionOrder() {
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .gemini })
-        == .gemini31FlashLite)
+        == .gemini35Transcribe)
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .openai })
         == .openAIGPTTranscribe)
@@ -171,7 +171,7 @@ struct ModelSelectionReconcilerTests {
     // Gemini wins when both keys are present — the reconciler's first, not allCases order.
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .gemini || $0 == .openai })
-        == .gemini31FlashLite)
+        == .gemini35Transcribe)
     // A chat-only key does not block the only account that can transcribe.
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .anthropic || $0 == .openRouter })
@@ -185,7 +185,7 @@ struct ModelSelectionReconcilerTests {
   func transcriptionReplacementTable() {
     #expect(
       ModelSelectionReconciler.transcriptionReplacement(for: .gemini)
-        == .gemini31FlashLite)
+        == .gemini35Transcribe)
     #expect(
       ModelSelectionReconciler.transcriptionReplacement(for: .openai)
         == .openAIGPTTranscribe)
