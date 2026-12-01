@@ -486,7 +486,7 @@ enum TranscriptionModel: String, CaseIterable {
     case .openAIGPTTranscribe:
       return String(localized: "\(displayName) ignores the system prompt below — it is a pure speech-recognition model, not an instructable one. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies, as keyword hints. Pick a Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured.")
     case .gemini35Transcribe:
-      return String(localized: "\(displayName) ignores the system prompt below — it is a dedicated speech-recognition model that takes audio only. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies as a correction step after transcription. Pick another Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured.")
+      return String(localized: "\(displayName) ignores the system prompt below — it is a dedicated speech-recognition model that takes audio only. Your Glossary is not sent either, and filler-word removal, punctuation and formatting rules have no effect. Pick another Gemini model if you want the prompt and Glossary honoured.")
     // Provider-wide rather than case-by-case: this list was spelled out per model and
     // `whisperLargeTurbo` was added to the enum without being added here, so the newest — and
     // recommended — offline model was the one showing an inert prompt editor with no warning.
