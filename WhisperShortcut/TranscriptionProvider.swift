@@ -129,7 +129,7 @@ extension TranscriptionModel {
   var provider: TranscriptionProvider {
     switch self {
     case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
-         .gemini38Flash:
+         .gemini38Flash, .gemini35Transcribe:
       return .google
     case .openAIGPTTranscribe, .openAIGPT4oTranscribe, .openAIGPT4oMiniTranscribe:
       return .openAI

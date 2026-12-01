@@ -136,8 +136,8 @@ struct ModelPickerCurationTests {
 
   @Test("Gemini only: Dictate recommends Gemini, nothing featured needs a key")
   func geminiOnly() {
-    let dictate = Self.dictate([.google], selected: .gemini31FlashLite)
-    #expect(dictate.featured.first == .init(model: .gemini31FlashLite, badges: [.recommended, .fastest]))
+    let dictate = Self.dictate([.google], selected: .gemini35Transcribe)
+    #expect(dictate.featured.first == .init(model: .gemini35Transcribe, badges: [.recommended, .fastest]))
     let allUsable = dictate.featured.allSatisfy { $0.model.provider == .google || $0.model.isOffline }
     #expect(allUsable)
 
@@ -250,14 +250,14 @@ struct ModelPickerCurationTests {
   func providerPicks() {
     let models = TranscriptionModel.selectableForDictation(offlineMode: false)
     let picks = TranscriptionModel.providerPicks(among: models)
-    #expect(picks.contains(.gemini31FlashLite))
+    #expect(picks.contains(.gemini35Transcribe))
     #expect(picks.contains(.openAIGPTTranscribe))
     // A provider's sole tile gets no badge.
     #expect(!picks.contains(.xaiTranscribe))
     #expect(!picks.contains(.openRouterTranscription))
     // With the OpenAI pick in the top row, its siblings in More models carry no badge.
     let more = models.filter { $0 != .openAIGPTTranscribe }
-    #expect(TranscriptionModel.providerPicks(among: more) == [.gemini31FlashLite])
-    #expect(TranscriptionModel.gemini31FlashLite.providerPickName == "Gemini")
+    #expect(TranscriptionModel.providerPicks(among: more) == [.gemini35Transcribe])
+    #expect(TranscriptionModel.gemini35Transcribe.providerPickName == "Gemini")
   }
 }

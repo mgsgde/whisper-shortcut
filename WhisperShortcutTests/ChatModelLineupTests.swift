@@ -20,12 +20,12 @@ struct ChatModelLineupTests {
     "Removed and legacy model ids forward to the model the loader would return",
     arguments: [
       // Legacy slugs forward through migrateLegacyPromptRawValue, which is what the loader persists.
-      Forward(note: "gemini-3.5-flash", raw: "gemini-3.5-flash", prompt: .gemini38Flash, transcription: .gemini38Flash, slot: .gemini38Flash),
-      Forward(note: "gemini-3.6-flash", raw: "gemini-3.6-flash", prompt: .gemini38Flash, transcription: .gemini38Flash, slot: .gemini38Flash),
+      Forward(note: "gemini-3.5-flash", raw: "gemini-3.5-flash", prompt: .gemini38Flash, transcription: .gemini35Transcribe, slot: .gemini38Flash),
+      Forward(note: "gemini-3.6-flash", raw: "gemini-3.6-flash", prompt: .gemini38Flash, transcription: .gemini35Transcribe, slot: .gemini38Flash),
       Forward(note: "gemini-4-argon forwards to Neon (dictation default for transcription)", raw: "gemini-4-argon", prompt: .gemini4Neon, transcription: .gemini31FlashLite, slot: .gemini4Neon, removed: true),
-      Forward(note: "gemini-3.7-flash", raw: "gemini-3.7-flash", prompt: .gemini38Flash, transcription: .gemini38Flash, slot: .gemini38Flash),
-      Forward(note: "gemini-2.5-flash stays visible", raw: "gemini-2.5-flash", prompt: .gemini38Flash, transcription: .gemini38Flash, slot: .gemini38Flash, visible: true),
-      Forward(note: "gemini-3-flash-preview stays visible", raw: "gemini-3-flash-preview", prompt: .gemini38Flash, transcription: .gemini38Flash, slot: .gemini38Flash, visible: true),
+      Forward(note: "gemini-3.7-flash", raw: "gemini-3.7-flash", prompt: .gemini38Flash, transcription: .gemini35Transcribe, slot: .gemini38Flash),
+      Forward(note: "gemini-2.5-flash stays visible", raw: "gemini-2.5-flash", prompt: .gemini38Flash, transcription: .gemini35Transcribe, slot: .gemini38Flash, visible: true),
+      Forward(note: "gemini-3-flash-preview stays visible", raw: "gemini-3-flash-preview", prompt: .gemini38Flash, transcription: .gemini35Transcribe, slot: .gemini38Flash, visible: true),
       // Already there, and unrelated picks, must not be swept up.
       Forward(note: "gemini-3.8-flash", raw: "gemini-3.8-flash", slot: .gemini38Flash),
       Forward(note: "grok-4.7", raw: "grok-4.7", slot: .grok47),

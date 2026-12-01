@@ -58,16 +58,20 @@ extension GeminiAPIClient {
     DebugLogger.log("\(mode): Using model: \(model.displayName) (\(model.rawValue)) at \(endpoint)")
     DebugLogger.log("\(mode): Using prompt \(DebugLogger.redacted(instruction))")
 
+    // The dedicated STT model takes audio only: no text part, no generationConfig.
+    let isDedicatedSTT = model == .gemini35Transcribe
     let transcriptionRequest = GeminiTranscriptionRequest(
       contents: [
         GeminiTranscriptionRequest.GeminiTranscriptionContent(
-          parts: [
-            .text(instruction),
-            .inline(mimeType: mimeType, data: base64Audio),
-          ]
+          parts: isDedicatedSTT
+            ? [.inline(mimeType: mimeType, data: base64Audio)]
+            : [
+              .text(instruction),
+              .inline(mimeType: mimeType, data: base64Audio),
+            ]
         )
       ],
-      generationConfig: model.geminiTranscriptionGenerationConfig
+      generationConfig: isDedicatedSTT ? nil : model.geminiTranscriptionGenerationConfig
     )
 
     var request = try createRequest(endpoint: endpoint, credential: credential)
@@ -89,7 +93,7 @@ extension GeminiAPIClient {
     // from the prompt context — gate on chars-per-second plausibility in both directions:
     // impossibly long output (invented paragraphs) and near-empty output that is pure glossary
     // vocabulary (a 6.3 s tail chunk once yielded exactly "sabaki.dance").
-    let transcript = extractText(from: response)
+    let transcript = isDedicatedSTT ? response.audioTranscriptionText : extractText(from: response)
     let afterLengthGate = TextProcessingUtility.discardingImplausibleTranscript(
       TextProcessingUtility.normalizeTranscriptionText(transcript),
       audioDurationSeconds: audioDurationSeconds, mode: mode)

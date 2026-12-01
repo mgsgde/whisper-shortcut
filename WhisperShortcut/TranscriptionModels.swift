@@ -58,6 +58,8 @@ enum TranscriptionTuning {
 // gemini-3.1-flash-lite; gemini-3-flash-preview (deprecated-pending) → gemini-3.8-flash;
 // gemini-3.5-flash and gemini-3.6-flash (removed 2026-10-19, dominated by 3.7) → gemini-3.8-flash;
 // gemini-3.7-flash (removed 2026-10-21 because Google routes it to 3.8) → gemini-3.8-flash;
+// since 2026-12-01 every dictation arm that named gemini-3.8-flash (and gemini-3.8-flash itself,
+// dominated for dictation) lands on gemini-3.5-transcribe instead;
 // openai-gpt-4o-transcribe (hidden 2026-11, dominated by gpt-transcribe, shutdown 2027-02-26)
 // → openai-gpt-transcribe.
 // Do not offer a Pro tier for dictation without benchmarking the 1.3 s case first.
@@ -74,7 +76,16 @@ enum TranscriptionModel: String, CaseIterable {
   case gemini31Pro = "gemini-3.1-pro-preview"
   case gemini31FlashLite = "gemini-3.1-flash-lite"
   case gemini35FlashLite = "gemini-3.5-flash-lite"
+  /// **Not selectable for dictation** (dominated there in the 2026-11-03 and 2026-12-01 audits: 9/9
+  /// invented transcripts on silence, 2.6 s median on a 1.3 s clip). Stored dictation selections
+  /// forward to `gemini35Transcribe`. The case survives because `PromptModel.asTranscriptionModel`
+  /// resolves Dictate Prompt, Chat and Writing Style to it.
   case gemini38Flash = "gemini-3.8-flash"
+  /// Google's dedicated Gemini speech-to-text model (Stable). Audio only: no text prompt, no
+  /// system instruction, no vocabulary on generateContent; the transcript comes back in
+  /// `parts[].audioTranscription.text`. 0/9 silence leaks for three months, 675 ms on a 1.3 s clip
+  /// (`plans/model-audits/2026-12-01-audit.md`). See `GeminiAPIClient.transcribe`.
+  case gemini35Transcribe = "gemini-3.5-transcribe"
 
   // Offline Whisper models
   case whisperTiny = "whisper-tiny"
@@ -136,6 +147,8 @@ enum TranscriptionModel: String, CaseIterable {
       return "Gemini 3.5 Flash-Lite"
     case .gemini38Flash:
       return "Gemini 3.8 Flash"
+    case .gemini35Transcribe:
+      return "Gemini 3.5 Transcribe"
     case .whisperTiny:
       return String(localized: "Whisper Tiny (Offline)")
     case .whisperBase:
@@ -208,6 +221,10 @@ enum TranscriptionModel: String, CaseIterable {
     case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro: return false
     // Dominated by gpt-transcribe in the 2026-11-03 audit; stored selections forward to it.
     case .openAIGPT4oTranscribe: return false
+    // Dominated for dictation in the 2026-11-03 and 2026-12-01 audits (9/9 silence leaks, 2.6 s
+    // median); stored selections forward to Gemini 3.5 Transcribe. The case stays because
+    // `PromptModel.asTranscriptionModel` uses it for Dictate Prompt and Chat.
+    case .gemini38Flash: return false
     // Whisper Medium and Large v3 are superseded by turbo (see `OfflineModelType.isSuperseded`).
     // Unlike the Gemini exclusions these are not broken, only dominated, so a user who already
     // downloaded one keeps it offered — hiding a model that is on disk and working would take a
@@ -265,7 +282,7 @@ enum TranscriptionModel: String, CaseIterable {
     case .parakeetUltra, .whisperLargeTurbo:
       return offlineModelType?.isRecommended ?? false
     case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
-         .gemini38Flash, .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium,
+         .gemini38Flash, .gemini35Transcribe, .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium,
          .whisperLarge, .openAIGPT4oTranscribe, .openAIGPT4oMiniTranscribe, .xaiTranscribe,
          .selfHostedTranscription, .openRouterTranscription, .qwen3ASR:
       return false
@@ -275,7 +292,7 @@ enum TranscriptionModel: String, CaseIterable {
   var costLevel: CostLevel {
     switch self {
     case .gemini31FlashLite, .gemini35FlashLite,
-         .gemini38Flash:
+         .gemini38Flash, .gemini35Transcribe:
       return .low
     case .gemini4Neon:
       return .high
@@ -315,6 +332,8 @@ enum TranscriptionModel: String, CaseIterable {
       return String(localized: "Google's Gemini 3.5 Flash-Lite • Cheapest audio input ($0.30/1M) • Fast, high-throughput")
     case .gemini38Flash:
       return String(localized: "Google's Gemini 3.8 Flash • Most intelligent Flash • Most capable workhorse for coding and agents")
+    case .gemini35Transcribe:
+      return String(localized: "Google's Gemini 3.5 Transcribe • Dedicated speech-to-text • Fast, no invented text on silence • Ignores the Dictation prompt")
     case .whisperTiny:
       return String(localized: "OpenAI Whisper Tiny • Fastest • ~75MB • Offline")
     case .whisperBase:
@@ -447,6 +466,8 @@ enum TranscriptionModel: String, CaseIterable {
   var honorsSystemPrompt: Bool {
     switch self {
     case .openAIGPTTranscribe: return false
+    // Audio-only request: generateContent takes no text prompt or system instruction for it.
+    case .gemini35Transcribe: return false
     // Provider-wide, not model-by-model: the hand-kept list here and in
     // `systemPromptIgnoredReason` both missed `whisperLargeTurbo` when it was added, which is how
     // the recommended offline model ended up presented as prompt-honouring. No offline model can
@@ -464,6 +485,8 @@ enum TranscriptionModel: String, CaseIterable {
     switch self {
     case .openAIGPTTranscribe:
       return String(localized: "\(displayName) ignores the system prompt below — it is a pure speech-recognition model, not an instructable one. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies, as keyword hints. Pick a Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured.")
+    case .gemini35Transcribe:
+      return String(localized: "\(displayName) ignores the system prompt below — it is a dedicated speech-recognition model that takes audio only. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies as a correction step after transcription. Pick another Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured.")
     // Provider-wide rather than case-by-case: this list was spelled out per model and
     // `whisperLargeTurbo` was added to the enum without being added here, so the newest — and
     // recommended — offline model was the one showing an inert prompt editor with no warning.
@@ -563,24 +586,28 @@ enum TranscriptionModel: String, CaseIterable {
       // not offered for dictation, so like the Pro slugs this lands on the dictation default.
       return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-2.5-flash":
-      // Deprecated, shutdown 2026-10-16; 3.5 and 3.7 Flash were removed, so forward to 3.8.
-      return TranscriptionModel.gemini38Flash.rawValue
+      // Deprecated, shutdown 2026-10-16; 3.8 Flash left dictation (2026-12-01), so forward to 3.5 Transcribe.
+      return TranscriptionModel.gemini35Transcribe.rawValue
     case "gemini-2.5-flash-lite":
       // Deprecated, shutdown 2026-10-16; replacement is the current Flash-Lite.
       return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-3.6-flash":
       // Removed 2026-10-19: dominated by 3.7 on price, tier and speed. 3.7 was removed
-      // 2026-10-21 (Google routes it to 3.8), so this lands on 3.8.
-      return TranscriptionModel.gemini38Flash.rawValue
+      // 2026-10-21 (Google routes it to 3.8), so this lands on 3.5 Transcribe (3.8 Flash left dictation 2026-12-01).
+      return TranscriptionModel.gemini35Transcribe.rawValue
     case "gemini-3.7-flash":
-      // Removed 2026-10-21: Google routes every request to gemini-3.8-flash (dead alias, same price).
-      return TranscriptionModel.gemini38Flash.rawValue
+      // Removed 2026-10-21: Google routes every request to gemini-3.8-flash (dead alias); 3.8 left dictation 2026-12-01.
+      return TranscriptionModel.gemini35Transcribe.rawValue
     case "gemini-3-flash-preview":
-      // Deprecated-pending; 3.5 and 3.7 Flash were removed, so forward to 3.8.
-      return TranscriptionModel.gemini38Flash.rawValue
+      // Deprecated-pending; 3.8 Flash left dictation (2026-12-01), so forward to 3.5 Transcribe.
+      return TranscriptionModel.gemini35Transcribe.rawValue
     case "gemini-3.5-flash":
-      // Removed 2026-10-19: dominated by 3.7 on price and tier. Forwards to 3.8 with 3.7.
-      return TranscriptionModel.gemini38Flash.rawValue
+      // Removed 2026-10-19: dominated by 3.7 on price and tier. Forwards to 3.5 Transcribe.
+      return TranscriptionModel.gemini35Transcribe.rawValue
+    case "gemini-3.8-flash":
+      // Dominated for dictation (2026-11-03 and 2026-12-01 audits: 9/9 silence leaks, 2.6 s median).
+      // Only dictation / meeting transcription loads through here; PromptModel slots do not.
+      return TranscriptionModel.gemini35Transcribe.rawValue
     case "openai-gpt-4o-transcribe":
       // Dominated by gpt-transcribe (price, silence, glossary, latency); see the 2026-11-03 audit.
       // Case kept so the raw value still parses; pickers hide it.
@@ -714,6 +741,16 @@ struct GeminiTranscriptionRequest: Codable {
 }
 
 // MARK: - Gemini Response Models
+extension GeminiResponse {
+  /// Transcript of a dedicated STT response: every `audioTranscription.text` of the first
+  /// candidate concatenated and trimmed. Empty when the response carries none.
+  var audioTranscriptionText: String {
+    let parts = candidates.first?.content?.parts ?? []
+    return parts.compactMap { $0.audioTranscription?.text }.joined()
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+}
+
 struct GeminiResponse: Codable {
   let candidates: [GeminiCandidate]
   let usageMetadata: GeminiUsageMetadata?
@@ -775,6 +812,13 @@ struct GeminiResponse: Codable {
     let codeExecutionResult: CodeExecutionResult?
     /// Inline binary data (e.g. generated images) returned by the model.
     let inlineData: InlineData?
+    /// Transcript of a dedicated STT model (`gemini-3.5-transcribe`); there `text` is not the
+    /// field to read. Nil for every other model.
+    let audioTranscription: AudioTranscription?
+
+    struct AudioTranscription: Codable {
+      let text: String?
+    }
 
     struct ExecutableCode: Codable {
       let language: String?
