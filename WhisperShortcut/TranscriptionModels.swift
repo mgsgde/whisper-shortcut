@@ -59,7 +59,8 @@ enum TranscriptionTuning {
 // gemini-3.5-flash and gemini-3.6-flash (removed 2026-10-19, dominated by 3.7) → gemini-3.8-flash;
 // gemini-3.7-flash (removed 2026-10-21 because Google routes it to 3.8) → gemini-3.8-flash;
 // since 2026-12-01 every dictation arm that named gemini-3.8-flash (and gemini-3.8-flash itself,
-// dominated for dictation) lands on gemini-3.5-transcribe instead;
+// dominated for dictation) lands on gemini-3.1-flash-lite, not gemini-3.5-transcribe: 3.5 Transcribe
+// ignores the dictation prompt, and users rewrite through it;
 // openai-gpt-4o-transcribe (hidden 2026-11, dominated by gpt-transcribe, shutdown 2027-02-26)
 // → openai-gpt-transcribe.
 // Do not offer a Pro tier for dictation without benchmarking the 1.3 s case first.
@@ -78,7 +79,7 @@ enum TranscriptionModel: String, CaseIterable {
   case gemini35FlashLite = "gemini-3.5-flash-lite"
   /// **Not selectable for dictation** (dominated there in the 2026-11-03 and 2026-12-01 audits: 9/9
   /// invented transcripts on silence, 2.6 s median on a 1.3 s clip). Stored dictation selections
-  /// forward to `gemini35Transcribe`. The case survives because `PromptModel.asTranscriptionModel`
+  /// forward to `gemini31FlashLite` (keeps honouring the dictation prompt). The case survives because `PromptModel.asTranscriptionModel`
   /// resolves Dictate Prompt, Chat and Writing Style to it.
   case gemini38Flash = "gemini-3.8-flash"
   /// Google's dedicated Gemini speech-to-text model (Stable). Audio only: no text prompt, no
@@ -222,7 +223,7 @@ enum TranscriptionModel: String, CaseIterable {
     // Dominated by gpt-transcribe in the 2026-11-03 audit; stored selections forward to it.
     case .openAIGPT4oTranscribe: return false
     // Dominated for dictation in the 2026-11-03 and 2026-12-01 audits (9/9 silence leaks, 2.6 s
-    // median); stored selections forward to Gemini 3.5 Transcribe. The case stays because
+    // median); stored selections forward to Gemini 3.1 Flash-Lite. The case stays because
     // `PromptModel.asTranscriptionModel` uses it for Dictate Prompt and Chat.
     case .gemini38Flash: return false
     // Whisper Medium and Large v3 are superseded by turbo (see `OfflineModelType.isSuperseded`).
@@ -586,28 +587,37 @@ enum TranscriptionModel: String, CaseIterable {
       // not offered for dictation, so like the Pro slugs this lands on the dictation default.
       return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-2.5-flash":
-      // Deprecated, shutdown 2026-10-16; 3.8 Flash left dictation (2026-12-01), so forward to 3.5 Transcribe.
-      return TranscriptionModel.gemini35Transcribe.rawValue
+      // Deprecated, shutdown 2026-10-16; 3.8 Flash left dictation 2026-12-01 (9/9 silence leaks, 2.6 s).
+      // Goes to 3.1 Flash-Lite, not 3.5 Transcribe: 3.5 Transcribe ignores the dictation prompt and users
+      // rewrite through it (2026-11-10 dictate-rewrite bench).
+      return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-2.5-flash-lite":
       // Deprecated, shutdown 2026-10-16; replacement is the current Flash-Lite.
       return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-3.6-flash":
       // Removed 2026-10-19: dominated by 3.7 on price, tier and speed. 3.7 was removed
-      // 2026-10-21 (Google routes it to 3.8), so this lands on 3.5 Transcribe (3.8 Flash left dictation 2026-12-01).
-      return TranscriptionModel.gemini35Transcribe.rawValue
+      // 2026-10-21 (Google routes it to 3.8), so this lands on 3.1 Flash-Lite (3.8 Flash left dictation
+      // 2026-12-01: 9/9 silence leaks, 2.6 s; 3.5 Transcribe ignores the dictation prompt users rewrite through).
+      return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-3.7-flash":
-      // Removed 2026-10-21: Google routes every request to gemini-3.8-flash (dead alias); 3.8 left dictation 2026-12-01.
-      return TranscriptionModel.gemini35Transcribe.rawValue
+      // Removed 2026-10-21: Google routes every request to gemini-3.8-flash (dead alias); 3.8 left dictation 2026-12-01
+      // (9/9 silence leaks, 2.6 s). Goes to 3.1 Flash-Lite, not 3.5 Transcribe, which ignores the dictation prompt.
+      return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-3-flash-preview":
-      // Deprecated-pending; 3.8 Flash left dictation (2026-12-01), so forward to 3.5 Transcribe.
-      return TranscriptionModel.gemini35Transcribe.rawValue
+      // Deprecated-pending; 3.8 Flash left dictation 2026-12-01 (9/9 silence leaks, 2.6 s). Goes to 3.1
+      // Flash-Lite, not 3.5 Transcribe, which ignores the dictation prompt users rewrite through.
+      return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-3.5-flash":
-      // Removed 2026-10-19: dominated by 3.7 on price and tier. Forwards to 3.5 Transcribe.
-      return TranscriptionModel.gemini35Transcribe.rawValue
+      // Removed 2026-10-19: dominated by 3.7 on price and tier. Forwards to 3.1 Flash-Lite
+      // (3.8 Flash left dictation 2026-12-01; 3.5 Transcribe ignores the dictation prompt).
+      return TranscriptionModel.gemini31FlashLite.rawValue
     case "gemini-3.8-flash":
-      // Dominated for dictation (2026-11-03 and 2026-12-01 audits: 9/9 silence leaks, 2.6 s median).
+      // Left dictation 2026-12-01 (2026-11-03 and 2026-12-01 audits: 9/9 silence leaks, 2.6 s median).
+      // Stored selections go to 3.1 Flash-Lite, not 3.5 Transcribe, because 3.5 Transcribe ignores the
+      // dictation prompt and users rewrite through it (2026-11-10 dictate-rewrite bench).
+      // NOTE: 3.1 Flash-Lite shuts down 2027-05-07; it needs a prompt-honouring successor by then.
       // Only dictation / meeting transcription loads through here; PromptModel slots do not.
-      return TranscriptionModel.gemini35Transcribe.rawValue
+      return TranscriptionModel.gemini31FlashLite.rawValue
     case "openai-gpt-4o-transcribe":
       // Dominated by gpt-transcribe (price, silence, glossary, latency); see the 2026-11-03 audit.
       // Case kept so the raw value still parses; pickers hide it.

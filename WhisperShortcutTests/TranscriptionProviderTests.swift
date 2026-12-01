@@ -20,7 +20,7 @@ struct TranscriptionProviderTests {
 
     // Everything else stays offerable, except the two Whisper sizes turbo supersedes (hidden unless on
     // disk), Qwen3-ASR (offered only on machines with enough RAM), gpt-4o-transcribe (hidden,
-    // forwarded to gpt-transcribe) and gemini-3.8-flash (hidden, forwarded to gemini-3.5-transcribe), so the count is an exclusion set.
+    // forwarded to gpt-transcribe) and gemini-3.8-flash (hidden, forwarded to gemini-3.1-flash-lite), so the count is an exclusion set.
     let hidden = Set(
       TranscriptionModel.allCases.filter { !$0.isSelectableForDictation })
     #expect(

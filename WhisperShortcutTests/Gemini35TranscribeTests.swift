@@ -52,14 +52,14 @@ struct Gemini35TranscribeTests {
     #expect(selectable.contains(.gemini31FlashLite))
   }
 
-  @Test("Every stored dictation selection that named 3.8 Flash forwards to 3.5 Transcribe")
+  @Test("Every stored dictation selection that named 3.8 Flash forwards to 3.1 Flash-Lite")
   func migrationArms() {
     for raw in [
       "gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.7-flash",
       "gemini-3-flash-preview", "gemini-3.5-flash",
     ] {
       #expect(
-        TranscriptionModel.migrateLegacyTranscriptionRawValue(raw) == "gemini-3.5-transcribe",
+        TranscriptionModel.migrateLegacyTranscriptionRawValue(raw) == "gemini-3.1-flash-lite",
         "\(raw)")
     }
     // Arms that landed on Flash-Lite stay there.
