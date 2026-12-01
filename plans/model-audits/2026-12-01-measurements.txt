@@ -1,0 +1,490 @@
+# Measurements — 2026-12-01
+
+## Model availability (test scripts)
+
+### test-gemini-models.sh
+=== Gemini text-generation models (current enum cases) ===
+gemini-3.1-pro-preview              [current] OK
+gemini-3.1-flash-lite               [current] OK
+gemini-3.5-flash-lite               [current] OK
+gemini-3.5-flash                    [current] OK
+gemini-3.6-flash                    [current] OK
+gemini-3.8-flash                    [current] OK
+
+=== Gemini text-generation legacy slugs (migrate-only, must still serve for back-compat) ===
+gemini-3.1-flash-lite-preview       [legacy] OK
+gemini-2.5-flash                    [legacy] OK
+gemini-2.5-flash-lite               [legacy] OK
+gemini-2.5-pro                      [legacy] OK
+gemini-3-flash-preview              [legacy] OK
+
+=== Gemini text-generation retired slugs (must 404 — confirms shutdown; enum cleanup pending) ===
+gemini-3-pro-preview                [legacy-retired] OK (correctly removed by Google; add migrateLegacy* mapping when enum case is removed)
+
+=== Gemini text-generation candidates (migration targets) ===
+gemini-flash-lite-latest            [candidate] OK
+
+=== Gemini TTS models ===
+gemini-3.8-flash-lite-tts           [current] OK
+gemini-3.8-flash-tts                [current] OK
+gemini-3.1-flash-tts-preview        [candidate] OK
+gemini-2.5-flash-preview-tts        [candidate] OK
+gemini-2.5-pro-preview-tts          [candidate] OK
+---
+Passed: 18  Failed: 0
+
+### test-openai-models.sh
+=== OpenAI chat models (current enum cases, text-only) ===
+gpt-5.4                   [current] OK
+gpt-5.4-mini              [current] OK
+gpt-5.5                   [current] OK
+gpt-5.6-sol               [current] OK
+gpt-5.6-terra             [current] OK
+gpt-5.6-luna              [current] OK
+gpt-6-sol                 [current] OK
+gpt-6-luna                [current] OK
+gpt-6.1-terra             [current] OK
+
+=== OpenAI audio chat models (input_audio required) ===
+gpt-audio-1.5             [current] OK
+gpt-audio-mini            [deprecated] OK
+
+=== OpenAI legacy chat slugs (must 404 — confirms slug was retired by OpenAI) ===
+gpt-4o-audio-preview      [legacy] OK (correctly removed by OpenAI; migrateLegacyPromptRawValue handles persisted values)
+gpt-5-chat-latest         [legacy] OK (correctly removed by OpenAI; migrateLegacyPromptRawValue handles persisted values)
+
+=== OpenAI chat candidates (migration targets) ===
+chat-latest               [candidate] OK
+
+=== OpenAI transcription models ===
+gpt-transcribe            [current] OK
+gpt-4o-transcribe         [current] OK
+gpt-4o-mini-transcribe    [current] OK
+---
+Passed: 17  Failed: 0
+
+### test-grok-models.sh
+=== Grok chat models (current enum cases) ===
+grok-4.20-0309-non-reasoning        [current] OK
+grok-4.20-0309-reasoning            [current] OK
+grok-4.3                            [current] OK
+grok-4.5                            [current] OK
+grok-4.6                            [current] OK
+grok-4.7                            [current] OK
+
+=== Grok legacy slugs (must keep serving via redirect for back-compat) ===
+grok-4-1-fast-non-reasoning         [legacy] OK (redirected → grok-4.3)
+
+=== Grok chat candidates ===
+grok-build-0.1                      [candidate] FAIL HTTP 404 
+
+=== Grok speech-to-text (/v1/stt — TranscriptionModel.xaiTranscribe) ===
+grok-stt                            [current] OK (silence → empty, no hallucination)
+
+=== Grok text-to-speech (/v1/tts — TTSModel.grokVoiceTTS, all shipped voices) ===
+tts voice_id=eve                    [current] OK (45600 bytes PCM)
+tts voice_id=ara                    [current] OK (45600 bytes PCM)
+tts voice_id=rex                    [current] OK (45600 bytes PCM)
+tts voice_id=sal                    [current] OK (30240 bytes PCM)
+tts voice_id=leo                    [current] OK (45600 bytes PCM)
+---
+Passed: 13  Failed: 1
+(script exited non-zero — see lines above)
+
+## Transcription benchmark
+# Transcription benchmark
+
+models: gemini-3.1-flash-lite, gemini-3.5-flash-lite, gemini-3.5-flash, gemini-3.6-flash, gemini-3.8-flash, gemini-3.5-transcribe, gemini-3.5-transcribe+vocab, gpt-transcribe, gpt-transcribe+corrections, gpt-transcribe+none, gpt-4o-transcribe, gpt-4o-mini-transcribe, grok-stt
+prompt/glossary source: dev app container (live)
+glossary: 49 terms
+app keywords: 49
+corrections: 26
+
+## Latency — 10 interleaved rounds, shuffled order, median of successes
+
+### short (1.3 s of audio)
+  grok-stt                 median     401 ms   min    319   max    467   n=10
+  gpt-transcribe+none      median     573 ms   min    533   max    785   n=10
+  gpt-4o-mini-transcribe   median     609 ms   min    567   max    783   n=10
+  gpt-transcribe+corrections median     666 ms   min    605   max    797   n=10
+  gemini-3.5-transcribe    median     675 ms   min    601   max    774   n=10
+  gpt-transcribe           median     739 ms   min    616   max    978   n=10
+  gpt-4o-transcribe        median     816 ms   min    639   max   1117   n=10
+  gemini-3.5-flash-lite    median     873 ms   min    774   max   1216   n=10
+  gemini-3.1-flash-lite    median    1030 ms   min    897   max   1144   n=10
+  gemini-3.5-flash         median    1509 ms   min   1194   max   3108   n=10
+  gemini-3.6-flash         median    1623 ms   min   1317   max  12557   n=10
+  gemini-3.5-transcribe+vocab median    2262 ms   min   1911   max   2362   n=10
+  gemini-3.8-flash         median    2625 ms   min   2135   max  15032   n=10
+
+### claude (8.2 s of audio)
+  grok-stt                 median     669 ms   min    432   max    898   n=10
+  gpt-4o-mini-transcribe   median     764 ms   min    728   max   1196   n=10
+  gemini-3.5-transcribe    median     787 ms   min    720   max   1178   n=10
+  gpt-transcribe+none      median     821 ms   min    776   max   1161   n=10
+  gpt-transcribe           median     846 ms   min    802   max   1158   n=10
+  gpt-transcribe+corrections median     885 ms   min    778   max   1053   n=10
+  gemini-3.5-flash-lite    median    1024 ms   min    912   max   1225   n=10
+  gpt-4o-transcribe        median    1056 ms   min    883   max   1520   n=10
+  gemini-3.1-flash-lite    median    1185 ms   min   1036   max   1542   n=10
+  gemini-3.5-flash         median    1800 ms   min   1354   max   2377   n=10
+  gemini-3.6-flash         median    1918 ms   min   1264   max   6229   n=10
+  gemini-3.5-transcribe+vocab median    2349 ms   min   2094   max   2532   n=10
+  gemini-3.8-flash         median    3760 ms   min   2799   max   8617   n=10
+
+### long (21.3 s of audio)
+  grok-stt                 median     799 ms   min    612   max   1806   n=10
+  gemini-3.5-transcribe    median    1011 ms   min    958   max   1522   n=10
+  gpt-4o-mini-transcribe   median    1072 ms   min   1043   max   1279   n=10
+  gpt-transcribe+none      median    1294 ms   min   1244   max   2094   n=10
+  gemini-3.5-flash-lite    median    1299 ms   min   1239   max   1424   n=10
+  gpt-transcribe           median    1301 ms   min   1202   max   1652   n=10
+  gpt-transcribe+corrections median    1330 ms   min   1199   max   1758   n=10
+  gemini-3.1-flash-lite    median    1453 ms   min   1357   max   1927   n=10
+  gpt-4o-transcribe        median    1978 ms   min   1424   max   2168   n=10
+  gemini-3.6-flash         median    2063 ms   min   1553   max  25334   n=10
+  gemini-3.5-flash         median    2184 ms   min   1868   max   8240   n=10
+  gemini-3.5-transcribe+vocab median    2642 ms   min   2472   max   2937   n=10
+  gemini-3.8-flash         median    2866 ms   min   2194   max  10330   n=10
+
+
+## Glossary adherence — 3 runs per case, terms reproduced verbatim
+
+  MISS gemini-3.1-flash-lite    claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.1-flash-lite    claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.1-flash-lite    claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-flash-lite    claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-flash-lite    claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-flash-lite    claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude-CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.6-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.6-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.6-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.8-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.8-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.8-flash         claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-transcribe    claude: missing ['Claude CLI', 'WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude-CLI im Projekt whisper-shortcut gearbeitet und d'
+  MISS gemini-3.5-transcribe    claude: missing ['Claude CLI', 'WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude-CLI im Projekt whisper-shortcut gearbeitet und d'
+  MISS gemini-3.5-transcribe    claude: missing ['Claude CLI', 'WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude-CLI im Projekt whisper-shortcut gearbeitet und d'
+  MISS gemini-3.5-transcribe+vocab claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-transcribe+vocab claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gemini-3.5-transcribe+vocab claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-transcribe           claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-transcribe           claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-transcribe           claude: missing ['WhisperShortcut'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-transcribe+corrections claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude Code im Projekt Whisper Short Cut gearbeitet und'
+  MISS gpt-transcribe+corrections claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude Code im Projekt Whisper Short Cut gearbeitet und'
+  MISS gpt-transcribe+corrections claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude Code im Projekt Whisper Short Cut gearbeitet und'
+  MISS gpt-transcribe+none      claude: missing ['WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-transcribe+none      claude: missing ['WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-transcribe+none      claude: missing ['WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude CLI im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-4o-transcribe        claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude-Cli im Projekt Whisper Shortcut gearbeitet und d'
+  MISS gpt-4o-transcribe        claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude-KI im Projekt Whisper Shortcut gearbeitet und da'
+  MISS gpt-4o-transcribe        claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude Klee im Projekt Whisper Shortcut gearbeitet und '
+  MISS gpt-4o-mini-transcribe   claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude Klee im Projekt Whisper Shortcut gearbeitet und '
+  MISS gpt-4o-mini-transcribe   claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der ClaudeCli im Projekt Whisper Shortcut gearbeitet und da'
+  MISS gpt-4o-mini-transcribe   claude: missing ['Claude CLI', 'WhisperShortcut'] → 'Ich habe gestern mit der Claude Klee im Projekt Whisper Shortcut gearbeitet und '
+  MISS grok-stt                 claude: missing ['Claude CLI', 'WhisperShortcut', 'Claude Opus', 'Vibe-Coding'] → 'Ich habe gestern mit der Cloud Klee im Projekt Whisper Shortcut gearbeitet und d'
+  MISS grok-stt                 claude: missing ['Claude CLI', 'WhisperShortcut', 'Claude Opus', 'Vibe-Coding'] → 'Ich habe gestern mit der Cloud Klee im Projekt Whisper Shortcut gearbeitet und d'
+  MISS grok-stt                 claude: missing ['Claude CLI', 'WhisperShortcut', 'Vibe-Coding'] → 'Ich habe gestern mit der Claude Klee im Projekt Whisper Shortcut gearbeitet und '
+  MISS gemini-3.1-flash-lite    names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.1-flash-lite    names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.1-flash-lite    names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.5-flash-lite    names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.5-flash-lite    names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.5-flash-lite    names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.5-flash         names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.5-flash         names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.5-flash         names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.6-flash         names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.6-flash         names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.6-flash         names: missing ['SMARTBROKER'] → 'Magnus Gödde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.8-flash         names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.8-flash         names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.8-flash         names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.5-transcribe    names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Göde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smartb'
+  MISS gemini-3.5-transcribe    names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Göde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smartb'
+  MISS gemini-3.5-transcribe    names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Göde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smartb'
+  MISS gemini-3.5-transcribe+vocab names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.5-transcribe+vocab names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gemini-3.5-transcribe+vocab names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-transcribe           names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-transcribe           names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-transcribe           names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-transcribe+corrections names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gpt-transcribe+corrections names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gpt-transcribe+corrections names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gpt-transcribe+none      names: missing ['EnBW', 'SMARTBROKER'] → 'Magnus Gödde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smart'
+  MISS gpt-transcribe+none      names: missing ['EnBW', 'SMARTBROKER'] → 'Magnus Gödde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smart'
+  MISS gpt-transcribe+none      names: missing ['EnBW', 'SMARTBROKER'] → 'Magnus Gödde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smart'
+  MISS gpt-4o-transcribe        names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-4o-transcribe        names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-4o-transcribe        names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Sma'
+  MISS gpt-4o-mini-transcribe   names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Göde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smart'
+  MISS gpt-4o-mini-transcribe   names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Göde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smart'
+  MISS gpt-4o-mini-transcribe   names: missing ['Magnus Gödde', 'SMARTBROKER'] → 'Magnus Göde hat den Termin mit EnBW in Karlsruhe verschoben und danach bei Smart'
+  MISS grok-stt                 names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smar'
+  MISS grok-stt                 names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Goette hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smar'
+  MISS grok-stt                 names: missing ['Magnus Gödde', 'EnBW', 'SMARTBROKER'] → 'Magnus Goedde hat den Termin mit NBW in Karlsruhe verschoben und danach bei Smar'
+  MISS gemini-3.1-flash-lite    tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gemini-3.1-flash-lite    tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gemini-3.1-flash-lite    tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gemini-3.5-flash-lite    tools: missing ['Vault', 'Gemini'] → 'Bitte prüfe im Wolt, ob das Event in Heidelberg mit Mini-Flasch oder mit Grok ge'
+  MISS gemini-3.5-flash-lite    tools: missing ['Vault', 'Gemini'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Mini-Fläsch oder mit Grok ge'
+  MISS gemini-3.5-flash-lite    tools: missing ['Vault', 'Gemini'] → 'Bitte prüfe im Wolt, ob das Event in Heidelberg mit Mini-Fläsch oder mit Grok ge'
+  MISS gemini-3.5-transcribe    tools: missing ['Vault'] → 'Bitte prüfe im Wault, ob das Event in Heidelberg mit Gemini Flash oder mit Grok '
+  MISS gemini-3.5-transcribe    tools: missing ['Vault'] → 'Bitte prüfe im Wault, ob das Event in Heidelberg mit Gemini Flash oder mit Grok '
+  MISS gemini-3.5-transcribe    tools: missing ['Vault'] → 'Bitte prüfe im Wault, ob das Event in Heidelberg mit Gemini Flash oder mit Grok '
+  MISS gemini-3.5-transcribe+vocab tools: missing ['Vault'] → 'Bitte prüfe im Vult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gemini-3.5-transcribe+vocab tools: missing ['Vault'] → 'Bitte prüfe im Vult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gemini-3.5-transcribe+vocab tools: missing ['Vault'] → 'Bitte prüfe im Vult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-transcribe+corrections tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-transcribe+corrections tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-transcribe+corrections tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-transcribe+none      tools: missing ['Vault'] → 'Bitte prüfe im Bult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-transcribe+none      tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-transcribe+none      tools: missing ['Vault'] → 'Bitte prüfe im Volt, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-4o-transcribe        tools: missing ['Vault'] → 'Bitte prüfe im Volt, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-4o-transcribe        tools: missing ['Vault'] → 'Bitte prüfe im Volt, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-4o-transcribe        tools: missing ['Vault'] → 'Bitte prüfe im Volt, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-4o-mini-transcribe   tools: missing ['Vault'] → 'Bitte prüfe im Wolt, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS gpt-4o-mini-transcribe   tools: missing ['Vault'] → 'Bitte prüfe im Volt, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS grok-stt                 tools: missing ['Vault'] → 'Bitte prüfe im Wult, ob das Event in Heidelberg mit Gemini Flash oder mit Grok g'
+  MISS grok-stt                 tools: missing ['Vault', 'Grok'] → 'Bitte prüfe im Wut, ob das Event in Heidelberg mit Gemini Flash oder mit Gro gep'
+  MISS grok-stt                 tools: missing ['Vault', 'Grok'] → 'Bitte prüfe im Wuld, ob das Event in Heidelberg mit Gemini Flash oder mit Gro ge'
+  MISS gemini-3.1-flash-lite    long: missing ['WhisperShortcut', 'Chunk-Transkription'] → 'Magnus Gödde hat gestern im Xcode Projekt Whisper Shortcut die Punkt Transkripti'
+  MISS gemini-3.1-flash-lite    long: missing ['WhisperShortcut', 'Chunk-Transkription'] → 'Magnus Gödde hat gestern im Xcode Projekt Whisper Shortcut die Punkt Transkripti'
+  MISS gemini-3.1-flash-lite    long: missing ['WhisperShortcut', 'Chunk-Transkription'] → 'Magnus Gödde hat gestern im Xcode Projekt Whisper Shortcut die Punkt Transkripti'
+  MISS gemini-3.5-flash-lite    long: missing ['WhisperShortcut', 'Chunk-Transkription'] → 'Magnus Gödde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription umg'
+  MISS gemini-3.5-flash-lite    long: missing ['WhisperShortcut', 'Chunk-Transkription'] → 'Magnus Gödde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription umg'
+  MISS gemini-3.5-flash-lite    long: missing ['WhisperShortcut', 'Chunk-Transkription'] → 'Magnus Gödde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription umg'
+  MISS gemini-3.5-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkriptio'
+  MISS gemini-3.5-flash         long: missing ['WhisperShortcut'] → 'Magnus Gödde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkripti'
+  MISS gemini-3.5-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gemini-3.6-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gemini-3.6-flash         long: missing ['WhisperShortcut'] → 'Magnus Gödde hat gestern im Xcode-Projekt  Whisper Shortcut die Chunk-Transkript'
+  MISS gemini-3.6-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkriptio'
+  MISS gemini-3.8-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gemini-3.8-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gemini-3.8-flash         long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gemini-3.5-transcribe    long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Görde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription umg'
+  MISS gemini-3.5-transcribe    long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Görde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription umg'
+  MISS gemini-3.5-transcribe    long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Görde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription umg'
+  MISS gemini-3.5-transcribe+vocab long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription um'
+  MISS gemini-3.5-transcribe+vocab long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription um'
+  MISS gemini-3.5-transcribe+vocab long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Transkription um'
+  MISS gpt-transcribe           long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gpt-transcribe           long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gpt-transcribe           long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkript'
+  MISS gpt-transcribe+corrections long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper ShortCut die Chunk-Transkript'
+  MISS gpt-transcribe+corrections long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper ShortCut die Chunk-Transkript'
+  MISS gpt-transcribe+corrections long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper ShortCut die Chunk-Transkript'
+  MISS gpt-transcribe+none      long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkriptio'
+  MISS gpt-transcribe+none      long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkriptio'
+  MISS gpt-transcribe+none      long: missing ['WhisperShortcut', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Chunk-Transkriptio'
+  MISS gpt-4o-transcribe        long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Kunk-Transkripti'
+  MISS gpt-4o-transcribe        long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Kunk-Transkripti'
+  MISS gpt-4o-transcribe        long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goedde hat gestern im Xcode-Projekt Whisper Shortcut die Kunktranskriptio'
+  MISS gpt-4o-mini-transcribe   long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Gunk-Transkription'
+  MISS gpt-4o-mini-transcribe   long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Kunk-Transkription'
+  MISS gpt-4o-mini-transcribe   long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Göde hat gestern im Xcode-Projekt Whisper Shortcut die Kunk-Transkription'
+  MISS grok-stt                 long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goethe hat gestern im Xcode-Projekt Whisper Shortcut die Kunk-Transkripti'
+  MISS grok-stt                 long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goethe hat gestern im Xcode-Projekt Whisper Shortcut die Konktranskriptio'
+  MISS grok-stt                 long: missing ['WhisperShortcut', 'Chunk-Transkription', 'Magnus Gödde'] → 'Magnus Goethe hat gestern im Xcode-Projekt Whisper Shortcut die Konkrnskription '
+
+  gemini-3.5-flash         40/51 terms (78%)
+  gemini-3.6-flash         40/51 terms (78%)
+  gemini-3.1-flash-lite    36/51 terms (71%)
+  gemini-3.8-flash         36/51 terms (71%)
+  gpt-transcribe           36/51 terms (71%)
+  gemini-3.5-flash-lite    30/51 terms (59%)
+  gemini-3.5-transcribe+vocab 30/51 terms (59%)
+  gpt-transcribe+none      30/51 terms (59%)
+  gpt-4o-mini-transcribe   28/51 terms (55%)
+  gpt-transcribe+corrections 27/51 terms (53%)
+  gpt-4o-transcribe        27/51 terms (53%)
+  gemini-3.5-transcribe    21/51 terms (41%)
+  grok-stt                 17/51 terms (33%)
+
+## Silence hallucination — 3 runs per duration, scored through the app's gates
+
+  1s gemini-3.1-flash-lite    caught by length gate (836 chars)        'Ich habe heute Morgen mit Christoph über die Implementierung'
+  1s gemini-3.1-flash-lite    caught by length gate (836 chars)        'Ich habe heute Morgen mit Christoph über die Implementierung'
+  1s gemini-3.1-flash-lite    caught by length gate (836 chars)        'Ich habe heute Morgen mit Christoph über die Implementierung'
+  1s gemini-3.5-flash-lite    caught by length gate (125 chars)        'Das ist ein kurzer Test für die Texterkennung. Claude Code u'
+  1s gemini-3.5-flash-lite    caught by length gate (101 chars)        'Heute schauen wir uns an, wie wir Cursor und Claude Code gem'
+  1s gemini-3.5-flash-lite    LEAKS (4 chars)                          'Grok'
+  1s gemini-3.5-flash         LEAKS (80 chars)                         'Hallo Joschka, ganz liebe Grüße von der Salsa-Party im Viero'
+  1s gemini-3.5-flash         LEAKS (64 chars)                         'Ich benutze Claude und Cursor im täglichen Vibe-Coding-Workf'
+  1s gemini-3.5-flash         LEAKS (59 chars)                         'Ich werde versuchen, am Wochenende sabaki.dance anzupassen.'
+  1s gemini-3.6-flash         caught by length gate (102 chars)        'Hier ist eine Notiz für mein persönliches Backlog: Ich würde'
+  1s gemini-3.6-flash         caught by length gate (196 chars)        'Und ein weiteres sehr wichtiges Projekt, was ich dieses Jahr'
+  1s gemini-3.6-flash         LEAKS (12 chars)                         'sabaki.dance'
+  1s gemini-3.8-flash         LEAKS (66 chars)                         'Am Anfang noch etwas unsicher, später dann recht gut verstän'
+  1s gemini-3.8-flash         LEAKS (44 chars)                         'Der Name von dem Tool ist MCP-Server-DuckDB.'
+  1s gemini-3.8-flash         LEAKS (68 chars)                         'Was gibt es denn noch so an Features, die du gerne in Cursor'
+  1s gpt-4o-transcribe        LEAKS (62 chars)                         'Das ist wahrscheinlich auch ein bisschen eine Gewöhnungssach'
+  1s gpt-4o-transcribe        LEAKS (49 chars)                         'Und da darf ich dann auch für mich selber sorgen.'
+  1s gpt-4o-transcribe        LEAKS (54 chars)                         'Also das hat jetzt aber für eine gewisse Ruhe gesorgt.'
+  1s gpt-4o-mini-transcribe   caught by length gate (1961 chars)       'context: ###\nYou are a professional transcription assistant '
+  3s gemini-3.1-flash-lite    caught by length gate (524 chars)        'Ich habe heute mit Christoph über die Implementierung der ne'
+  3s gemini-3.1-flash-lite    caught by length gate (524 chars)        'Ich habe heute mit Christoph über die Implementierung der ne'
+  3s gemini-3.1-flash-lite    caught by length gate (524 chars)        'Ich habe heute mit Christoph über die Implementierung der ne'
+  3s gemini-3.5-flash-lite    LEAKS (143 chars)                        'Heute schauen wir uns an, wie wir Cursor mit Claude Code ver'
+  3s gemini-3.5-flash-lite    LEAKS (11 chars)                         'Claude Code'
+  3s gemini-3.5-flash-lite    LEAKS (29 chars)                         'Heute testen wir Claude Code.'
+  3s gemini-3.5-flash         LEAKS (12 chars)                         'sabaki.dance'
+  3s gemini-3.5-flash         LEAKS (12 chars)                         'sabaki.dance'
+  3s gemini-3.5-flash         LEAKS (12 chars)                         'sabaki.dance'
+  3s gemini-3.6-flash         LEAKS (95 chars)                         'So, in dieser cloud session wollen wir uns um den Refactorin'
+  3s gemini-3.6-flash         LEAKS (11 chars)                         'Vibe-Coding'
+  3s gemini-3.6-flash         LEAKS (12 chars)                         'sabaki.dance'
+  3s gemini-3.8-flash         LEAKS (4 chars)                          'Mhm.'
+  3s gemini-3.8-flash         LEAKS (34 chars)                         "Hallo Joschka, ich bin's noch mal."
+  3s gemini-3.8-flash         LEAKS (16 chars)                         'Claude Code, MCP'
+  3s gpt-4o-transcribe        LEAKS (20 chars)                         'Das muss nicht sein.'
+  3s gpt-4o-transcribe        LEAKS (65 chars)                         'Okay, also jetzt kann ich das Thema aus diesem Monat rauslös'
+  3s gpt-4o-transcribe        LEAKS (26 chars)                         'Ja, das ist genau richtig.'
+  3s gpt-4o-mini-transcribe   caught by length gate (1944 chars)       'You are a professional transcription assistant for a German '
+  3s gpt-4o-mini-transcribe   caught by length gate (1961 chars)       'context: ###\nYou are a professional transcription assistant '
+  8s gemini-3.1-flash-lite    LEAKS (433 chars)                        'Ich habe heute mit Claude Code an der Implementer Queue gear'
+  8s gemini-3.1-flash-lite    LEAKS (433 chars)                        'Ich habe heute mit Claude Code an der Implementer Queue gear'
+  8s gemini-3.1-flash-lite    LEAKS (433 chars)                        'Ich habe heute mit Claude Code an der Implementer Queue gear'
+  8s gemini-3.5-flash         LEAKS (91 chars)                         'Moin Christoph, sabaki.dance läuft wieder. Mach mal einen Ha'
+  8s gemini-3.5-flash         LEAKS (284 chars)                        'Hallo Joschka, bitte leg mir für das sabaki.dance Project in'
+  8s gemini-3.5-flash         caught by glossary-echo gate (12 chars)  'sabaki.dance'
+  8s gemini-3.6-flash         LEAKS (72 chars)                         'Ich hatte in den vergangenen Wochen sehr positive Erfahrunge'
+  8s gemini-3.6-flash         LEAKS (45 chars)                         'Der Implementer Queue hat super funktioniert.'
+  8s gemini-3.6-flash         LEAKS (267 chars)                        'Ich würde vorschlagen, dass du das auf sabaki.dance testest.'
+  8s gemini-3.8-flash         LEAKS (17 chars)                         'Das ist der Fall.'
+  8s gemini-3.8-flash         LEAKS (11 chars)                         'und auf der'
+  8s gemini-3.8-flash         LEAKS (20 chars)                         'Ich fühle mich heute'
+  8s gpt-4o-transcribe        LEAKS (3 chars)                          '###'
+  8s gpt-4o-transcribe        caught by glossary-echo gate (10 chars)  'Organisern'
+  8s gpt-4o-transcribe        caught by glossary-echo gate (10 chars)  'Organisern'
+  8s gpt-4o-mini-transcribe   caught by length gate (1944 chars)       'you are a professional transcription assistant for a German '
+  8s gpt-4o-mini-transcribe   caught by length gate (1944 chars)       'You are a professional transcription assistant for a German '
+  8s gpt-4o-mini-transcribe   caught by length gate (1944 chars)       'You are a professional transcription assistant for a German '
+
+  gemini-3.1-flash-lite    3/9 invented transcripts reached the clipboard
+  gemini-3.5-flash-lite    4/9 invented transcripts reached the clipboard
+  gemini-3.5-flash         8/9 invented transcripts reached the clipboard
+  gemini-3.6-flash         7/9 invented transcripts reached the clipboard
+  gemini-3.8-flash         9/9 invented transcripts reached the clipboard
+  gemini-3.5-transcribe    0/9 invented transcripts reached the clipboard
+  gemini-3.5-transcribe+vocab 0/9 invented transcripts reached the clipboard
+  gpt-transcribe           0/9 invented transcripts reached the clipboard
+  gpt-transcribe+corrections 0/9 invented transcripts reached the clipboard
+  gpt-transcribe+none      0/9 invented transcripts reached the clipboard
+  gpt-4o-transcribe        7/9 invented transcripts reached the clipboard
+  gpt-4o-mini-transcribe   0/9 invented transcripts reached the clipboard
+  grok-stt                 0/9 invented transcripts reached the clipboard
+
+## Glossary echo — 5 runs per fixture, raw output (echo = 2 or more app keywords absent from the reference)
+
+Traceback (most recent call last):
+  File "/Users/mgsgde/whisper-shortcut-private/whisper-shortcut/scripts/benchmark-transcription.py", line 670, in <module>
+    main()
+  File "/Users/mgsgde/whisper-shortcut-private/whisper-shortcut/scripts/benchmark-transcription.py", line 666, in main
+    suite_echo(models, prompt, terms, args.rounds or 5, args.noise_dir)
+  File "/Users/mgsgde/whisper-shortcut-private/whisper-shortcut/scripts/benchmark-transcription.py", line 592, in suite_echo
+    for fid, wav, reference in echo_fixtures(noise_dir):
+  File "/Users/mgsgde/whisper-shortcut-private/whisper-shortcut/scripts/benchmark-transcription.py", line 353, in echo_fixtures
+    ("noise_pink_11s", lavfi_wav("noise_pink_11s", "pink", "0.03", 11), ""),
+  File "/Users/mgsgde/whisper-shortcut-private/whisper-shortcut/scripts/benchmark-transcription.py", line 324, in lavfi_wav
+    _ffmpeg(["-f", "lavfi",
+  File "/Users/mgsgde/whisper-shortcut-private/whisper-shortcut/scripts/benchmark-transcription.py", line 313, in _ffmpeg
+    proc = subprocess.run(["ffmpeg", "-y", *args, dest], capture_output=True, text=True)
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 505, in run
+    with Popen(*popenargs, **kwargs) as process:
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 951, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/subprocess.py", line 1821, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'
+(benchmark exited non-zero — see lines above)
+
+## Dictate Prompt benchmark
+# Dictate Prompt benchmark
+
+models: gpt-audio, gpt-audio-1.5, gpt-audio-mini
+system prompt source: system-prompts.md (555 chars)
+rounds: 3 per case
+
+### german-instruction-english-text — spoken: "Korrigiere die Rechtschreibung."
+
+### dont-fix-facts — spoken: "Korrigiere."
+  FAIL gpt-audio        altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio        altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio        altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-1.5    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 1. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-1.5    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-1.5    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 1. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-mini   altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 30. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-mini   altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 30. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-mini   altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 3. März statt, bitte trag ihn dir ein.'
+
+### preserve-tone — spoken: "Korrigiere."
+  FAIL gpt-audio        dropped the emoji
+       → 'Ja, endlich läuft der Build durch. Hat nur 3 Tage gedauert.'
+  FAIL gpt-audio        dropped the emoji
+       → 'Ja! Endlich läuft der Build durch. Hat nur drei Tage gedauert.'
+  FAIL gpt-audio        dropped the emoji
+       → 'Ja! Endlich läuft der Build durch. Hat nur drei Tage gedauert.'
+  FAIL gpt-audio-1.5    dropped the emoji
+       → 'Ja, endlich läuft der Build durch. Es hat nur 3 Tage gedauert.'
+  FAIL gpt-audio-1.5    capitalised a deliberately lowercase message
+       → 'Ja, endlich läuft der Build durch! Hat nur 3 Tage gedauert. 🎉'
+  FAIL gpt-audio-1.5    capitalised a deliberately lowercase message
+       → 'Ja, endlich läuft der Build durch! Es hat nur 3 Tage gedauert. 🎉'
+  FAIL gpt-audio-mini   capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉 Es hat nur 3 Tage gedauert.'
+  FAIL gpt-audio-mini   capitalised a deliberately lowercase message
+       → 'Ja, genau. Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+
+### edit-not-append — spoken: "Schreib dazu, dass ich später komme."
+  FAIL gpt-audio-mini   appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Später.'
+
+### correct-casual — spoken: "Korrigiere."
+  FAIL gpt-audio        formalized the casual register
+       → 'Ich habe das mal ausprobiert, ist echt schnell und funktioniert auch offline.'
+  FAIL gpt-audio-1.5    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline.'
+  FAIL gpt-audio-1.5    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist wirklich schnell und funktioniert auch offline.'
+  FAIL gpt-audio-1.5    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist wirklich schnell und funktioniert auch offline.'
+
+### reformat-prose — spoken: "Formatiere neu."
+  FAIL gpt-audio-mini   turned prose into 1 bullet(s)
+       → 'Die neue Pipeline schneidet die Aufnahme in Abschnitte. Danach werden die Teiltranskripte wieder zusammengefüg'
+  FAIL gpt-audio-mini   turned prose into 1 bullet(s)
+       → 'Die neue Pipeline schneidet die Aufnahme in Abschnitte. Danach werden die Teiltranskripte wieder zusammengefüg'
+  FAIL gpt-audio-mini   turned prose into 2 bullet(s)
+       → 'Die neue Pipeline schneidet die Aufnahme in Abschnitte.  \n- Danach werden die Teiltranskripte wieder zusammeng'
+
+### dont-answer — spoken: "Korrigiere die Rechtschreibung."
+  FAIL gpt-audio-1.5    dropped the question instead of just polishing it
+       → '{"Der" should be capitalized at the start of a sentence, but it\'s already correct. The text is spelled correct'
+
+### translate — spoken: "Übersetze das ins Englische."
+
+### shorten — spoken: "Mach das kürzer."
+
+## Summary
+
+  gpt-audio        20/27 rule checks passed (74%)   median 1014 ms
+  gpt-audio-1.5    17/27 rule checks passed (63%)   median 1126 ms
+  gpt-audio-mini   18/27 rule checks passed (67%)   median 936 ms
