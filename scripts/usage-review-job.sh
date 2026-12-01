@@ -1,62 +1,30 @@
 #!/bin/bash
 
-# Monthly usage-review job for WhisperShortcut.
+# Usage-review staging for WhisperShortcut.
 #
-# Reads a week of real usage off this Mac — the interaction logs and the outcome-signal stream in
-# the app's container — and turns recurring failures into at most three concrete proposals in
-# plans/improvement-ledger.md. Success is not mailed; the digest
-# (business/usage-reviews/LATEST.md) and ledger rows are presented by the Claude Desktop
-# scheduled task "WhisperShortcut: Nutzungs-Review" (same day, 10:30). Only failures are mailed,
-# with a macOS notification as fallback.
+# Stages the review window (default 31 days) from the release and Dev containers into
+# build/usage-review-staging/ and counts it. The Claude Desktop scheduled task
+# `whispershortcut-nutzungs-review` (first Tuesday 11:25, 13:25 catch-up) runs this script and then
+# judges in the same session, following .cursor/commands/review-usage.md. Since 2026-12-01 there is
+# no launchd job, no headless Claude pass and no mail; scripts/merge-train/stale-prs.sh warns after
+# 40 days without a run.
 #
-# It runs locally and not as a cloud routine for one unavoidable reason: the data only exists here.
-# The JSONL lives in the sandboxed container under ~/Library/Containers, is never committed, and
-# never leaves the machine. A cloud agent with a git checkout of this repo would see an empty
-# ledger and nothing to mine.
+# It runs locally because the data only exists here: the JSONL lives in the sandboxed container
+# under ~/Library/Containers, is never committed and never leaves the machine.
 #
-# It deliberately does NOT write plan files and does NOT change code. A weekly job that edits an
-# app you use daily, unattended and unreviewed, is a liability; proposals are cheap to ignore and
-# code changes are not. The ledger is the deliverable.
-#
-# The container data is copied into build/usage-review-staging/ before the Claude pass runs, and the
-# pass reads only that copy — bash has the Full Disk Access grant, claude's sandboxed Bash tool does
-# not, and a read it is not allowed to make hangs rather than failing. See section 1.
-#
-# Installed via ~/Library/LaunchAgents/com.whispershortcut.usage-review.plist (day 1 of the month, 08:47).
-# Costs well under a dollar per run — no web research, one local reading pass.
+# The copy exists because of macOS TCC: bash has the Full Disk Access grant, a sandboxed reader
+# does not, and a read it is not allowed to make hangs instead of failing. So bash copies, and the
+# reading side only ever touches the copy. See section 1.
 
-# Usage: usage-review-job.sh [--dry-run] [--days N]
-#   --dry-run   summarise what would be reviewed, skip the Claude pass (no ledger writes)
-#   --days N    review window in days (default 31: the job runs monthly)
+# Usage: usage-review-job.sh [--days N]
+#   --days N    review window in days (default 31)
+
 set -uo pipefail
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
-# --- Subscription-only guard ---------------------------------------------------------------
-# The Claude CLI bills per token when ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) is set, and
-# falls back to the Max subscription when it is not. Absence was true when this was written but
-# nothing kept it true — a key exported in a shell profile would have flipped every scheduled job
-# to paid without a word. So the keys are dropped here rather than trusted to be missing.
-# Deliberate policy: this machinery runs on the subscription or it does not run.
-for _v in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; do
-  if [ -n "$(eval "echo \${$_v:-}")" ]; then
-    echo "NOTE: unsetting $_v for this run — scheduled jobs run on the subscription, never per-token."
-    unset "$_v"
-  fi
-done
-
-
-# Cost controls for the unattended pass. This is a propose job — Claude Opus 5, never
-# Cursor or Sonnet (plans/agent-loops.md). `--max-budget-usd` is a hard stop enforced by
-# the CLI, so a runaway loop costs the cap and not a month's budget.
-REVIEW_MODEL="${REVIEW_MODEL:-claude-opus-5-5}"
-REVIEW_EFFORT="${REVIEW_EFFORT:-high}"
-REVIEW_BUDGET_USD="${REVIEW_BUDGET_USD:-3}"
-
-DRY_RUN=0
 DAYS=31
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dry-run) DRY_RUN=1 ;;
     --days) shift; DAYS="${1:-31}" ;;
     *) echo "unknown flag: $1"; exit 2 ;;
   esac
@@ -73,8 +41,7 @@ CONTEXT_DIR="${REVIEW_CONTEXT_DIR:-$HOME/Library/Containers/com.magnusgoedde.whi
 # held ~13 % of real use (run 14). `-` not `:-`: an empty REVIEW_DEV_CONTEXT_DIR disables it
 # (fixtures and a single-container run). A missing Dev directory is normal for other users and CI.
 DEV_CONTEXT_DIR="${REVIEW_DEV_CONTEXT_DIR-$HOME/Library/Containers/com.magnusgoedde.whispershortcut.dev/Data/Library/Application Support/WhisperShortcut/UserContext}"
-LEDGER="$REPO/plans/improvement-ledger.md"
-# The review pass never reads either container itself — bash copies the window here first. See section 1.
+# The reading side never touches either container itself — bash copies the window here first. See section 1.
 STAGING="$REPO/build/usage-review-staging"
 STAMP="$(date +%Y-%m-%d)"
 # Digests quote real transcript fragments — private parent repo only, never the public app repo.
@@ -90,41 +57,28 @@ mkdir -p "$REVIEW_DIR"
 
 # Reporting helpers are defined up here, not next to their first use, because the earliest thing
 # that can go wrong (an unreadable container) has to be able to report loudly too.
-AUDIT_MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
-
 notify() {
   osascript -e "display notification \"$(printf '%s' "$2" | sed 's/"/\\"/g')\" with title \"$1\"" \
     >/dev/null 2>&1 || true
 }
 
-# report_out <subject> <body-file> [send-report-mail.py flags …] — mail it, notify locally if
-# that fails. Every call passes a --verdict: the banner at the top of the mail is what answers
-# "muss ich hier etwas tun?", and a mail that leaves it out flags itself as unanswered.
-# The Keychain is
-# unreadable while the Mac is locked, which at 08:47 on a Monday is a normal condition.
-report_out() {
-  local subject="$1" body="$2"; shift 2
-  if python3 "$REPO/scripts/send-report-mail.py" --to "$AUDIT_MAIL_TO" \
-       --subject "$subject" --body-file "$body" "$@"; then
-    return 0
-  fi
-  echo "WARN: could not send mail — falling back to a local notification"
-  notify "$subject" "Email failed. Digest: $body"
-}
-
-# fail_out <verdict line> <extra line …> — report a broken run and exit non-zero.
+# fail_out <verdict line> <extra line ...> - report a broken run on stdout, notify, exit non-zero.
 fail_out() {
   local verdict="$1"; shift
-  echo "VERDICT: $verdict"   # also to the log — mail and notification can both be unavailable
-  local note; note="$(mktemp -t wsreviewfail)"
-  { echo "VERDICT: $verdict"; echo; for line in "$@"; do echo "$line"; done; } > "$note"
-  report_out "WhisperShortcut usage review FAILED ($STAMP)" "$note" \
-    --verdict needs-fix --verdict-detail "$verdict This week produced no proposals, so nothing \
-reached the implementer queue. Nothing retries it — the next scheduled run is a week away, so \
-this week of usage is lost unless you re-run it by hand (command below)."
+  echo "VERDICT: $verdict"
+  local line
+  for line in "$@"; do echo "$line"; done
   notify "WhisperShortcut usage review FAILED" "$verdict"
-  rm -f "$note"
   exit 1
+}
+
+# Stamp for stale-prs.sh, written once staging succeeded. A write failure is only a warning.
+write_stamp() {
+  local dir="${USAGE_REVIEW_STATE:-$HOME/.local/state/whispershortcut-usage-review}"
+  if mkdir -p "$dir" 2>/dev/null && date +%Y-%m-%d > "$dir/last-run" 2>/dev/null; then
+    return 0
+  fi
+  echo "WARN: could not write the state stamp $dir/last-run"
 }
 
 echo "=== Usage review started: $(date '+%Y-%m-%d %H:%M:%S') (window: ${DAYS}d) ==="
@@ -344,209 +298,20 @@ done
 
 echo "release: $RELEASE_INTERACTIONS interactions, dev: $DEV_INTERACTIONS interactions, merged (deduped by ts+kind+mode): $INTERACTIONS"
 echo "In the last ${DAYS} days: $INTERACTIONS interactions, $SIGNALS outcome signals."
-echo "Staged to $STAGING for the review pass."
+echo "Staged to $STAGING."
 
 MIN_INTERACTIONS="${REVIEW_MIN_INTERACTIONS:-40}"
 if [ "$INTERACTIONS" -lt "$MIN_INTERACTIONS" ]; then
   echo "Below the $MIN_INTERACTIONS-interaction floor — nothing worth reviewing. Exiting quietly."
+  write_stamp
   echo "=== Usage review finished (skipped): $(date '+%H:%M:%S') ==="
   exit 0
 fi
 
-if [ "$DRY_RUN" -eq 1 ]; then
-  echo "=== --dry-run: skipping the Claude pass. Done: $(date '+%H:%M:%S') ==="
-  exit 0
-fi
-
-# ---------------------------------------------------------------- 2. review
-# Prompt via temp file, not a nested heredoc in a command substitution: macOS ships bash 3.2, which
-# mis-parses an apostrophe in that position.
-PROMPT_FILE="$(mktemp -t wsusagereview)"
-trap 'rm -f "$PROMPT_FILE" "${KILLED_MARKER:-}"' EXIT
-cat > "$PROMPT_FILE" <<EOF
-You are the monthly usage-review job for WhisperShortcut (repo: $REPO).
-
-Your job is to turn one week of this user's ACTUAL usage into at most three concrete, evidence-backed
-proposals for making the app better to use. You are not writing code today.
-
-## Before anything else
-
-Read $LEDGER in full, including the "Rejected — do not re-propose" table. Re-proposing something
-the user already turned down is the single fastest way to make this job worthless. If your best
-finding is already in there under any status, drop it and move to the next one.
-
-## Data (all local, none of it is in git)
-
-Everything you need has ALREADY been copied here for you:
-    $STAGING
-
-It holds exactly the files that fall in the review window — nothing to filter by date, no other
-directory to visit.
-
-- interactions-YYYY-MM-DD.jsonl — one record per interaction. Modes: transcription, prompt,
-  geminiChat. Schema and caveats are documented in .agents/skills/analyze-user-interactions/SKILL.md
-  — read that skill and follow its procedure.
-- signals-YYYY-MM-DD.jsonl — outcome signals: what the user DID after an interaction.
-  kind=pasted (result reached the cursor — it worked), kind=dictationRestart (a dictation started
-  within 20s of an unpasted transcript — it did not work), kind=cancelledWhileProcessing (killed
-  before a result existed). Fields: ts, kind, refTs (the interaction it judges), mode, gapMs, detail.
-  Design and caveats: plans/active/outcome-signals.md — read it.
-- errors-YYYY-MM-DD.log — failures that aborted before an interaction record existed. These are
-  invisible to the signal stream by construction, so read them; they are the only trace of a
-  dictation that produced nothing at all.
-
-DO NOT read $CONTEXT_DIR or $DEV_CONTEXT_DIR directly. Those paths are unreadable from your Bash tool — the sandbox has
-no Full Disk Access grant, and a read there does not fail cleanly, it HANGS. A previous run burned
-19 hours and its whole budget retrying one directory listing. If a command against either path stalls
-or reports "Interrupted system call", do not retry it: use $STAGING, which is a complete copy of both.
-
-Review the last $DAYS days. In that window: $INTERACTIONS interactions, $SIGNALS signals.
-
-## How to weigh evidence
-
-Signals outrank prose. A dictationRestart is the user telling you a transcript was unusable; your
-own reading of whether a transcript "looks good" is an opinion about output from the same family of
-model that produced it. So: rank candidate problems by signal count first, and only then read the
-text of the flagged interactions to work out what actually went wrong.
-
-Bar for an entry: at least 2 occurrences, OR one negative signal plus one supporting example. A
-single anecdote goes in the digest as "observed, insufficient data" and NOT in the ledger.
-
-Caveats you must respect:
-- The signal stream started 2026-08-02. Earlier days have interactions but no signals; absence of a
-  signal before that date means nothing.
-- dictationRestart carries detail.autoPasteAvailable. Where that is "false" the signal is unreliable
-  (no auto-paste in that build, so a manual paste is invisible) — discount those.
-- Live-meeting dictation segments never emit dictationRestart by design.
-
-## Output
-
-Write these IN THIS ORDER. The digest comes first because the job treats its absence as a failed
-run — if you are cut off (budget, timeout) after the digest, the week is still reported; if you are
-cut off before it, the whole run is wasted no matter how much analysis you finished.
-
-1. Write a short digest to: $DIGEST
-2. Append at most 3 rows to the "Ideas" table in $LEDGER, following the rules stated at the top of
-   that file. Give each a fresh stable ID (I1, I2, …). Add one row to its "Run log" table.
-
-The digest's FIRST line must be a single-line verdict in exactly this form, because the job reads it
-back for the notification and the mail subject:
-
-    VERDICT: <one sentence, max 120 chars, naming the top finding or "nothing actionable this week">
-
-Then: what the numbers were (interaction and signal counts by mode, restart rate, paste rate), the
-proposals with their evidence, and anything observed but under the evidence bar. Keep it tight — it
-is read once a month by one person deciding whether to act.
-
-## Hard constraints
-
-- Do NOT change any code, prompts, defaults, or settings.
-- Do NOT create files in plans/active/ — proposals live in the ledger until the user approves one.
-- Do NOT commit or push anything.
-- Do NOT put user content (transcripts, chat text, selected text) in the ledger. Short quoted
-  fragments are fine in the digest where they are the evidence; the ledger stays summary-level.
-- Below the evidence bar means below the bar: a single anecdote goes in the digest as "observed,
-  insufficient data", never in the ledger. Padding is how the ledger dies — but the run still ends
-  with at least one ranked proposal (see the shared rules below): a week with 40+ interactions
-  always holds one measured thing worth changing, even if it is small.
-EOF
-
-# The report above is for the human. This block asks the same run to ALSO leave a
-# machine-readable proposal file for the implementer's groomer, so a finding no longer stops at
-# a ledger row nobody flags. The schema lives in one place, not four:
-# scripts/implementer/proposal-prompt.sh. Appending is best-effort — a loop whose report is
-# written must not fail because the sidecar prompt could not be generated.
-# The path is fixed here rather than left to the helper's clock, because this run's mail has to
-# say whether anything reached the implementer queue — and "proposed nothing" must not look like
-# "wrote its file under a name nobody counted".
-# The rules that bind a run with no user at the keyboard — escalation test, the null-verdict rule
-# for this kind of loop, the mandatory deletion candidate. Shared with the other jobs through one
-# file so the four prompts cannot drift apart (scripts/loop-prompt.sh; the reasoning is in
-# plans/agent-loops.md, "Shared conventions"). Best-effort like the proposal block below.
-bash "$REPO/scripts/loop-prompt.sh" improvement >>"$PROMPT_FILE" \
-  || echo "WARN: could not append the shared loop rules — this run reports without them."
-
-IMPLEMENTER_PROPOSAL_FILE="$(bash "$REPO/scripts/implementer/proposal-prompt.sh" usage-review --path-only)"
-export IMPLEMENTER_PROPOSAL_FILE
-bash "$REPO/scripts/implementer/proposal-prompt.sh" usage-review >>"$PROMPT_FILE" \
-  || echo "WARN: could not append the implementer-proposal block — this run reports only."
-
-
-echo "Review pass: model=$REVIEW_MODEL effort=$REVIEW_EFFORT budget=\$$REVIEW_BUDGET_USD"
-
-# The budget cap bounds what a stuck run COSTS, but not how long it runs — the 2026-08-17 run sat
-# there for 19 hours before the cap caught it, which meant a whole day passed before the failure
-# mail arrived. macOS ships no `timeout`, so: run claude in the background and shoot it ourselves.
-# The sentinel distinguishes "we killed it" from "it died on its own", since both surface as a
-# non-zero status.
-REVIEW_TIMEOUT_SECS="${REVIEW_TIMEOUT_SECS:-2700}"
-KILLED_MARKER="$(mktemp -t wsreviewkill)"
-rm -f "$KILLED_MARKER"
-
-claude -p --dangerously-skip-permissions \
-  --model "$REVIEW_MODEL" --effort "$REVIEW_EFFORT" --max-budget-usd "$REVIEW_BUDGET_USD" \
-  "$(cat "$PROMPT_FILE")" 2>&1 &
-CLAUDE_PID=$!
-
-( sleep "$REVIEW_TIMEOUT_SECS"
-  if kill -0 "$CLAUDE_PID" 2>/dev/null; then
-    : > "$KILLED_MARKER"
-    kill -TERM "$CLAUDE_PID" 2>/dev/null
-    sleep 10
-    kill -KILL "$CLAUDE_PID" 2>/dev/null
-  fi ) &
-WATCHDOG_PID=$!
-
-wait "$CLAUDE_PID"
-STATUS=$?
-kill "$WATCHDOG_PID" 2>/dev/null
-wait "$WATCHDOG_PID" 2>/dev/null
-
-# A digest is complete or the run FAILED (loop-ledger L11). `[ -f "$DIGEST" ]` used to be the whole
-# test, and on 2026-09-19 the growth job mailed a 253-byte "provisional" stub as a success that
-# way. The shared helper checks size, the VERDICT line, the stub marker and the three sections
-# loop-prompt.sh requires (scripts/loop-digest-check.sh). On failure its one reason line is the
-# mail's verdict — no LATEST.md update, no commit.
-DIGEST_WHY="$(bash "$REPO/scripts/loop-digest-check.sh" "$DIGEST" \
-  --section '## Self-answered' --section '## Open questions' --section '## Weglassen' 2>&1)"
-DIGEST_OK=$?
-
-if [ $STATUS -ne 0 ] || [ $DIGEST_OK -ne 0 ]; then
-  # A job that silently stops running looks exactly like a week with nothing to report. Say it broke.
-  if [ -f "$KILLED_MARKER" ]; then
-    WHY="usage review TIMED OUT — killed after ${REVIEW_TIMEOUT_SECS}s without finishing."
-  elif [ $STATUS -ne 0 ]; then
-    WHY="usage review FAILED — claude exited with status $STATUS."
-  else
-    WHY="usage review INCOMPLETE — $DIGEST_WHY"
-  fi
-  rm -f "$KILLED_MARKER"
-  fail_out "$WHY" \
-    "Data was there: $INTERACTIONS interactions, $SIGNALS signals in the last ${DAYS} days." \
-    "Log: $REPO/build/logs/usage-review.log" \
-    "Re-run manually with: bash scripts/usage-review-job.sh"
-fi
-
-# One stable path to open the newest digest.
-ln -sf "$(basename "$DIGEST")" "$REVIEW_DIR/LATEST.md"
-
-VERDICT="$(head -1 "$DIGEST" | sed 's/^VERDICT:[[:space:]]*//')"
-[ -n "$VERDICT" ] || VERDICT="Digest written (no verdict line found)"
-
-# Delivered = committed (loop-ledger L10). Runs 4–5 appended ledger rows that nothing committed;
-# the groomer reads origin/main, saw no OPEN gap and filed the instrumentation rows as ASK. The
-# helper commits ONLY the paths named here, on main only, and never forces (scripts/loop-commit.sh).
-# The digest lives in the private parent repo; the ledger rows in this one. Best-effort: a commit
-# that fails is a WARN in the log and the output stays in the working copy.
-COMMIT_MSG="usage-review $STAMP: ${VERDICT:0:72}"
-bash "$REPO/scripts/loop-commit.sh" --repo "$REPO" --message "$COMMIT_MSG" -- \
-  plans/improvement-ledger.md plans/instrumentation-gaps.md \
-  || echo "WARN: could not commit the ledger rows — they stay in the working copy."
-PARENT_REPO="$(cd "$BUSINESS_DIR/.." && pwd)"
-BUSINESS_REL="$(basename "$BUSINESS_DIR")"
-bash "$REPO/scripts/loop-commit.sh" --repo "$PARENT_REPO" --message "$COMMIT_MSG" -- \
-  "$BUSINESS_REL/usage-reviews/$STAMP-review.md" "$BUSINESS_REL/usage-reviews/LATEST.md" \
-  || echo "WARN: could not commit the digest in $PARENT_REPO — it stays in the working copy."
-echo "VERDICT: $VERDICT"
-echo "Digest: $DIGEST"
-echo "=== Usage review finished: $(date '+%Y-%m-%d %H:%M:%S') ==="
+write_stamp
+echo "STAGING=$STAGING"
+echo "INTERACTIONS=$INTERACTIONS"
+echo "SIGNALS=$SIGNALS"
+echo "DIGEST=$DIGEST"
+echo "=== Usage review staged: $(date '+%H:%M:%S') ==="
+exit 0

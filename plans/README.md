@@ -12,7 +12,7 @@ This directory is the shared source of truth for implementation plans and specs 
 ## Long-lived files (not deleted when work finishes)
 
 - `refactor-ledger.md` — running record for `/review-refactors`.
-- `improvement-ledger.md` — usage-driven product proposals, written by the weekly usage-review job.
+- `improvement-ledger.md` — usage-driven product proposals, written by the monthly usage review (Claude Desktop task `whispershortcut-nutzungs-review`).
 - `loop-ledger.md` — meta-proposals about the loop machinery itself, written by the agent-loops job.
 - `agent-loops.md` — the architecture of all these loops: roles, autonomy policy, cross-repo coordination with sabaki.dance.
 - `instrumentation-gaps.md` — the register of measurement gaps that blind the loops; gap fixes rank above features.
@@ -58,13 +58,13 @@ jobs. Their shared architecture, autonomy policy, and cross-repo coordination:
 | Job | When | Script | Writes | Notification |
 |---|---|---|---|---|
 | Model audit | First Tuesday 11:00, 13:00 catch-up (Claude Desktop task `whispershortcut-modell-audit`) | `scripts/model-lineup-check.sh`, then `scripts/model-audit-job.sh` (measurement); the task judges once | `plans/model-audits/` | none; `stale-prs.sh` warns after 40 days without a run |
-| Usage review | Mondays 08:47 | `scripts/usage-review-job.sh` | `plans/improvement-ledger.md` + `../business/usage-reviews/` (private) | mail, macOS notification fallback |
+| Usage review | First Tuesday 11:25, 13:25 catch-up (Claude Desktop task `whispershortcut-nutzungs-review`) | `scripts/usage-review-job.sh` (staging only); the task judges once (`.cursor/commands/review-usage.md`) | `plans/improvement-ledger.md` + `../business/usage-reviews/` (private) | none; `stale-prs.sh` warns after 40 days without a run |
 | Growth review | Saturdays 09:07 (11-day gate → biweekly) | `scripts/growth-review-job.sh` | `../business/growth-ledger.md` + `../business/growth-reviews/` (private) | mail, macOS notification fallback |
 | Agent-loops review | 6th of month 10:17 | `scripts/agent-loops-job.sh` | `plans/loop-ledger.md` + `plans/loop-reviews/` | mail, macOS notification fallback |
 | Sales scout | Daily 08:17 | parent `scripts/sales/scout-job.sh` | `../sales/ops/` (private) | mail, macOS notification fallback |
 | Sales poster | Daily 15:05 | parent `scripts/sales/poster-job.sh` | queue status in `../sales/ops/queue.jsonl` | mail on activity; `SALES_POST_ENABLED=0` by default |
 
-LaunchAgents: `~/Library/LaunchAgents/com.whispershortcut.{usage-review,growth-review,agent-loops,sales-scout,sales-poster}.plist`.
+LaunchAgents: `~/Library/LaunchAgents/com.whispershortcut.{growth-review,agent-loops,sales-scout,sales-poster}.plist`.
 App-loop logs: `build/logs/`. Sales-agent logs: `../sales/ops/logs/`. Disable one with
 `launchctl unload ~/Library/LaunchAgents/com.whispershortcut.<name>.plist`.
 

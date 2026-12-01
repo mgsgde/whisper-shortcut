@@ -27,6 +27,8 @@ skills `review-agent-loops`, `review-growth`, `implement-proposal` (loaded by pa
 `analyze-user-interactions` and `analyze-chat-freeze` are named in job prompts, so a rename
 leaves dangling pointers. `.cursor/commands/audit-llm-models.md` is the workflow the Claude
 Desktop task `whispershortcut-modell-audit` follows; `model-audit-job.sh` only measures.
+`.cursor/commands/review-usage.md` is the workflow the Claude Desktop task
+`whispershortcut-nutzungs-review` follows; `usage-review-job.sh` only stages.
 Rename one → update the script or the task, and re-install its launchd job where it still has one.
 
 Keep portable frontmatter (`name`, `description`) only. Cursor-only extras (`globs`,
