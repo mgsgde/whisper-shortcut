@@ -32,27 +32,17 @@ struct SettingsReconcileReloadTests {
     #expect(viewModel.data.selectedTranscriptionModel == target)
   }
 
+  /// Reads the real defaults but never writes them: the user's Dev app is running against the
+  /// same domain while the tests run.
   @Test("The test host never reconciles the real defaults")
   func testHostNeverReconcilesRealDefaults() {
-    let promptKey = UserDefaultsKeys.selectedPromptModel
-    let chatKey = UserDefaultsKeys.selectedChatModel
-    let savedPrompt = UserDefaults.standard.string(forKey: promptKey)
-    let savedChat = UserDefaults.standard.string(forKey: chatKey)
-    defer {
-      if let savedPrompt { UserDefaults.standard.set(savedPrompt, forKey: promptKey) }
-      else { UserDefaults.standard.removeObject(forKey: promptKey) }
-      if let savedChat { UserDefaults.standard.set(savedChat, forKey: chatKey) }
-      else { UserDefaults.standard.removeObject(forKey: chatKey) }
-    }
+    let keys = [UserDefaultsKeys.selectedPromptModel, UserDefaultsKeys.selectedChatModel,
+                UserDefaultsKeys.selectedTranscriptionModel, UserDefaultsKeys.selectedReadAloudModel]
+    let before = keys.map { UserDefaults.standard.string(forKey: $0) }
 
-    let sentinel = "test-host-sentinel"
-    UserDefaults.standard.set(sentinel, forKey: promptKey)
-    UserDefaults.standard.set(sentinel, forKey: chatKey)
     ModelSelectionReconciler.reconcileAll()
-    let viewModel = SettingsViewModel()
+    _ = SettingsViewModel()
 
-    #expect(UserDefaults.standard.string(forKey: promptKey) == sentinel)
-    #expect(UserDefaults.standard.string(forKey: chatKey) == sentinel)
-    _ = viewModel
+    #expect(keys.map { UserDefaults.standard.string(forKey: $0) } == before)
   }
 }
