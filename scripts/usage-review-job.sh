@@ -69,8 +69,12 @@ cd "$REPO" || exit 1
 # Overridable so the permission-denied path can be exercised against a fixture without waiting for
 # a real TCC denial — that path is the one that must never fail silently, so it must be testable.
 CONTEXT_DIR="${REVIEW_CONTEXT_DIR:-$HOME/Library/Containers/com.magnusgoedde.whispershortcut/Data/Library/Application Support/WhisperShortcut/UserContext}"
+# The daily instance is the Dev build, not the release. Since 2026-11-18 the release container
+# held ~13 % of real use (run 14). `-` not `:-`: an empty REVIEW_DEV_CONTEXT_DIR disables it
+# (fixtures and a single-container run). A missing Dev directory is normal for other users and CI.
+DEV_CONTEXT_DIR="${REVIEW_DEV_CONTEXT_DIR-$HOME/Library/Containers/com.magnusgoedde.whispershortcut.dev/Data/Library/Application Support/WhisperShortcut/UserContext}"
 LEDGER="$REPO/plans/improvement-ledger.md"
-# The review pass never reads CONTEXT_DIR itself — bash copies the window here first. See section 1.
+# The review pass never reads either container itself — bash copies the window here first. See section 1.
 STAGING="$REPO/build/usage-review-staging"
 STAMP="$(date +%Y-%m-%d)"
 # Digests quote real transcript fragments — private parent repo only, never the public app repo.
@@ -125,8 +129,16 @@ this week of usage is lost unless you re-run it by hand (command below)."
 
 echo "=== Usage review started: $(date '+%Y-%m-%d %H:%M:%S') (window: ${DAYS}d) ==="
 
-if [ ! -d "$CONTEXT_DIR" ]; then
-  echo "ERROR: no UserContext directory at $CONTEXT_DIR — is 'Save usage data' off? Aborting."
+# Abort only when neither container exists. A missing Dev dir is fine (other users, CI, or
+# REVIEW_DEV_CONTEXT_DIR set empty).
+RELEASE_PRESENT=0
+DEV_PRESENT=0
+[ -d "$CONTEXT_DIR" ] && RELEASE_PRESENT=1
+if [ -n "$DEV_CONTEXT_DIR" ] && [ -d "$DEV_CONTEXT_DIR" ]; then
+  DEV_PRESENT=1
+fi
+if [ "$RELEASE_PRESENT" -eq 0 ] && [ "$DEV_PRESENT" -eq 0 ]; then
+  echo "ERROR: no UserContext directory at $CONTEXT_DIR${DEV_CONTEXT_DIR:+ or $DEV_CONTEXT_DIR} — is 'Save usage data' off? Aborting."
   exit 1
 fi
 
@@ -148,20 +160,30 @@ fi
 #
 # Probing as bash is the right test since 2026-08-17, because bash is now the ONLY thing that
 # touches the container — see section 1 for why it did not used to be.
-TCC_OK=1
-ls "$CONTEXT_DIR" >/dev/null 2>&1 || TCC_OK=0
-if [ "$TCC_OK" -eq 1 ]; then
-  for probe in "$CONTEXT_DIR"/interactions-*.jsonl; do
+# Each container that exists is probed on its own. One unreadable dir fails the run by name;
+# a dir that is not there is skipped (the existence check above already required one of them).
+probe_context_dir() {
+  local dir="$1"
+  ls "$dir" >/dev/null 2>&1 || { TCC_OK=0; TCC_BAD_DIR="$dir"; return; }
+  local probe
+  for probe in "$dir"/interactions-*.jsonl; do
     [ -f "$probe" ] || continue
-    head -c 1 "$probe" >/dev/null 2>&1 || TCC_OK=0
+    head -c 1 "$probe" >/dev/null 2>&1 || { TCC_OK=0; TCC_BAD_DIR="$dir"; return; }
     break
   done
+}
+
+TCC_OK=1
+TCC_BAD_DIR=""
+[ "$RELEASE_PRESENT" -eq 1 ] && probe_context_dir "$CONTEXT_DIR"
+if [ "$TCC_OK" -eq 1 ] && [ "$DEV_PRESENT" -eq 1 ]; then
+  probe_context_dir "$DEV_CONTEXT_DIR"
 fi
 
 if [ "$TCC_OK" -eq 0 ]; then
   fail_out "usage review BLOCKED — cannot read the app's data directory (macOS permissions)." \
     "The directory exists but is unreadable from this job, so a zero count here would be a lie," \
-    "not a quiet week: $CONTEXT_DIR" \
+    "not a quiet week: $TCC_BAD_DIR" \
     "" \
     "Fix: System Settings > Privacy & Security > Full Disk Access > add /bin/bash." \
     "Then re-run with: bash scripts/usage-review-job.sh"
@@ -191,32 +213,136 @@ mkdir -p "$STAGING" || fail_out "usage review FAILED — could not create the st
 #
 # errors-*.log is staged too: a failure that aborts before an interaction record exists (e.g.
 # noSpeechDetected) appears nowhere else, and run 2 found a real pattern there.
+#
+# Each container is copied into its own raw subdir first, verified, then merged by basename.
+# interactions/signals dedupe on ts + kind + mode (release first, so a shared key keeps the
+# release line). errors dedupe identical lines. Dedupe key: ts + kind + mode. The same record
+# appears in both containers, and the app sometimes wrote one signal twice in the same
+# millisecond with a different key order (e.g. noSpeechDetected 2026-11-08 to 11-11), so
+# whole-line dedupe would miss both cases. Two different kinds in the same millisecond stay separate.
+stage_container() {
+  local src="$1" dest="$2" label="$3"
+  local f src_lines=0 staged_lines=0
+  [ -d "$src" ] || return 0
+  mkdir -p "$dest" || fail_out "usage review FAILED — could not create the staging dir $dest."
+  for f in "$src"/interactions-*.jsonl "$src"/signals-*.jsonl "$src"/errors-*.log; do
+    [ -f "$f" ] || continue
+    [ -z "$(find "$f" -mtime "-${DAYS}" 2>/dev/null)" ] && continue
+    cp "$f" "$dest/" || fail_out "usage review FAILED — could not stage $f into $dest."
+    case "$(basename "$f")" in
+      interactions-*) src_lines=$((src_lines + $(wc -l < "$f"))) ;;
+    esac
+  done
+  # A short copy would understate the week just as quietly as a TCC denial did, so verify it
+  # per source rather than trusting cp's exit status alone.
+  for f in "$dest"/interactions-*.jsonl; do
+    [ -f "$f" ] || continue
+    staged_lines=$((staged_lines + $(wc -l < "$f")))
+  done
+  if [ "$staged_lines" -ne "$src_lines" ]; then
+    fail_out "usage review FAILED — staged copy is short: $staged_lines of $src_lines lines." \
+      "Source ($label): $src" \
+      "Staging: $dest" \
+      "The app may have been writing mid-copy. Re-run with: bash scripts/usage-review-job.sh"
+  fi
+  if [ "$label" = "release" ]; then
+    RELEASE_INTERACTIONS=$src_lines
+  else
+    DEV_INTERACTIONS=$src_lines
+  fi
+}
+
+# Dedupe key: ts + kind + mode. The same record appears in both containers, and the app
+# sometimes wrote one signal twice in the same millisecond with a different key order (e.g.
+# noSpeechDetected 2026-11-08 to 11-11), so whole-line dedupe would miss both cases. Two
+# different kinds in the same millisecond stay separate. Whole line when a record has no ts.
+merge_jsonl_into() {
+  local out="$1"; shift
+  awk '
+    {
+      key = $0
+      if (match($0, /"ts":"[^"]*"/)) {
+        ts = substr($0, RSTART + 6, RLENGTH - 7)
+        kind = ""; mode = ""
+        if (match($0, /"kind":"[^"]*"/)) kind = substr($0, RSTART + 8, RLENGTH - 9)
+        if (match($0, /"mode":"[^"]*"/)) mode = substr($0, RSTART + 8, RLENGTH - 9)
+        key = ts "|" kind "|" mode
+      }
+      if (seen[key]++) next
+      print
+    }
+  ' "$@" > "$out"
+}
+
+merge_errors_into() {
+  local out="$1"; shift
+  awk '!seen[$0]++' "$@" > "$out"
+}
+
+merge_basename() {
+  local name="$1"
+  local rel="$STAGING/.raw-release/$name"
+  local dev="$STAGING/.raw-dev/$name"
+  local out="$STAGING/$name"
+  local kind="jsonl"
+  case "$name" in
+    errors-*.log) kind="errors" ;;
+  esac
+  if [ -f "$rel" ] && [ -f "$dev" ]; then
+    if [ "$kind" = "errors" ]; then
+      merge_errors_into "$out" "$rel" "$dev"
+    else
+      merge_jsonl_into "$out" "$rel" "$dev"
+    fi
+  elif [ -f "$rel" ]; then
+    if [ "$kind" = "errors" ]; then
+      merge_errors_into "$out" "$rel"
+    else
+      merge_jsonl_into "$out" "$rel"
+    fi
+  elif [ -f "$dev" ]; then
+    if [ "$kind" = "errors" ]; then
+      merge_errors_into "$out" "$dev"
+    else
+      merge_jsonl_into "$out" "$dev"
+    fi
+  fi
+}
+
+RELEASE_INTERACTIONS=0
+DEV_INTERACTIONS=0
+[ "$RELEASE_PRESENT" -eq 1 ] && stage_container "$CONTEXT_DIR" "$STAGING/.raw-release" release
+[ "$DEV_PRESENT" -eq 1 ] && stage_container "$DEV_CONTEXT_DIR" "$STAGING/.raw-dev" dev
+
+NAMES_FILE="$(mktemp -t wsreviewnames)"
+{
+  if [ -d "$STAGING/.raw-release" ]; then
+    find "$STAGING/.raw-release" -type f -exec basename {} \;
+  fi
+  if [ -d "$STAGING/.raw-dev" ]; then
+    find "$STAGING/.raw-dev" -type f -exec basename {} \;
+  fi
+} | sort -u > "$NAMES_FILE"
+while read -r name; do
+  [ -n "$name" ] || continue
+  merge_basename "$name"
+done < "$NAMES_FILE"
+rm -f "$NAMES_FILE"
+rm -rf "$STAGING/.raw-release" "$STAGING/.raw-dev"
+
+# Floor check and the summary use the merged files, so a record in both containers counts once.
 INTERACTIONS=0
 SIGNALS=0
-for f in "$CONTEXT_DIR"/interactions-*.jsonl "$CONTEXT_DIR"/signals-*.jsonl "$CONTEXT_DIR"/errors-*.log; do
-  [ -f "$f" ] || continue
-  [ -z "$(find "$f" -mtime "-${DAYS}" 2>/dev/null)" ] && continue
-  cp "$f" "$STAGING/" || fail_out "usage review FAILED — could not stage $f into $STAGING."
-  case "$(basename "$f")" in
-    interactions-*) INTERACTIONS=$((INTERACTIONS + $(wc -l < "$f"))) ;;
-    signals-*)      SIGNALS=$((SIGNALS + $(wc -l < "$f"))) ;;
-  esac
-done
-
-# A short copy would understate the week just as quietly as a TCC denial did, so verify it rather
-# than trusting cp's exit status alone.
-STAGED_LINES=0
 for f in "$STAGING"/interactions-*.jsonl; do
   [ -f "$f" ] || continue
-  STAGED_LINES=$((STAGED_LINES + $(wc -l < "$f")))
+  INTERACTIONS=$((INTERACTIONS + $(wc -l < "$f")))
 done
-if [ "$STAGED_LINES" -ne "$INTERACTIONS" ]; then
-  fail_out "usage review FAILED — staged copy is short: $STAGED_LINES of $INTERACTIONS lines." \
-    "Source: $CONTEXT_DIR" \
-    "Staging: $STAGING" \
-    "The app may have been writing mid-copy. Re-run with: bash scripts/usage-review-job.sh"
-fi
+for f in "$STAGING"/signals-*.jsonl; do
+  [ -f "$f" ] || continue
+  SIGNALS=$((SIGNALS + $(wc -l < "$f")))
+done
 
+echo "release: $RELEASE_INTERACTIONS interactions, dev: $DEV_INTERACTIONS interactions, merged (deduped by ts+kind+mode): $INTERACTIONS"
 echo "In the last ${DAYS} days: $INTERACTIONS interactions, $SIGNALS outcome signals."
 echo "Staged to $STAGING for the review pass."
 
@@ -269,10 +395,10 @@ directory to visit.
   invisible to the signal stream by construction, so read them; they are the only trace of a
   dictation that produced nothing at all.
 
-DO NOT read $CONTEXT_DIR directly. That path is unreadable from your Bash tool — the sandbox has
+DO NOT read $CONTEXT_DIR or $DEV_CONTEXT_DIR directly. Those paths are unreadable from your Bash tool — the sandbox has
 no Full Disk Access grant, and a read there does not fail cleanly, it HANGS. A previous run burned
-19 hours and its whole budget retrying one directory listing. If a command against that path stalls
-or reports "Interrupted system call", do not retry it: use $STAGING, which is a complete copy.
+19 hours and its whole budget retrying one directory listing. If a command against either path stalls
+or reports "Interrupted system call", do not retry it: use $STAGING, which is a complete copy of both.
 
 Review the last $DAYS days. In that window: $INTERACTIONS interactions, $SIGNALS signals.
 

@@ -75,4 +75,14 @@ struct TranscriptFillerRemovalTests {
     #expect(TextProcessingUtility.normalizeTranscriptionText("Ähm, das ist gut.") == "Das ist gut.")
     #expect(TextProcessingUtility.normalizeTranscriptionText("ähm") == "")
   }
+
+  @Test("OpenAI-compatible transcription results go through the filler pass")
+  private func openAITranscriptDropsFillers() {
+    // "Also" / "also" are real words. Only the filler is required to disappear.
+    let mixed = SpeechService.normalizedOpenAITranscript("Also, ähm, also ich gehe.")
+    #expect(!mixed.contains("ähm"))
+    #expect(mixed.contains("ich gehe."))
+    #expect(SpeechService.normalizedOpenAITranscript("Ähm.") == "")
+    #expect(SpeechService.normalizedOpenAITranscript("  Hallo Welt.  ") == "Hallo Welt.")
+  }
 }
