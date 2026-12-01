@@ -30,6 +30,7 @@ struct SettingsSlotRoundTripTests {
     UserDefaultsKeys.openRouterTranscriptionModelID,
     UserDefaultsKeys.filterKnownWhisperHallucinations,
     UserDefaultsKeys.dictateFieldHintEnabled,
+    UserDefaultsKeys.dictateCleanupEnabled,
     UserDefaultsKeys.showPopupNotifications,
     UserDefaultsKeys.notificationPosition,
     UserDefaultsKeys.notificationDuration,
@@ -99,6 +100,7 @@ struct SettingsSlotRoundTripTests {
     data.openRouterTranscriptionModelID = "probe/openrouter-model"
     data.filterKnownWhisperHallucinations = !SettingsDefaults.filterKnownWhisperHallucinations
     data.dictateFieldHintEnabled = !SettingsDefaults.dictateFieldHintEnabled
+    data.dictateCleanupEnabled = !SettingsDefaults.dictateCleanupEnabled
     data.showPopupNotifications = !SettingsDefaults.showPopupNotifications
     data.notificationPosition = .leftTop
     data.notificationDuration = .sevenSeconds

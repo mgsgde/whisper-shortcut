@@ -74,6 +74,14 @@ a new app) and the unified log subsystem. `bash scripts/test-profile-selfcheck.s
 instances stay byte-identical. **New or changed UI must be looked at in a profile instance**, with
 screenshots, before it ships.
 
+**Dictate end to end on a WAV.** A profile has no global hotkeys and its microphone records the room,
+so launch with `--dictate-audio-file <absolute.wav>` (test profile only): the status-menu item
+`Dictate` then skips the microphone and runs the unchanged Dictate pipeline on that file (same
+model, post-processing, cleanup step, clipboard copy, history entry; no paste needed). The log shows
+`TEST-DICTATE-FILE: using <name>`. Profiles keep keys in memory, so pass them at launch, never printed:
+`open -n --env GEMINI_API_KEY="$KEY" <profile app> --args --sidecar --profile <name> --dictate-audio-file /abs/clip.wav`,
+then `bash $D open Dictate` and read the result from the clipboard or `Recent Transcriptions`.
+
 ## Run (agent path) — the driver
 
 ```bash

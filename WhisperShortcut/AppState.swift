@@ -60,6 +60,8 @@ enum AppState: Equatable {
     case transcribing
     case prompting
     case ttsProcessing
+    /// Dictate step 2: the transcript is being cleaned up by a text model (`DictationCleanup`).
+    case cleaning
 
     // Chunking-specific states for long audio (optional context: TTS vs transcription)
     case splitting(context: ChunkContext = .transcription)
@@ -121,6 +123,7 @@ enum AppState: Equatable {
       case .transcribing: return String(localized: "⏳ Transcribing audio...")
       case .prompting: return String(localized: "⏳ Processing Dictate Prompt...")
       case .ttsProcessing: return String(localized: "⏳ Preparing Read Aloud...")
+      case .cleaning: return String(localized: "⏳ Cleaning up dictation...")
       case .splitting: return String(localized: "✂️ Splitting audio into chunks...")
       case .processingChunks(let statuses, _):
         let active = statuses.filter { $0 == .active }.count
@@ -136,6 +139,7 @@ enum AppState: Equatable {
       case .transcribing: return String(localized: "Transcribing audio... Please wait")
       case .prompting: return String(localized: "Processing Dictate Prompt... Please wait")
       case .ttsProcessing: return String(localized: "Preparing Read Aloud... Please wait")
+      case .cleaning: return String(localized: "Cleaning up dictation... Please wait")
       case .splitting: return String(localized: "Audio is long - splitting into chunks for processing...")
       case .processingChunks(let statuses, _):
         let active = statuses.filter { $0 == .active }.count
@@ -286,6 +290,7 @@ extension AppState {
       case .transcribing: return "transcribing"
       case .prompting: return "prompting"
       case .ttsProcessing: return "ttsProcessing"
+      case .cleaning: return "cleaning"
       case .splitting: return "splitting"
       case .processingChunks(let statuses, _): return "processingChunks-\(statuses.count)"
       case .merging: return "merging"
@@ -388,6 +393,7 @@ extension AppState.ProcessingMode: CustomStringConvertible {
     case .transcribing: return "transcribing"
     case .prompting: return "prompting"
     case .ttsProcessing: return "ttsProcessing"
+    case .cleaning: return "cleaning"
     case .splitting: return "splitting"
     case .processingChunks(let statuses, _):
       let active = statuses.filter { $0 == .active }.count

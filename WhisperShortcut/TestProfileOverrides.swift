@@ -25,6 +25,9 @@
 //    --audio-file <path>         the try-it panel transcribes this WAV instead of recording.
 //    --live-audio-file <path>    Dictate Live runs from this WAV into a text view (no microphone,
 //                                no Accessibility). Absolute path only, same rule as --audio-file.
+//    --dictate-audio-file <path> plain Dictate (status menu "Dictate") runs the normal pipeline on this
+//                                WAV instead of the microphone: transcription, cleanup, clipboard,
+//                                history. Absolute path only.
 //    --glossary-terms "<a;b;c>"  the Glossary at launch: these terms, separated by `;`, one per line.
 //    --sample-results            one invented dictation, Prompt answer and Read Aloud, so
 //                                Report a Problem… has all three.
@@ -61,6 +64,8 @@ struct TestProfileOverrides: Equatable {
   var audioFile: String?
   /// Absolute path of a WAV Dictate Live should play, or nil. Ignored outside a test profile.
   var liveAudioFile: String?
+  /// Absolute path of a WAV plain Dictate should use instead of the microphone, or nil. Ignored outside a test profile.
+  var dictateAudioFile: String?
   /// Terms the Glossary starts with (trimmed, empties dropped), or nil. Ignored outside a test profile.
   var glossaryTerms: [String]?
   /// Seed one result per feature for the report window. Ignored outside a test profile.
@@ -118,6 +123,7 @@ struct TestProfileOverrides: Equatable {
     result.recordingRunning = arguments.contains("--recording-running")
     result.audioFile = value("--audio-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
     result.liveAudioFile = value("--live-audio-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
+    result.dictateAudioFile = value("--dictate-audio-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
     result.glossaryTerms = value("--glossary-terms").map(glossaryTerms)
     result.sampleResults = arguments.contains("--sample-results")
     return result

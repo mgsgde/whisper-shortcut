@@ -1400,12 +1400,12 @@
         }
       }
     },
-    "%@ ignores the system prompt below — it is a pure speech-recognition model, not an instructable one. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies, as keyword hints. Pick a Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured." : {
+    "%@ ignores the system prompt below — it is a pure speech-recognition model, not an instructable one. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies, as keyword hints. To remove filler words and self-corrections, turn on Clean Up Dictation under Advanced. Pick a Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell und nimmt keine Anweisungen an. Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht; Ihr Glossar gilt weiterhin, als Stichwort-Hinweise. Wählen Sie ein Gemini-Modell oder GPT-4o Mini Transcribe, wenn der Prompt beachtet werden soll."
+            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell und nimmt keine Anweisungen an. Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht; Ihr Glossar gilt weiterhin, als Stichwort-Hinweise. Füllwörter und Selbstkorrekturen entfernt „Diktat bereinigen“ unter „Erweitert“. Wählen Sie ein Gemini-Modell oder GPT-4o Mini Transcribe, wenn der Prompt beachtet werden soll."
           }
         }
       }
@@ -30996,12 +30996,102 @@
         }
       }
     },
-    "%@ ignores the system prompt below — it is a dedicated speech-recognition model that takes audio only. Your Glossary is not sent either, and filler-word removal, punctuation and formatting rules have no effect. Pick another Gemini model if you want the prompt and Glossary honoured." : {
+    "%@ ignores the system prompt below — it is a dedicated speech-recognition model that takes audio only. Your Glossary is not sent either, and filler-word removal, punctuation and formatting rules have no effect. To remove filler words and self-corrections, turn on Clean Up Dictation under Advanced. Pick another Gemini model if you want the prompt and Glossary honoured." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell, das nur Audio annimmt. Auch Ihr Glossar wird nicht mitgeschickt, und Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht. Wählen Sie ein anderes Gemini-Modell, wenn Prompt und Glossar beachtet werden sollen."
+            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell, das nur Audio annimmt. Auch Ihr Glossar wird nicht mitgeschickt, und Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht. Füllwörter und Selbstkorrekturen entfernt „Diktat bereinigen“ unter „Erweitert“. Wählen Sie ein anderes Gemini-Modell, wenn Prompt und Glossar beachtet werden sollen."
+          }
+        }
+      }
+    },
+    "Clean Up Dictation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat bereinigen"
+          }
+        }
+      }
+    },
+    "Off by default." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardmäßig aus."
+          }
+        }
+      }
+    },
+    "Clean up the transcript before inserting it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript vor dem Einfügen bereinigen"
+          }
+        }
+      }
+    },
+    "A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini 3.5 Transcribe." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein zweites, schnelles Textmodell desselben Anbieters entfernt Füllwörter, behält bei Selbstkorrekturen nur die korrigierte Fassung und macht aus gesprochenen Satzzeichen wie „Komma“ Zeichen. Es fügt nichts Eigenes hinzu; schlägt es fehl oder dauert es zu lange, wird das unveränderte Transkript eingefügt. Kostet etwa eine Viertelsekunde, bei langen Diktaten bis zu einer Sekunde. Am besten mit Gemini 3.5 Transcribe."
+          }
+        }
+      }
+    },
+    "Text model: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textmodell: %@"
+          }
+        }
+      }
+    },
+    "Cleaning up…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereinige …"
+          }
+        }
+      }
+    },
+    "⏳ Cleaning up dictation..." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏳ Diktat wird bereinigt ..."
+          }
+        }
+      }
+    },
+    "Cleaning up dictation... Please wait" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat wird bereinigt ... Bitte warten"
+          }
+        }
+      }
+    },
+    "Transcript before cleanup:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript vor der Bereinigung:"
           }
         }
       }

@@ -463,8 +463,10 @@ class MenuBarController: NSObject {
   private var isTTSRunning: Bool { appState.isTTSPipelineProcessing }
 
   init(
-    audioRecorder: DictationAudioRecording = AppConstants.useChunkedDictateRecorder
-      ? ChunkedDictateRecorder() : AudioRecorder(),
+    audioRecorder: DictationAudioRecording = TestProfileOverrides.current.dictateAudioFile.map {
+      FileDictationRecorder(path: $0) as DictationAudioRecording
+    } ?? (AppConstants.useChunkedDictateRecorder
+      ? ChunkedDictateRecorder() as DictationAudioRecording : AudioRecorder() as DictationAudioRecording),
     speechService: SpeechService? = nil,
     clipboardManager: ClipboardManager = ClipboardManager(),
     shortcuts: Shortcuts = Shortcuts()
@@ -2948,6 +2950,9 @@ class MenuBarController: NSObject {
     /// dismisses the popup, clears chunk state, drops the URL and removes the file); prompting
     /// finishes the state machine and cleans the file itself.
     var cancelsViaTransitionToIdle = false
+    /// The text the writing-style learner sees. Dictate with cleanup passes the raw transcript, so
+    /// the learner never trains on the cleanup model's wording.
+    var learningText: (String) -> String = { $0 }
 
     /// The `InteractionLogEntry.mode` this job writes, so an outcome signal can point at the right
     /// row. Nil for modes that log no interaction (live meeting).
@@ -3043,7 +3048,7 @@ class MenuBarController: NSObject {
       await MainActor.run { self.captureClipboardRestorePointIfEnabled() }
       spec.copyResult(result)
       if spec.mode == .transcription, !duringMeeting {
-        await self.recordDictatedWritingSample(result)
+        await self.recordDictatedWritingSample(spec.learningText(result))
       }
       let pasteOutcome = await self.autoPasteIfEnabled()
       let didAutoPaste = pasteOutcome != nil
@@ -3484,7 +3489,9 @@ class MenuBarController: NSObject {
     frontAppBundleId: String? = nil,
     styleExamples: Int? = nil,
     styleContext: String? = nil,
-    memoryStyleRules: Int? = nil
+    memoryStyleRules: Int? = nil,
+    preCleanupText: String? = nil,
+    cleanupOutcome: String? = nil
   ) {
     let trace = speechService.recordedTrace(job: traceJob)
     TranscriptionHistoryStore.shared.record(
@@ -3497,7 +3504,8 @@ class MenuBarController: NSObject {
       selectedText: selectedText, selectionCaptured: selectionCaptured,
       userInstruction: userInstruction, frontAppBundleId: frontAppBundleId,
       styleExamples: styleExamples, styleContext: styleContext,
-      memoryStyleRules: memoryStyleRules)
+      memoryStyleRules: memoryStyleRules,
+      preCleanupText: preCleanupText, cleanupOutcome: cleanupOutcome)
   }
 
   /// After Stop: insert the rest, then finish the dictation like Dictate does — history, usage
@@ -3683,10 +3691,13 @@ class MenuBarController: NSObject {
     // Job start to transcript ready (the same span a Dictate Prompt row reports as `latencyMs`);
     // set in `produce`, read in `afterCopy`.
     var transcriptLatencyMs: Int?
+    // Dictate with "Clean up dictation": raw transcript and outcome of step 2, read in `afterCopy`.
+    var rawBeforeCleanup: String?
+    var cleanupOutcome: DictationCleanup.Outcome?
     // "Only when spoken" is an offline-dictation setting; meeting segments keep model punctuation.
     let punctuationMode = PunctuationMode.effective(
       stored: .current, isOffline: transcriptionModelForCapture.isOffline, duringMeeting: duringMeeting)
-    let spec = AudioJobSpec(
+    var spec = AudioJobSpec(
       mode: .transcription,
       logLabel: "Transcription",
       errorTitle: String(localized: "Transcription Error"),
@@ -3705,6 +3716,7 @@ class MenuBarController: NSObject {
       successMessage: { $0 ? String(localized: "Transcription copied to clipboard") : PasteTargetPolicy.copiedHint },
       dismissesProcessingBeforeResult: true,
       cancelsViaTransitionToIdle: true)
+    spec.learningText = { cleaned in rawBeforeCleanup ?? cleaned }
 
     await runAudioJob(
       spec,
@@ -3755,8 +3767,36 @@ class MenuBarController: NSObject {
         transcriptLatencyMs = Int(Date().timeIntervalSince(dictationStart) * 1000)
         // Offline Dictate, on the joined transcript so a command at a chunk edge still attaches.
         // Cloud text is unchanged. Same steps as Dictate Live (`OfflineTranscriptFinisher`).
-        return OfflineTranscriptFinisher.finish(
+        let finished = OfflineTranscriptFinisher.finish(
           transcript, model: transcriptionModelForCapture, mode: punctuationMode)
+        // Optional step 2 (Dictate only): a text model from the same provider cleans the text.
+        guard !duringMeeting, DictationPreferences.dictateCleanupEnabled,
+          DictationCleanup.cleanupModel(for: transcriptionModelForCapture) != nil,
+          DictationCleanup.shouldRun(transcript: finished)
+        else { return finished }
+        await MainActor.run {
+          if self.appState.isProcessing { self.appState = .processing(.cleaning) }
+        }
+        let outcome = await DictationCleanup.clean(
+          finished, transcriptionModel: transcriptionModelForCapture,
+          glossary: self.speechService.glossaryTermsForReport(),
+          spokenPunctuationOnly: punctuationMode == .spokenOnly)
+        try Task.checkCancellation()
+        cleanupOutcome = outcome
+        switch outcome {
+        case .cleaned(let text, _, _):
+          rawBeforeCleanup = finished
+          return text
+        case .fellBack(let reason, _):
+          if reason == .timeout {
+            ContextLogger.shared.logSignal(
+              .requestTimedOut, mode: RequestOrigin.transcription.rawValue,
+              detail: ["phase": "dictation-cleanup"])
+          }
+          return finished
+        case .skipped:
+          return finished
+        }
         }
       },
       afterCopy: { result in
@@ -3766,7 +3806,8 @@ class MenuBarController: NSObject {
         self.recordTranscriptionHistory(
           result, mode: "Dictation", modelRaw: transcriptionModelForCapture.rawValue,
           modelName: modelDisplayName, since: traceSince, traceJob: traceJob,
-          glossaryEchoRemoved: self.speechService.glossaryEchoStrips(since: dictationStart))
+          glossaryEchoRemoved: self.speechService.glossaryEchoStrips(since: dictationStart),
+          preCleanupText: rawBeforeCleanup, cleanupOutcome: cleanupOutcome?.label)
         ContextLogger.shared.logTranscription(
           result: result,
           model: modelDisplayName,

@@ -186,6 +186,9 @@ class SettingsViewModel: ObservableObject {
     .bool(\.dictateFieldHintEnabled,
           key: UserDefaultsKeys.dictateFieldHintEnabled,
           default: SettingsDefaults.dictateFieldHintEnabled),
+    .bool(\.dictateCleanupEnabled,
+          key: UserDefaultsKeys.dictateCleanupEnabled,
+          default: SettingsDefaults.dictateCleanupEnabled),
 
     // Notifications
     .bool(\.showPopupNotifications, key: UserDefaultsKeys.showPopupNotifications,

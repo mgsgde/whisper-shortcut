@@ -184,9 +184,11 @@ struct SpeechToTextSettingsTab: View {
       if viewModel.data.selectedTranscriptionModel.isGemini
         || viewModel.data.selectedTranscriptionModel == .openRouterTranscription
         || viewModel.data.selectedTranscriptionModel.offlineModelType?.engine == .whisperKit
-        || showsFieldHintSection {
+        || showsFieldHintSection
+        || showsCleanupSection {
         SpacedSectionDivider()
         AdvancedSettingsGroup {
+          cleanupSection
           tuningSection
           hallucinationFilterSection
           fieldHintSection
@@ -637,6 +639,46 @@ struct SpeechToTextSettingsTab: View {
   }
 
   // MARK: - Field Hint Section
+
+  /// Gemini, OpenAI and xAI transcription models have a same-provider cleanup model.
+  private var showsCleanupSection: Bool {
+    DictationCleanup.cleanupModel(for: viewModel.data.selectedTranscriptionModel) != nil
+  }
+
+  /// Second text-model step for Dictate. See `plans/active/clean-dictation.md`.
+  @ViewBuilder
+  private var cleanupSection: some View {
+    if let cleanupModel = DictationCleanup.cleanupModel(for: viewModel.data.selectedTranscriptionModel) {
+      VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
+        SectionHeader(
+          title: "Clean Up Dictation",
+          systemImage: "wand.and.stars",
+          subtitle: "Off by default."
+        )
+
+        Toggle(isOn: $viewModel.data.dictateCleanupEnabled) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Clean up the transcript before inserting it")
+              .font(.callout)
+            Text("A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini 3.5 Transcribe.")
+              .font(.caption)
+              .foregroundColor(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .toggleStyle(.switch)
+        .onChange(of: viewModel.data.dictateCleanupEnabled) { _ in
+          Task { await viewModel.saveSettings() }
+        }
+
+        if viewModel.data.dictateCleanupEnabled {
+          Text("Text model: \(cleanupModel.displayName)")
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
+      }
+    }
+  }
 
   /// Direct build with GPT Transcribe only: the App Store build cannot read other apps' fields.
   private var showsFieldHintSection: Bool {

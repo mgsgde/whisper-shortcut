@@ -2121,6 +2121,7 @@ extension AppState.ProcessingMode {
     case .transcribing: return String(localized: "Transcribing")
     case .prompting: return String(localized: "Thinking")
     case .ttsProcessing: return String(localized: "Preparing")
+    case .cleaning: return String(localized: "Cleaning up…")
     case .splitting, .processingChunks, .merging:
       return isTTSContext ? String(localized: "Preparing") : String(localized: "Transcribing")
     }
