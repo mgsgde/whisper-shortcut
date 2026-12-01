@@ -281,6 +281,8 @@ enum NoSpeechOrigin: String, Sendable {
   case meetingSegment
   case liveMeetingChunk
   case promptHistory
+  /// Dictate Prompt recording the Silero gate found empty (`SPEECH-GATE`).
+  case dictatePrompt
 }
 
 /// What the caller knew about the audio when it started the request. Carried as a task-local
