@@ -839,9 +839,18 @@ class SpeechService {
     switch origin {
     case nil, .dictation, .streamingChunk:
       return true
-    case .meetingSegment, .liveMeetingChunk, .promptHistory:
+    case .meetingSegment, .liveMeetingChunk, .promptHistory, .dictatePrompt:
       return false
     }
+  }
+
+  /// Dictate Prompt runs the Silero gate only for a spoken compose/edit turn sent to a cloud model.
+  /// A template turn (press-and-stop on a selection is valid), a typed quick action (no audio is
+  /// sent), a local model and Offline Mode keep their behavior.
+  static func promptSpeechGateApplies(
+    turnKind: PromptTurnKind, isQuickAction: Bool, providerIsLocal: Bool, offlineMode: Bool
+  ) -> Bool {
+    !turnKind.isTemplate && !isQuickAction && !providerIsLocal && !offlineMode
   }
 
   // MARK: - Transcription Mode (Private Implementation)
@@ -1347,6 +1356,22 @@ class SpeechService {
           "PROMPT-MODE: Typed or quick-prompt instruction ignored — this turn stays a template (\(ignored.count) chars)")
         textInstruction = nil
       }
+    }
+
+    // Silero speech gate, as plain Dictate has it: a recording of room noise (typing, a fan) passes
+    // the peak-level gate, and the audio model then rewrites the selection on its own.
+    if Self.promptSpeechGateApplies(
+      turnKind: promptTurnKind, isQuickAction: textInstruction != nil,
+      providerIsLocal: selectedPromptModel.provider.isLocal, offlineMode: OfflineMode.isEnabled),
+      audioURL.pathExtension.lowercased() == "wav",
+      case .noSpeech = await SpeechActivityGate.shared.decide(for: audioURL)
+    {
+      DebugLogger.logSpeech("SPEECH-GATE: no speech, skipping Dictate Prompt")
+      ContextLogger.shared.logNoSpeechDetected(
+        source: "speechGate", peakDb: "n/a",
+        durationMs: AudioDuration.milliseconds(audioURL).map { "\($0)" } ?? "n/a",
+        logPrefix: "PROMPT", origin: .dictatePrompt)
+      throw TranscriptionError.noSpeechDetected
     }
 
     // Nothing selected used to be refused (`TranscriptionError.noSelectedText`): the model, told to
