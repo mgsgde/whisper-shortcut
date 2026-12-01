@@ -31,4 +31,28 @@ struct SettingsReconcileReloadTests {
 
     #expect(viewModel.data.selectedTranscriptionModel == target)
   }
+
+  @Test("The test host never reconciles the real defaults")
+  func testHostNeverReconcilesRealDefaults() {
+    let promptKey = UserDefaultsKeys.selectedPromptModel
+    let chatKey = UserDefaultsKeys.selectedChatModel
+    let savedPrompt = UserDefaults.standard.string(forKey: promptKey)
+    let savedChat = UserDefaults.standard.string(forKey: chatKey)
+    defer {
+      if let savedPrompt { UserDefaults.standard.set(savedPrompt, forKey: promptKey) }
+      else { UserDefaults.standard.removeObject(forKey: promptKey) }
+      if let savedChat { UserDefaults.standard.set(savedChat, forKey: chatKey) }
+      else { UserDefaults.standard.removeObject(forKey: chatKey) }
+    }
+
+    let sentinel = "test-host-sentinel"
+    UserDefaults.standard.set(sentinel, forKey: promptKey)
+    UserDefaults.standard.set(sentinel, forKey: chatKey)
+    ModelSelectionReconciler.reconcileAll()
+    let viewModel = SettingsViewModel()
+
+    #expect(UserDefaults.standard.string(forKey: promptKey) == sentinel)
+    #expect(UserDefaults.standard.string(forKey: chatKey) == sentinel)
+    _ = viewModel
+  }
 }

@@ -74,6 +74,14 @@ enum ModelSelectionReconciler {
   /// picker showing the old cloud model — and the next unrelated settings change wrote those cloud
   /// models back over the on-device ones the mode had just selected.
   static func reconcileAll() {
+    /// The test host shares the Dev app's defaults domain and cannot read the Keychain,
+    /// so "no cloud key" would move the user's real Dictate Prompt and Chat selections
+    /// onto the offline model. Skip without writing defaults or posting notifications.
+    if TestHost.isActive {
+      DebugLogger.log(
+        "MODEL-RECONCILE: test host — skipped (shares the Dev app's defaults, cannot read the keychain)")
+      return
+    }
     let before = reconciledKeys.map { UserDefaults.standard.string(forKey: $0) }
     reconcileAllSelections()
     let after = reconciledKeys.map { UserDefaults.standard.string(forKey: $0) }
