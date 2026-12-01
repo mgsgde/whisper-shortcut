@@ -2,13 +2,13 @@
 # Weekly list of old pull requests — Mondays at 08:30 under launchd.
 #
 # Every open PR against main (drafts included) is classified by why it is still open.
-# Age is whole days since createdAt. At 3 days it goes on the mail; at 14 days it is
-# closed and the branch is kept. The mail also goes out when the model audit has not
-# run for 40 days, even if no PR is that old. Stamp:
+# Age is whole days since createdAt. At 3 days it goes on the list (log + state dir
+# stale-last-list.txt, no mail since 2026-12-01); at 14 days it is closed and the branch is
+# kept. Only an overdue model audit (40 days without a run) still mails, as needs-fix. Stamp:
 # ${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run.
 # See scripts/merge-train/README.md.
 #
-#     stale-prs.sh [--dry-run]   print the mail, close nothing, send nothing
+#     stale-prs.sh [--dry-run]   print the list, close nothing, send nothing
 #
 # The train's PAUSED file does not suppress this list. State dir: $MERGE_TRAIN_STATE,
 # default ~/.local/state/whispershortcut-merge-train.
@@ -339,29 +339,29 @@ if [[ "$DRY" == "1" ]]; then
     exit 0
 fi
 
-CONFIG_FILE="${HOME}/.config/whispershortcut-implementer/env"
-if [[ -f "$CONFIG_FILE" ]]; then
-    set -a
-    # shellcheck disable=SC1090
-    source "$CONFIG_FILE" || warn "could not read ${CONFIG_FILE}"
-    set +a
-fi
-MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
+# No mail for the list itself (owner decision 2026-12-01): it goes to the log and to the state
+# dir. Only an overdue model audit (verdict needs-fix, nothing else signals it) still mails.
+mkdir -p "$STATE"
+kept="${STATE}/stale-last-list.txt"
+{ printf 'Subject: %s\n\n' "$subject"; cat "$tmp/body.txt"; } >"$kept" 2>/dev/null || true
+log "$subject"
+cat "$tmp/body.txt"
+
 if [[ "$n_items" == "0" ]]; then
-    VERDICT_ARGS=(--verdict needs-fix --verdict-detail "Das Modell-Audit ist überfällig. Nachholen mit dem Befehl in der Mail; nichts startet es von allein.")
-else
-    VERDICT_ARGS=(--verdict fyi --verdict-detail "Nichts zu tun, außer du willst einen der PRs fertig machen; der Merge-Train mergt grüne PRs selbst.")
-fi
-if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "$subject" --body-file "$tmp/body.txt" \
-    "${VERDICT_ARGS[@]}"; then
-    kept="${STATE}/stale-last-mail.txt"
-    cp "$tmp/body.txt" "$kept" 2>/dev/null || true
-    warn "could not send mail — see ${kept}"
-fi
-if [[ "$n_items" == "0" ]]; then
+    CONFIG_FILE="${HOME}/.config/whispershortcut-implementer/env"
+    if [[ -f "$CONFIG_FILE" ]]; then
+        set -a
+        # shellcheck disable=SC1090
+        source "$CONFIG_FILE" || warn "could not read ${CONFIG_FILE}"
+        set +a
+    fi
+    MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
+    if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "$subject" --body-file "$tmp/body.txt" \
+        --verdict needs-fix --verdict-detail "Das Modell-Audit ist überfällig. Nachholen mit dem Befehl in der Mail; nichts startet es von allein."; then
+        warn "could not send mail — see ${kept}"
+    fi
     notify "Modell-Audit" "$subject"
 else
-    notify "Offene PRs" "$subject"
     record "$LISTED" "$CLOSED"
 fi
 exit 0

@@ -50,22 +50,22 @@ Then candidates are walked in ascending PR number. There is no limit per tick.
 Mondays at 08:30, `stale-prs.sh` (same `install.sh`, same state dir) looks at every open PR
 against `main`, drafts included. Age is whole days since the PR was opened.
 
-Three days or older: one mail line, oldest first. The reason is the first match: device test
+Three days or older: one line on the list (log and `stale-last-list.txt` in the state dir, no mail since 2026-12-01), oldest first. The reason is the first match: device test
 (`needs-device-test`), `hold`, the train stopped (`merge-train-failed`, from its comment),
 draft, merge conflict, red CI, CI running or not started, external author without `merge-train`,
 an `implementer/` branch, or green and waiting for the train.
 
 Fourteen days or older: the PR is closed and the branch is kept. Those lines sit in their own
-block at the top of the mail. No mail when nothing is three days old and the model audit has
+block at the top of the list. Empty list when nothing is three days old and the model audit has
 run within the last 40 days. If `${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run`
-is missing or older than that, the mail also carries one line
+is missing or older than that, the list also carries one line
 (`Modell-Audit seit N Tagen nicht gelaufen … Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh`),
-and that line alone is enough to send it. `--dry-run` prints the line. The mail goes to
+and that line alone triggers the only mail this job still sends (needs-fix). `--dry-run` prints the line. That mail goes to
 `$AUDIT_MAIL_TO` (default `mail@magnus-goedde.de`; `~/.config/whispershortcut-implementer/env`
 is read when it exists) and a notification fires with the same subject.
 
 ```bash
-bash scripts/merge-train/stale-prs.sh --dry-run   # print the mail; close nothing, send nothing
+bash scripts/merge-train/stale-prs.sh --dry-run   # print the list; close nothing, send nothing
 ```
 
 ## What it never does

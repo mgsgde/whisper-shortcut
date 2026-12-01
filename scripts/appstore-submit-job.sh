@@ -11,7 +11,7 @@
 # step for step; it does not restate the reasoning.
 #
 # State lives in build/appstore-weekly/ (gitignored) of the MAIN checkout:
-#   hold           if this file exists, do nothing but mail fyi once per ISO
+#   hold           if this file exists, do nothing but log once per ISO
 #                  week; its contents are the reason. Same convention as
 #                  build/stable-channel/hold.
 #   last-submitted one line, the tag last submitted successfully. Prevents
@@ -36,8 +36,8 @@
 #               versions past the live one.
 #   APPSTORE_ASC_DIR  dir holding export-options-app-store.plist (default: $REPO/.asc)
 #
-# Mails on success ("App Store: <tag> submitted for review") and on any
-# failure (step + last log lines), via scripts/send-report-mail.py. Logs to
+# Mails only on failure (step + last log lines; owner decision 2026-12-01: fyi and success
+# are logged, not mailed), via scripts/send-report-mail.py. Logs to
 # build/logs/appstore-submit.log.
 #
 # HARD RULE for anyone touching this file: never call a mutating `asc`
@@ -111,6 +111,13 @@ notify() {
 # notification when the mail cannot go out.
 report_out() {
   local subject="$1" body="$2"; shift 2
+  # Only failures mail (owner decision 2026-12-01): every other verdict is logged, body kept.
+  local v="" a prev_arg=""
+  for a in "$@"; do [ "$prev_arg" = "--verdict" ] && v="$a"; prev_arg="$a"; done
+  if [ "$v" != "needs-fix" ]; then
+    echo "not mailed (${v:-no verdict}): $subject, body kept at $body"
+    return 0
+  fi
   if python3 "$REPO/scripts/send-report-mail.py" --to "$AUDIT_MAIL_TO" \
        --subject "$subject" --body-file "$body" "$@"; then
     return 0
@@ -122,14 +129,13 @@ report_out() {
 fyi_mail() {
   local subject="$1" detail="$2"
   if [ "$DRY" -eq 1 ]; then
-    echo "dry-run: would mail (fyi): $subject"
+    echo "dry-run: would log (fyi): $subject"
     printf '%s\n' "$detail"
     return 0
   fi
-  local body; body="$(mktemp)"
+  local body="$STATE_DIR/fyi-last.txt"
   printf '%s\n' "$detail" > "$body"
   report_out "$subject" "$body" --verdict fyi
-  rm -f "$body"
 }
 
 fail_job() {

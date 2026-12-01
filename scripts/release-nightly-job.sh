@@ -14,19 +14,22 @@
 #   If main moved during the tests, the version bump is cherry-picked onto the new tip for main
 #   and the tag still points at the tested commit.
 #
+# Mail policy (owner decision 2026-12-01): only failures (verdict needs-fix) are mailed; "Released
+# <tag>" and the weekly hold reminder are logged only (report_out keeps the body file).
+#
 # Cadence: launchd fires every 30 minutes (StartInterval; a laptop misses calendar slots). The
 # gates here decide: night window (local hour >= 21 or < 9), at most one release per 20 hours.
 # A busy build slot (the test script exits 75) just means "retry next tick".
 #
 # State lives in build/release-nightly/ of the MAIN checkout (gitignored via build/):
-#   hold          if this file exists, nothing is released; mails once a week. Contents = reason.
+#   hold          if this file exists, nothing is released; logs once a week (no mail). Contents = reason.
 #   last-release  epoch seconds of the last successful release (20 h gate)
 #   held-sha      sha whose live tests were red; not retried or re-mailed until main moves
 #   failed-sha    "<sha> <step> <timestamp>": the notes step or create-release.sh failed at this sha;
 #                 mailed once, not retried (unless --force) until main moves
 #   pushed-untagged  "<version> <sha>": the release commit is on main but the tag is missing; the
 #                 next ticks only retry create-release.sh for it (never bump again)
-#   hold-mailed   ISO week the hold reminder was last mailed
+#   hold-mailed   ISO week the hold reminder was last logged
 #   src/          the detached release worktree
 #   lock.d/       single-run lock (a stale pid is taken over)
 # Log: build/logs/release-nightly.log
@@ -96,6 +99,13 @@ notify() {
 # report_out <subject> <body-file> [send-report-mail.py flags …]
 report_out() {
   local subject="$1" body="$2"; shift 2
+  # Only failures mail (owner decision 2026-12-01): every other verdict is logged, body kept.
+  local v="" a prev_arg=""
+  for a in "$@"; do [ "$prev_arg" = "--verdict" ] && v="$a"; prev_arg="$a"; done
+  if [ "$v" != "needs-fix" ]; then
+    log "not mailed (${v:-no verdict}): $subject, body kept at $body"
+    return 0
+  fi
   if python3 "$MAIN_ROOT/scripts/send-report-mail.py" --to "$AUDIT_MAIL_TO" \
        --subject "$subject" --body-file "$body" "$@"; then
     return 0
@@ -107,7 +117,10 @@ report_out() {
 # mail_text <subject> <verdict> <lines…> — write the lines to a file and mail it (no-op in dry-run).
 mail_text() {
   local subject="$1" verdict="$2"; shift 2
-  if [[ "$DRY" == 1 ]]; then log "[dry-run] would mail ($verdict): $subject"; return 0; fi
+  if [[ "$DRY" == 1 ]]; then
+    if [[ "$verdict" == needs-fix ]]; then log "[dry-run] would mail ($verdict): $subject"; else log "[dry-run] would log ($verdict): $subject"; fi
+    return 0
+  fi
   local body
   body="$STATE/mail-$(date +%Y%m%d-%H%M%S).md"
   printf '%s\n' "$@" > "$body"
@@ -197,7 +210,7 @@ if [[ -f "$STATE/hold" ]]; then
     exit 0
   fi
   log "on hold: $(head -n1 "$STATE/hold")"
-  if [[ "$DRY" == 1 ]]; then log "[dry-run] would mail the hold reminder (fyi)"; exit 0; fi
+  if [[ "$DRY" == 1 ]]; then log "[dry-run] would log the hold reminder (fyi, not mailed)"; exit 0; fi
   mail_text "Nightly release is on hold" fyi \
     "The nightly release is on hold. Nothing was released." "" \
     "build/release-nightly/hold:" "" "$(cat "$STATE/hold")"
@@ -361,7 +374,7 @@ if [[ "$DRY" == 1 ]]; then
   echo "-------- PROMPT BEGIN --------"
   build_prompt
   echo "-------- PROMPT END --------"
-  log "[dry-run] would then commit 5 release files, push HEAD:main (if main moved: cherry-pick the version bump onto the new tip and tag the tested commit), run create-release.sh --tag $NEW_TAG, mail Released $NEW_TAG."
+  log "[dry-run] would then commit 5 release files, push HEAD:main (if main moved: cherry-pick the version bump onto the new tip and tag the tested commit), run create-release.sh --tag $NEW_TAG, log Released $NEW_TAG (not mailed)."
   exit 0
 fi
 
