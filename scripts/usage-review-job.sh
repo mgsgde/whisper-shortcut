@@ -215,8 +215,11 @@ mkdir -p "$STAGING" || fail_out "usage review FAILED — could not create the st
 # noSpeechDetected) appears nowhere else, and run 2 found a real pattern there.
 #
 # Each container is copied into its own raw subdir first, verified, then merged by basename.
-# interactions/signals dedupe on the record's "ts" (release first, so a shared ts keeps the
-# release line). errors dedupe identical lines. The same record often sits in both containers.
+# interactions/signals dedupe on ts + kind + mode (release first, so a shared key keeps the
+# release line). errors dedupe identical lines. Dedupe key: ts + kind + mode. The same record
+# appears in both containers, and the app sometimes wrote one signal twice in the same
+# millisecond with a different key order (e.g. noSpeechDetected 2026-11-08 to 11-11), so
+# whole-line dedupe would miss both cases. Two different kinds in the same millisecond stay separate.
 stage_container() {
   local src="$1" dest="$2" label="$3"
   local f src_lines=0 staged_lines=0
@@ -249,14 +252,21 @@ stage_container() {
   fi
 }
 
-# Dedupe key: the first "ts":"..." value, or the whole line when a record has no ts.
+# Dedupe key: ts + kind + mode. The same record appears in both containers, and the app
+# sometimes wrote one signal twice in the same millisecond with a different key order (e.g.
+# noSpeechDetected 2026-11-08 to 11-11), so whole-line dedupe would miss both cases. Two
+# different kinds in the same millisecond stay separate. Whole line when a record has no ts.
 merge_jsonl_into() {
   local out="$1"; shift
   awk '
     {
       key = $0
       if (match($0, /"ts":"[^"]*"/)) {
-        key = substr($0, RSTART + 6, RLENGTH - 7)
+        ts = substr($0, RSTART + 6, RLENGTH - 7)
+        kind = ""; mode = ""
+        if (match($0, /"kind":"[^"]*"/)) kind = substr($0, RSTART + 8, RLENGTH - 9)
+        if (match($0, /"mode":"[^"]*"/)) mode = substr($0, RSTART + 8, RLENGTH - 9)
+        key = ts "|" kind "|" mode
       }
       if (seen[key]++) next
       print
@@ -332,7 +342,7 @@ for f in "$STAGING"/signals-*.jsonl; do
   SIGNALS=$((SIGNALS + $(wc -l < "$f")))
 done
 
-echo "release: $RELEASE_INTERACTIONS interactions, dev: $DEV_INTERACTIONS interactions, merged (deduped by ts): $INTERACTIONS"
+echo "release: $RELEASE_INTERACTIONS interactions, dev: $DEV_INTERACTIONS interactions, merged (deduped by ts+kind+mode): $INTERACTIONS"
 echo "In the last ${DAYS} days: $INTERACTIONS interactions, $SIGNALS outcome signals."
 echo "Staged to $STAGING for the review pass."
 
