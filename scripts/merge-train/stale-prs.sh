@@ -348,15 +348,20 @@ if [[ "$DRY" == "1" ]]; then
     exit 0
 fi
 
-# No mail for the list itself (owner decision 2026-12-01): it goes to the log and to the state
-# dir. Only an overdue loop (model audit, usage review; verdict needs-fix, nothing else signals it) still mails.
+# The list is never mailed (owner decision 2026-12-01): it goes to the log and to the state dir.
+# An overdue loop (model audit, usage review; verdict needs-fix, nothing else signals it) always
+# mails, also when PRs are listed; the mail carries only the overdue line, not the PR list.
 mkdir -p "$STATE"
 kept="${STATE}/stale-last-list.txt"
 { printf 'Subject: %s\n\n' "$subject"; cat "$tmp/body.txt"; } >"$kept" 2>/dev/null || true
 log "$subject"
 cat "$tmp/body.txt"
 
-if [[ "$n_items" == "0" ]]; then
+if [[ "$n_items" != "0" ]]; then
+    record "$LISTED" "$CLOSED"
+fi
+
+if [[ -n "$AUDIT_LINE" ]]; then
     CONFIG_FILE="${HOME}/.config/whispershortcut-implementer/env"
     if [[ -f "$CONFIG_FILE" ]]; then
         set -a
@@ -365,12 +370,11 @@ if [[ "$n_items" == "0" ]]; then
         set +a
     fi
     MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
-    if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "$subject" --body-file "$tmp/body.txt" \
+    printf '%s\n' "$AUDIT_LINE" >"$tmp/overdue.txt"
+    if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "${OVERDUE_LABELS} überfällig" --body-file "$tmp/overdue.txt" \
         --verdict needs-fix --verdict-detail "Überfällig: ${OVERDUE_LABELS}. Nachholen wie in der Mail; nichts startet es von allein."; then
         warn "could not send mail — see ${kept}"
     fi
-    notify "Überfällige Loops" "$subject"
-else
-    record "$LISTED" "$CLOSED"
+    notify "Überfällige Loops" "${OVERDUE_LABELS} überfällig"
 fi
 exit 0
