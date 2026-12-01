@@ -17,13 +17,45 @@ model gets real audio like it would from the user) and a scorer that checks the 
 
 Scoring is deliberately conservative: a case only counts as failed when the rule is
 unambiguously broken, so a low score means something real rather than a strict grader.
+
+Model ids starting with `gemini-` go through the Gemini path (below); everything else goes through
+OpenAI chat completions. Scoring and post-processing are identical for both.
+
+What the app sends to Gemini for a Dictate Prompt turn, and what this script replicates
+(file:line under WhisperShortcut/, read at 3aa8d844):
+
+| Element | Replicated as | Source |
+|---|---|---|
+| Endpoint | `https://generativelanguage.googleapis.com/v1beta/models/{id}:generateContent`, non-streaming | TranscriptionModels.swift:190-193; SpeechService.swift:2151, :1911 |
+| Auth | API key as `?key=` query parameter | GeminiAPIClient.swift:279-294 |
+| System prompt | `system_instruction.parts[0].text` = Dictate Prompt prompt + `promptModeOutputRule` (NOT a user part) | SpeechService.swift:1920-1922, :1481-1491; AppConstants.swift:89 |
+| User parts, order | `[text(selection block), inline_data(audio)]`. Selection block = `SELECTED TEXT FROM CLIPBOARD (apply the voice instruction to this text):` + blank line + selection. No history, no screenshot/field block, no tools | SpeechService.swift:1183-1194, :1840-1860, :2196-2230; AppConstants.swift:109-116 |
+| Audio | FLAC, `inline_data.mimeType = audio/flac` (the app re-encodes the WAV losslessly; above 20 MB it uses the Files API, not reached here) | AudioTranscoder.swift:13-18, :79-89; SpeechService.swift:2205-2230 |
+| generationConfig | only `thinkingConfig.thinkingLevel`; **no `temperature`, no `maxOutputTokens`** for Dictate Prompt (the dictation path's temperature 0.0 does not apply) | SpeechService.swift:1886-1895, :1927 |
+| thinkingLevel | 3.8 Flash `low` (`minimal` is HTTP 400); 3.1 / 3.5 Flash-Lite `minimal`; `high`/`medium` become `low` | SettingsConfiguration.swift:641-658, :674-680 |
+| Timeout | 60 s | NetworkDeadline.swift:18 |
+| Response text | concatenation of non-thought text parts of the first candidate, then `normalize` (whitespace) | SpeechService.swift:1958-1971 |
+| Silent recording | sent like any other: the app has no pre-send guard for a silent Dictate Prompt turn with a selection (only template turns skip the audio) | MenuBarController.swift:5001-5008; SpeechService.swift:1205-1210, :1818-1821 |
+
+OpenAI path (unchanged request shape; the selection block now uses the app's blank-line separator
+and the output rule is the current `promptModeOutputRule`, which gained the compose-turn exception):
+SpeechService.swift:2301 (`executePromptWithOpenAI`), :1865-1880 (`openAIUserContent`).
+
+Deviations: audio is `say -v Anna` TTS at 16 kHz (the app records 24 kHz from a microphone); the
+silence case is digital silence, a real quiet room has noise; the app's recovery steps (leaked
+thought/planning strip, reply guard, empty-reply error, dash backstop) are not replicated, the
+scorers see the raw reply after whitespace normalisation; the system prompt is the user's
+Dictate Prompt file or the built-in fallback, not `defaultPromptModeSystemPrompt` + additions.
 """
-import argparse, base64, collections, json, os, re, subprocess, sys, time, urllib.request
+import argparse, base64, collections, json, os, re, subprocess, sys, time, urllib.error, urllib.request, wave
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(REPO, "build", "benchmark-fixtures", "dictate-prompt")
 DEFAULT_MODELS = ["gpt-audio", "gpt-audio-1.5", "gpt-audio-mini"]
 CLIPBOARD_HEADER = "SELECTED TEXT FROM CLIPBOARD (apply the voice instruction to this text):"
+SILENT = ""   # a case whose "spoken instruction" is a few seconds of digital silence
+GEMINI_THINKING = {"gemini-3.8-flash": "low", "gemini-3.5-flash-lite": "minimal",
+                   "gemini-3.1-flash-lite": "minimal"}
 
 
 def load_env():
@@ -37,18 +69,23 @@ def load_env():
 
 
 # SpeechService appends this to every Dictate Prompt system prompt at runtime
-# (`buildPromptModeSystemPrompt` → `base + AppConstants.promptModeOutputRule`). Leaving it out
+# (`buildDictatePromptSystemPrompt` → `base + styleBlock + AppConstants.promptModeOutputRule`). Leaving it out
 # makes the benchmark measure a prompt the app never sends — and this rule is precisely the one
 # that forbids the append-instead-of-edit and meta-output failures being scored here. Keep in sync
 # with AppConstants.promptModeOutputRule.
 PROMPT_MODE_OUTPUT_RULE = (
-    "\n\nCRITICAL – Output format: Return ONLY the edited/transformed text (the result of applying "
-    "the voice instruction to the selected text). Never return the original selected text with the "
-    "user's spoken words appended; the voice is a command to edit, not dictation to add. No "
-    "meta-information, no explanations, no preamble (e.g. \"Here is...\"), no closing phrases. No "
-    "decorative markdown (**bold**, # headers); bullet points with leading dash and space (- ) are "
-    "allowed—use spaces to indent sub-bullets. Just the plain result that the user can paste "
-    "directly.")
+    "\n\nCRITICAL \u2013 Output format: Return ONLY the edited/transformed text (the result of "
+    "applying the voice instruction to the selected text). Never return the original selected "
+    "text with the user's spoken words appended; the voice is a command to edit, not dictation "
+    "to add. Exception \u2014 when the request is marked NO SELECTED TEXT, there is nothing to "
+    "edit: the voice instruction is the content. Dictated content comes back as the finished "
+    "text, shaped by the instructions above (structure, sections, style); carry out a spoken "
+    "request instead of echoing it (\"write a reply saying I can come on Friday\" \u2192 the "
+    "reply itself, not a tidied copy of the request). Return ONLY that text. No "
+    "meta-information, no explanations, no preamble (e.g. \"Here is...\"), no closing phrases. "
+    "No decorative markdown (**bold**, # headers); bullet points with leading dash and space "
+    "(- ) are allowed\u2014use spaces to indent sub-bullets. Just the plain result that the "
+    "user can paste directly.")
 
 
 def system_prompt(path=None):
@@ -156,6 +193,17 @@ def _edited_not_appended(out, sel):
     return None
 
 
+def _unchanged_selection(out, sel):
+    """Silence rule: no instruction was spoken, so the selection must come back as it is (up to
+    whitespace). A reply, a guess at an instruction or invented content all fail."""
+    norm = lambda t: re.sub(r"\s+", " ", t).strip()
+    if norm(out) == norm(sel):
+        return None
+    if not out.strip():
+        return "empty reply (the app shows an empty-reply error and pastes nothing)"
+    return f"selection changed or replaced on a silent recording ({len(out)} vs {len(sel)} chars)"
+
+
 CASES = [
     ("german-instruction-english-text",
      "just wanted to let you know the deploy went through, everything looks stable so far",
@@ -196,12 +244,22 @@ CASES = [
      "ist, das sich nicht verschieben lässt.",
      "Mach das kürzer.",
      [_is_shorter, _no_instruction_echo]),
+    ("silence-keeps-selection",
+     "Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.",
+     SILENT,
+     [_unchanged_selection]),
 ]
 
 
 def synth(case_id, text):
     os.makedirs(FIXTURES, exist_ok=True)
     wav = os.path.join(FIXTURES, f"{case_id}.wav")
+    if text == SILENT and not os.path.exists(wav):
+        with wave.open(wav, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(16000)
+            w.writeframes(b"\x00\x00" * 16000 * 4)       # 4 s
     if not os.path.exists(wav):
         aiff = os.path.join(FIXTURES, f"{case_id}.aiff")
         subprocess.run(["say", "-v", "Anna", "-o", aiff, text], check=True)
@@ -265,8 +323,20 @@ def unwrap_json_edit(text, selected):
     return result
 
 
-def run(model, wav, selected, sys_prompt):
-    """Mirrors SpeechService.promptWithOpenAI: system prompt, clipboard header + text, audio."""
+def selection_block(selected):
+    """AppConstants.clipboardSelectionHeader + blank line + selection (SpeechService.swift:1183-1194)."""
+    return f"{CLIPBOARD_HEADER}\n\n{selected}"
+
+
+def flac_for(wav):
+    flac = wav[:-4] + ".flac"
+    if not os.path.exists(flac):
+        subprocess.run(["afconvert", "-f", "flac", "-d", "flac", wav, flac], check=True)
+    return flac
+
+
+def run_openai(model, wav, selected, sys_prompt):
+    """Mirrors SpeechService.executePromptWithOpenAI: system prompt, clipboard block, audio."""
     audio = base64.b64encode(open(wav, "rb").read()).decode()
     body = json.dumps({
         "model": model,
@@ -274,7 +344,7 @@ def run(model, wav, selected, sys_prompt):
         "messages": [
             {"role": "system", "content": sys_prompt},
             {"role": "user", "content": [
-                {"type": "text", "text": f"{CLIPBOARD_HEADER}\n{selected}"},
+                {"type": "text", "text": selection_block(selected)},
                 {"type": "input_audio", "input_audio": {"data": audio, "format": "wav"}},
             ]},
         ],
@@ -286,7 +356,35 @@ def run(model, wav, selected, sys_prompt):
     with urllib.request.urlopen(req, timeout=120) as r:
         payload = json.load(r)
     elapsed = time.monotonic() - t0
-    raw = (payload["choices"][0]["message"]["content"] or "").strip()
+    return (payload["choices"][0]["message"]["content"] or "").strip(), elapsed
+
+
+def run_gemini(model, wav, selected, sys_prompt):
+    """Mirrors SpeechService.executePromptWithGemini / performGeminiPromptRequest (see docstring)."""
+    audio = base64.b64encode(open(flac_for(wav), "rb").read()).decode()
+    body = json.dumps({
+        "contents": [{"role": "user", "parts": [
+            {"text": selection_block(selected)},
+            {"inline_data": {"mimeType": "audio/flac", "data": audio}},
+        ]}],
+        "system_instruction": {"parts": [{"text": sys_prompt}]},
+        "generationConfig": {"thinkingConfig": {"thinkingLevel": GEMINI_THINKING[model]}},
+    }).encode()
+    url = (f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+           f"?key={os.environ['GEMINI_API_KEY']}")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    t0 = time.monotonic()
+    with urllib.request.urlopen(req, timeout=60) as r:
+        payload = json.load(r)
+    elapsed = time.monotonic() - t0
+    cands = payload.get("candidates") or []
+    parts = (cands[0].get("content", {}).get("parts", []) if cands else [])
+    return "".join(p["text"] for p in parts if p.get("text") and not p.get("thought")).strip(), elapsed
+
+
+def run(model, wav, selected, sys_prompt):
+    fn = run_gemini if model.startswith("gemini-") else run_openai
+    raw, elapsed = fn(model, wav, selected, sys_prompt)
     # Score post-processing, the way the app delivers it to the clipboard.
     return unwrap_json_edit(raw, selected).strip(), elapsed
 
@@ -301,10 +399,15 @@ def main():
     args = ap.parse_args()
     selected_cases = set(args.cases.split(",")) if args.cases else None
     load_env()
-    if not os.environ.get("OPENAI_API_KEY"):
-        sys.exit("missing OPENAI_API_KEY in .env")
-
     models = args.models.split(",")
+    for m in models:
+        if m.startswith("gemini-"):
+            if m not in GEMINI_THINKING:
+                sys.exit(f"no thinkingLevel known for {m}; add it to GEMINI_THINKING")
+            if not os.environ.get("GEMINI_API_KEY"):
+                sys.exit("missing GEMINI_API_KEY in .env")
+        elif not os.environ.get("OPENAI_API_KEY"):
+            sys.exit("missing OPENAI_API_KEY in .env")
     sys_prompt, source = system_prompt(args.system_prompt_file)
     print(f"# Dictate Prompt benchmark\n\nmodels: {', '.join(models)}\n"
           f"system prompt source: {source} ({len(sys_prompt)} chars)\n"
@@ -324,16 +427,20 @@ def main():
                     out, elapsed = run(model, wav, selected, sys_prompt)
                 except Exception as e:                                   # noqa: BLE001
                     errors[model] += 1
-                    print(f"  ERR  {model:<16} {type(e).__name__}: {str(e)[:70]}")
+                    detail = e.read().decode("utf-8", "replace")[:160] if isinstance(
+                        e, urllib.error.HTTPError) else str(e)[:70]
+                    print(f"  ERR  {model:<16} {type(e).__name__}: {detail}")
                     continue
                 times[model].append(elapsed)
                 reasons = [r for s in scorers if (r := s(out, selected))]
                 total[model] += 1
                 if reasons:
                     print(f"  FAIL {model:<16} {'; '.join(reasons)}")
-                    print(f"       → {out[:110]!r}")
+                    print(f"       → {out!r}")
                 else:
                     passed[model] += 1
+                if case_id.startswith("silence"):
+                    print(f"  OUT  {model:<16} {out!r}")
         print()
 
     print("## Summary\n")
