@@ -94,6 +94,20 @@ struct TestProfileOverridesTests {
     #expect(ignored == .none)
   }
 
+  @Test("An absolute --dictate-audio-file is kept, a relative one and a normal launch are not")
+  func dictateAudioFile() {
+    let kept = TestProfileOverrides.parse(
+      arguments: ["--dictate-audio-file", "/tmp/dictate.wav"], profileActive: true)
+    #expect(kept.dictateAudioFile == "/tmp/dictate.wav")
+    let relative = TestProfileOverrides.parse(
+      arguments: ["--dictate-audio-file", "dictate.wav"], profileActive: true)
+    #expect(relative.dictateAudioFile == nil)
+    #expect(relative == .none)
+    let ignored = TestProfileOverrides.parse(
+      arguments: ["--dictate-audio-file", "/tmp/dictate.wav"], profileActive: false)
+    #expect(ignored == .none)
+  }
+
   @Test("Full-path steps and download states parse")
   func stepsAndDownloads() {
     func step(_ id: String) -> TestProfileOverrides.OnboardingStep? {

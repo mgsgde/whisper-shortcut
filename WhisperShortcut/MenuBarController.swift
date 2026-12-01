@@ -463,8 +463,10 @@ class MenuBarController: NSObject {
   private var isTTSRunning: Bool { appState.isTTSPipelineProcessing }
 
   init(
-    audioRecorder: DictationAudioRecording = AppConstants.useChunkedDictateRecorder
-      ? ChunkedDictateRecorder() : AudioRecorder(),
+    audioRecorder: DictationAudioRecording = TestProfileOverrides.current.dictateAudioFile.map {
+      FileDictationRecorder(path: $0) as DictationAudioRecording
+    } ?? (AppConstants.useChunkedDictateRecorder
+      ? ChunkedDictateRecorder() as DictationAudioRecording : AudioRecorder() as DictationAudioRecording),
     speechService: SpeechService? = nil,
     clipboardManager: ClipboardManager = ClipboardManager(),
     shortcuts: Shortcuts = Shortcuts()
