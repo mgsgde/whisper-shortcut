@@ -2255,6 +2255,11 @@ class ChatViewModel: ObservableObject {
         chatModel: model(for: s),
         userMessages: s.messages.filter { $0.role == .user }.map(\.content))
     } else {
+      // Stable app index right after the system prompt, before blocks that change per session,
+      // so a provider can cache the prefix. Current values go at the tail, next to the clock.
+      if ChatAppIndex.isEnabled {
+        text += "\n\n---\n\n" + ChatAppIndex.liveHead()
+      }
       text += toolAndWorkspaceInstructions(for: s, webSearch: webSearch)
     }
     // Persistent user memory (UserContext/memory.md): durable facts the user told us across sessions.
@@ -2283,9 +2288,15 @@ class ChatViewModel: ObservableObject {
       text += "\n\n---\n\n" + SettingSectionContext.block(
         section: section, title: nil, catalog: AppSettingsChatTool.liveCatalog)
     }
-    // The clock time sits at the end, after the volatile blocks (memory, meeting transcript), so
-    // the cached prefix above stays byte-identical between turns while the model still knows what
-    // time it is.
+    if !offline, ChatAppIndex.isEnabled {
+      let indexTail = ChatAppIndex.liveTail()
+      if !indexTail.isEmpty {
+        text += "\n\n" + indexTail
+      }
+    }
+    // The clock time sits at the end, after the volatile blocks (memory, meeting transcript,
+    // current setting values), so the cached prefix above stays byte-identical between turns
+    // while the model still knows what time it is.
     text += "\n\n\(ChatDateContext.timeOfDayLine())"
     return ["parts": [["text": text]]]
   }

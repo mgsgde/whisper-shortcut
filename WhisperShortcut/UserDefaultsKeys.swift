@@ -5,6 +5,8 @@ import Foundation
 enum UserDefaultsKeys {
   /// Kill switch for Dictate Live's soft max piece length (`ChunkedDictateRecorder.RotationPolicy.live`).
   static let liveSoftCutDisabled = "liveSoftCutDisabled"
+  /// Kill switch for the always-on app index in cloud Chat (`ChatAppIndex`).
+  static let chatAppIndexDisabled = "chatAppIndexDisabled"
   // MARK: - Chat Window Settings
   static let chatCloseOnFocusLoss = "geminiCloseOnFocusLoss"
   static let chatSidebarVisible = "geminiSidebarVisible"

@@ -713,7 +713,7 @@ class GeminiAPIClient {
                 // Older responses omit the field; the remainder is the same number.
                 let toolTokens = usage.toolUsePromptTokenCount ?? max(0, total - prompt - output - thoughts)
                 DebugLogger.logNetwork(
-                  "GEMINI-CHAT-STREAM: usage prompt=\(prompt) output=\(output) thoughts=\(thoughts) tools=\(toolTokens) total=\(total)")
+                  "GEMINI-CHAT-STREAM: usage prompt=\(prompt) output=\(output) thoughts=\(thoughts) tools=\(toolTokens) total=\(total) cached=\(usage.cachedContentTokenCount ?? 0)")
                 if total > maxTotalTokens {
                   maxTotalTokens = total
                   progress.touch()
