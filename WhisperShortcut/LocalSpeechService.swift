@@ -561,8 +561,19 @@ actor LocalSpeechService {
     _ whisperKit: WhisperKit, audioURL: URL, language: String?, prompt: String?,
     chunkingStrategy: ChunkingStrategy?, deadline: TimeInterval, audioSeconds: Double?
   ) async throws -> (String, Double) {
-    // Build promptTokens from dictation prompt if available
-    let promptTokens: [Int]? = buildPromptTokens(prompt: prompt, whisperKit: whisperKit)
+    // Glossary conditioning only for a single Whisper window. Longer audio re-applies the
+    // same promptTokens to every window and garbles them (benchmark 2026-09-29).
+    let promptTokens: [Int]?
+    if Self.shouldUseWhisperPrompt(audioSeconds: audioSeconds) {
+      promptTokens = buildPromptTokens(prompt: prompt, whisperKit: whisperKit)
+    } else {
+      promptTokens = nil
+      if let audioSeconds {
+        DebugLogger.log(
+          "LOCAL-SPEECH: Whisper glossary skipped — audio \(String(format: "%.1f", audioSeconds))s "
+            + "exceeds \(Int(Self.whisperPromptMaxAudioSeconds))s window")
+      }
+    }
     let usedPrompt = promptTokens != nil && !(promptTokens!.isEmpty)
     
     // Build DecodingOptions
@@ -681,7 +692,16 @@ actor LocalSpeechService {
   }
 
   // MARK: - Prompt Token Building
-  
+
+  /// Benchmark 2026-09-29: Whisper glossary WER 9.4% -> 34.8% over 30 s (neutral under 30 s); promptTokens are re-applied per window.
+  private static let whisperPromptMaxAudioSeconds: Double = 30
+
+  /// Send the glossary only when the audio fits one Whisper window. Unknown length keeps today's behaviour.
+  static func shouldUseWhisperPrompt(audioSeconds: Double?) -> Bool {
+    guard let audioSeconds else { return true }
+    return audioSeconds <= whisperPromptMaxAudioSeconds
+  }
+
   /// Rewrites the user's glossary into something Whisper can safely be conditioned on.
   ///
   /// `promptTokens` is not an instruction channel. It is *example text in the style the transcript
