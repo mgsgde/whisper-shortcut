@@ -71,3 +71,15 @@ struct WhisperGlossarySanitizerTests {
     #expect(LocalSpeechService.sanitizeGlossaryForWhisper(c.input) == c.expected, "\(c.label)")
   }
 }
+
+@Suite("Whisper glossary prompt gate")
+struct WhisperGlossaryPromptGateTests {
+
+  @Test("Prompt tokens are sent for one 30 s window and for unknown length")
+  func sendsPromptWithinOneWindow() {
+    #expect(LocalSpeechService.shouldUseWhisperPrompt(audioSeconds: 29.9) == true)
+    #expect(LocalSpeechService.shouldUseWhisperPrompt(audioSeconds: 30) == true)
+    #expect(LocalSpeechService.shouldUseWhisperPrompt(audioSeconds: 30.1) == false)
+    #expect(LocalSpeechService.shouldUseWhisperPrompt(audioSeconds: nil) == true)
+  }
+}
