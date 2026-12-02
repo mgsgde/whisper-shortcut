@@ -134,6 +134,8 @@ struct MCPSetting {
   /// Shown before the setting can be turned on: the Settings alert and the AI-app proposal window
   /// both read this, so the disclosure is not only in the Settings tab.
   let consentText: String?
+  /// Title and caption under the switch in Settings, when that row's text lives in `SettingTexts`.
+  var text: SettingText? { SettingTexts.byID[id] }
 
   init(
     id: String, title: String, category: String, kind: Kind, proposalOnly: Bool = false,
@@ -1184,6 +1186,26 @@ enum MCPSettingsCatalog {
       enablingRefused: {
         deps.hasAccessibilityPermission() ? nil : "Needs the Accessibility permission, which the user has to grant themselves."
       }))
+
+    // MARK: dictation.field_hint — names from another app's field go to OpenAI, so always a
+    // proposal. Direct-download build only: the App Store build cannot read other apps' fields
+    // (`fieldHintSection`'s `#if !APP_STORE`).
+    settings.append(boolSetting(
+      id: "dictation.field_hint", title: "Use names from the field as spelling hints", category: "dictation",
+      key: UserDefaultsKeys.dictateFieldHintEnabled, defaultValue: SettingsDefaults.dictateFieldHintEnabled,
+      proposalOnly: true,
+      unavailableReason: {
+        #if APP_STORE
+          return "Direct-download build only."
+        #else
+          return nil
+        #endif
+      }))
+
+    // MARK: dictation.cleanup — second text-model pass before the transcript is inserted.
+    settings.append(boolSetting(
+      id: "dictation.cleanup", title: "Clean up the transcript before inserting it", category: "dictation",
+      key: UserDefaultsKeys.dictateCleanupEnabled, defaultValue: SettingsDefaults.dictateCleanupEnabled))
 
     // MARK: window.settings_close_on_focus_loss
     settings.append(boolSetting(

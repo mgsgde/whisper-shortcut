@@ -141,9 +141,9 @@ struct ChatSettingsTab: View {
 
       Toggle(isOn: $viewModel.data.chatCloseOnFocusLoss) {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Close Chat when clicking outside")
+          Text(SettingTexts.chatCloseOnFocusLoss.title)
             .font(.callout)
-          Text("Closes Chat when another app is focused. Pin the window with /pin if you want it to stay open.")
+          Text(SettingTexts.chatCloseOnFocusLoss.caption)
             .font(.caption)
             .foregroundColor(.secondary)
         }

@@ -40,6 +40,10 @@ extension MCPConfigTools {
       out["max_items"] = maxItems
       out["max_length"] = maxLength
     }
+    if let text = setting.text {
+      out["description"] = text.englishCaption
+      out["ui_title"] = String(localized: text.title)
+    }
     return out
   }
 

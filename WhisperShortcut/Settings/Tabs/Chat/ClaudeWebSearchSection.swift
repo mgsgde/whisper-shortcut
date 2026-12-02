@@ -16,9 +16,9 @@ struct ClaudeWebSearchSection: View {
 
       Toggle(isOn: $enabled) {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Let Claude search the web")
+          Text(SettingTexts.claudeWebSearch.title)
             .font(.callout)
-          Text("Anthropic bills $10 per 1,000 searches on your API key, plus the tokens of the results. Claude searches at most 5 times per message, and only when a question needs current information.")
+          Text(SettingTexts.claudeWebSearch.caption)
             .font(.caption)
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)
