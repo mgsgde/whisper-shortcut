@@ -6,18 +6,25 @@ On 2026-11-20 GitHub had no macOS hosted runners. Jobs were cancelled with a che
 conclusion became "failure" and the merge train read main as red. The train asks this helper
 whether a run lost its runner (then it re-runs the failed jobs) or really failed.
 
-    runner_outage.py check <repo> <run_id>     prints "rerun <attempt>" or "red <attempt>"
+    runner_outage.py check <repo> <run_id>
+        prints "rerun <attempt>", "wait <attempt>", or "red <attempt>"
 
-Any gh or JSON error prints "red 0" and exits 0 (the old behaviour). Stdlib only.
+Attempts 1 and 2 re-run immediately. Later outage attempts re-run once the latest attempt is at
+least MERGE_TRAIN_OUTAGE_BACKOFF_MIN minutes old (default 60), up to MERGE_TRAIN_MAX_OUTAGE_ATTEMPTS
+(default 12). Inside that gap the verdict is "wait". Any gh or JSON error prints "red 0" and
+exits 0 (the old behaviour). Stdlib only.
 """
 import json
 import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 OUTAGE_MARKER = "was not acquired by Runner"
 MAX_RERUNS = 2
+BACKOFF_MIN = 60
+MAX_OUTAGE_ATTEMPTS = 12
 NON_RED = {"success", "skipped", "neutral", "cancelled"}
 RUN_ID_RE = re.compile(r"/actions/runs/(\d+)")
 
@@ -37,9 +44,35 @@ def is_runner_outage(jobs):
     )
 
 
-def decide(outage, attempt, max_reruns):
-    """attempt 1 is the original run, so max_reruns=2 allows re-running attempts 1 and 2."""
-    return "rerun" if outage and attempt <= max_reruns else "red"
+def decide(outage, attempt, max_reruns, minutes_since, backoff_min, max_attempts):
+    """Pure. attempt 1 is the original run, so max_reruns=2 re-runs attempts 1 and 2 immediately.
+
+    A later outage attempt re-runs when minutes_since >= backoff_min and attempt <= max_attempts.
+    Outage but too soon is "wait". Anything else, including past the attempt cap, is "red".
+    """
+    if not outage:
+        return "red"
+    if attempt <= max_reruns:
+        return "rerun"
+    if attempt > max_attempts:
+        return "red"
+    if minutes_since is None or minutes_since < backoff_min:
+        return "wait"
+    return "rerun"
+
+
+def minutes_since(updated_at, now):
+    """Minutes between now and a GitHub ISO-8601 timestamp. None if it cannot be parsed."""
+    if not updated_at or now is None:
+        return None
+    text = str(updated_at).replace("Z", "+00:00")
+    try:
+        then = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=timezone.utc)
+    return (now - then).total_seconds() / 60
 
 
 def run_ids_from_rollup(entries):
@@ -62,9 +95,14 @@ def _gh_json(path):
 
 
 def fetch(repo, run_id):
-    """Returns (run_attempt, jobs) for the latest attempt; annotations only for cancelled jobs."""
+    """Returns (run_attempt, jobs, updated_at) for the latest attempt.
+
+    updated_at is the run's finish time and moves forward with each attempt. Annotations are
+    fetched only for cancelled jobs.
+    """
     run = _gh_json(f"repos/{repo}/actions/runs/{run_id}")
     attempt = int(run.get("run_attempt") or 0)
+    updated_at = run.get("updated_at")
     data = _gh_json(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     jobs = []
     for j in data.get("jobs") or []:
@@ -74,28 +112,43 @@ def fetch(repo, run_id):
             ann = _gh_json(f"repos/{repo}/check-runs/{j['id']}/annotations")
             messages = [a.get("message") or "" for a in ann or []]
         jobs.append({"conclusion": conclusion, "annotations": messages})
-    return attempt, jobs
+    return attempt, jobs, updated_at
 
 
-def check(repo, run_id, max_reruns=MAX_RERUNS, fetch_fn=fetch):
+def check(repo, run_id, max_reruns=MAX_RERUNS, fetch_fn=fetch,
+          backoff_min=BACKOFF_MIN, max_attempts=MAX_OUTAGE_ATTEMPTS, now=None):
     try:
-        attempt, jobs = fetch_fn(repo, run_id)
+        attempt, jobs, updated_at = fetch_fn(repo, run_id)
     except Exception:
         return "red 0"
-    return f"{decide(is_runner_outage(jobs), attempt, max_reruns)} {attempt}"
+    if now is None:
+        now = datetime.now(timezone.utc)
+    try:
+        elapsed = minutes_since(updated_at, now)
+    except Exception:
+        elapsed = None
+    verdict = decide(is_runner_outage(jobs), attempt, max_reruns, elapsed, backoff_min, max_attempts)
+    return f"{verdict} {attempt}"
 
 
-def main(argv=None, fetch_fn=fetch, out=None):
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def main(argv=None, fetch_fn=fetch, out=None, now=None):
     argv = sys.argv[1:] if argv is None else argv
     out = out or sys.stdout
     if len(argv) != 3 or argv[0] != "check":
         print("usage: runner_outage.py check <repo> <run_id>", file=sys.stderr)
         return 2
-    try:
-        max_reruns = int(os.environ.get("MERGE_TRAIN_MAX_RERUNS", MAX_RERUNS))
-    except ValueError:
-        max_reruns = MAX_RERUNS
-    print(check(argv[1], argv[2], max_reruns, fetch_fn), file=out)
+    print(check(argv[1], argv[2],
+                _env_int("MERGE_TRAIN_MAX_RERUNS", MAX_RERUNS), fetch_fn,
+                _env_int("MERGE_TRAIN_OUTAGE_BACKOFF_MIN", BACKOFF_MIN),
+                _env_int("MERGE_TRAIN_MAX_OUTAGE_ATTEMPTS", MAX_OUTAGE_ATTEMPTS),
+                now), file=out)
     return 0
 
 
