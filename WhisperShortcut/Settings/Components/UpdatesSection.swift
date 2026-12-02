@@ -18,7 +18,7 @@ struct UpdatesSection: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
-      SectionHeader(title: "Updates", systemImage: "arrow.down.circle")
+      SectionHeader(title: "Updates", systemImage: "arrow.down.circle", section: .generalUpdates)
 
       HStack(alignment: .center, spacing: 12) {
         Text(statusLine)

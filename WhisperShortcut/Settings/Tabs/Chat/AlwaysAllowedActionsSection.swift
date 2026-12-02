@@ -11,7 +11,8 @@ struct AlwaysAllowedActionsSection: View {
         SectionHeader(
           title: "Always allowed",
           systemImage: "checkmark.shield",
-          subtitle: "The chat does these without asking first. Remove one to get the approval card back."
+          subtitle: "The chat does these without asking first. Remove one to get the approval card back.",
+          section: .chatAlwaysAllowed
         )
 
         VStack(alignment: .leading, spacing: 8) {

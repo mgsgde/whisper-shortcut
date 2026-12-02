@@ -19,7 +19,8 @@ struct UserCommandsSection: View {
         title: "Commands",
         systemImage: "command",
         subtitle:
-          "Your own one-click instructions. Each Markdown file in the commands folder becomes a slash command in the chat. Commands for meetings also get a button above the meeting chat's message field."
+          "Your own one-click instructions. Each Markdown file in the commands folder becomes a slash command in the chat. Commands for meetings also get a button above the meeting chat's message field.",
+        section: .chatCommands
       )
 
       if store.commands.isEmpty && store.issues.isEmpty {

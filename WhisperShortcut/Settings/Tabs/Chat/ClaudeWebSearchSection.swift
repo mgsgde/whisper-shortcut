@@ -11,7 +11,8 @@ struct ClaudeWebSearchSection: View {
       SectionHeader(
         title: "Web Search for Claude",
         systemImage: "globe",
-        subtitle: "Claude models can search the web for current information and show their sources under each paragraph."
+        subtitle: "Claude models can search the web for current information and show their sources under each paragraph.",
+        section: .chatWebSearch
       )
 
       Toggle(isOn: $enabled) {

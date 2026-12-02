@@ -74,7 +74,8 @@ struct GeneralSettingsTab: View {
       SectionHeader(
         title: "Window Behavior",
         systemImage: "macwindow",
-        subtitle: nil
+        subtitle: nil,
+        section: .generalWindow
       )
 
       Toggle(isOn: $viewModel.data.settingsCloseOnFocusLoss) {

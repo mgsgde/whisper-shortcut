@@ -42,7 +42,8 @@ struct MicrophoneSection: View {
       SectionHeader(
         title: "Microphone",
         systemImage: "mic",
-        subtitle: "Which microphone Dictate and Live Meeting record from. System default follows the input chosen in macOS."
+        subtitle: "Which microphone Dictate and Live Meeting record from. System default follows the input chosen in macOS.",
+        section: .dictationMicrophone
       )
 
       Picker("Microphone", selection: selection) {

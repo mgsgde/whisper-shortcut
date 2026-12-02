@@ -32,7 +32,8 @@ struct ModelImportSection: View {
         title: "Import a Model",
         systemImage: "square.and.arrow.down",
         subtitle:
-          "Already have these models in LM Studio or a Hugging Face cache? Import one instead of downloading it again. The files are copied once into the app's own folder."
+          "Already have these models in LM Studio or a Hugging Face cache? Import one instead of downloading it again. The files are copied once into the app's own folder.",
+        section: .modelsImport
       )
 
       HStack(spacing: 12) {

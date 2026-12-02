@@ -16,7 +16,8 @@ struct WorkspaceFoldersSection: View {
         title: "Workspace Folders",
         systemImage: "folder",
         subtitle:
-          "Folders the chat may read — and, if you enable writing below, edit. Nothing outside these folders is accessible."
+          "Folders the chat may read — and, if you enable writing below, edit. Nothing outside these folders is accessible.",
+        section: .chatFolders
       )
 
       if folderPaths.isEmpty {

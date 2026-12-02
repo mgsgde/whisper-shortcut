@@ -17,7 +17,8 @@ struct OpenRouterTranscriptionSection: View {
       SectionHeader(
         title: "OpenRouter",
         systemImage: "arrow.triangle.branch",
-        subtitle: "Dictate through any audio-capable model OpenRouter routes to, with one account."
+        subtitle: "Dictate through any audio-capable model OpenRouter routes to, with one account.",
+        section: .dictationOpenRouter
       )
 
       // The account is connected once, in Settings → Accounts; this tab only shows whether it is.

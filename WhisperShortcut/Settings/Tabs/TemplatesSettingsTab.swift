@@ -30,7 +30,8 @@ struct TemplatesSettingsTab: View {
       SectionHeader(
         title: "Templates",
         systemImage: "doc.text",
-        subtitle: "Dictate straight into a fixed format, such as a treatment note."
+        subtitle: "Dictate straight into a fixed format, such as a treatment note.",
+        section: .templates
       )
       if templates.isEmpty {
         emptyState

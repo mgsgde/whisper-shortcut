@@ -11,7 +11,8 @@ struct MailAccountsSection: View {
       SectionHeader(
         title: "Mail Accounts",
         systemImage: "envelope",
-        subtitle: "IMAP mailboxes (IONOS, GMX, web.de, iCloud, …) the chat can search and read. Read-only."
+        subtitle: "IMAP mailboxes (IONOS, GMX, web.de, iCloud, …) the chat can search and read. Read-only.",
+        section: .accountMail
       )
 
       if accounts.isEmpty {

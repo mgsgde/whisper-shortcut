@@ -18,6 +18,8 @@ struct SystemPromptSectionEditor: View {
   /// the legacy full prompt row. Nil for sections the user edits as a whole.
   let builtInCore: String?
   let placeholder: LocalizedStringResource?
+  /// Settings section id for Ask in Chat. Named apart from `section`, which is the prompt file section.
+  let settingsSection: SettingSectionID
 
   init(
     title: LocalizedStringResource,
@@ -26,7 +28,8 @@ struct SystemPromptSectionEditor: View {
     section: SystemPromptSection,
     defaultContent: String,
     builtInCore: String? = nil,
-    placeholder: LocalizedStringResource? = nil
+    placeholder: LocalizedStringResource? = nil,
+    settingsSection: SettingSectionID
   ) {
     self.title = title
     self.systemImage = systemImage
@@ -35,6 +38,7 @@ struct SystemPromptSectionEditor: View {
     self.defaultContent = defaultContent
     self.builtInCore = builtInCore
     self.placeholder = placeholder
+    self.settingsSection = settingsSection
   }
 
   private var isAdditions: Bool { builtInCore != nil }
@@ -58,7 +62,7 @@ struct SystemPromptSectionEditor: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
-      SectionHeader(title: title, systemImage: systemImage, subtitle: subtitle)
+      SectionHeader(title: title, systemImage: systemImage, subtitle: subtitle, section: settingsSection)
 
       if let unreadableReason {
         unreadableBanner(reason: unreadableReason)

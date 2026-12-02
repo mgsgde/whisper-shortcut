@@ -18,12 +18,14 @@ struct PopupNotificationsSection: View {
         SectionHeader(
           title: "Popup Notifications",
           systemImage: "bell",
-          subtitle: "A small window shows the transcribed text and AI replies.")
+          subtitle: "A small window shows the transcribed text and AI replies.",
+          section: .notificationsPopup)
       } else {
         SectionHeader(
           title: "Popup placement",
           systemImage: "bell",
-          subtitle: "Where the popup appears and how long it stays")
+          subtitle: "Where the popup appears and how long it stays",
+          section: .notificationsPlacement)
       }
 
       if includeToggle {

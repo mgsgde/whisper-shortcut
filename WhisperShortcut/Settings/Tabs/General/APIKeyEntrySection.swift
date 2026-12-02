@@ -22,6 +22,15 @@ struct APIKeyEntrySection: View {
   var focusBinding: FocusState<SettingsFocusField?>.Binding?
   var focusField: SettingsFocusField?
 
+  private var settingsSection: SettingSectionID {
+    switch provider {
+    case .google: return .accountGoogleKey
+    case .openai: return .accountOpenAIKey
+    case .xai: return .accountXAIKey
+    case .anthropic: return .accountAnthropicKey
+    }
+  }
+
   @State private var isKeyVisible: Bool = false
   @State private var keychainSaveError: OSStatus?
   @State private var saveTask: Task<Void, Never>?
@@ -32,7 +41,8 @@ struct APIKeyEntrySection: View {
         SectionHeader(
           title: provider.sectionTitle,
           systemImage: "key.fill",
-          subtitle: provider.sectionSubtitle
+          subtitle: provider.sectionSubtitle,
+          section: settingsSection
         )
         Spacer()
         APIKeyStatusBadge(provider: provider, key: key)

@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Ask in Chat" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Chat fragen"
+          }
+        }
+      }
+    },
+    "Ask in Chat about this section" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Chat zu diesem Bereich fragen"
+          }
+        }
+      }
+    },
+    "Explain the settings under “%@”: what they do, how they are set for me, and whether I should change anything." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erklär mir die Einstellungen unter „%@“: was sie tun, wie sie bei mir eingestellt sind und ob ich etwas ändern sollte."
+          }
+        }
+      }
+    },
     "Use a stronger model for this change?" : {
       "localizations" : {
         "de" : {

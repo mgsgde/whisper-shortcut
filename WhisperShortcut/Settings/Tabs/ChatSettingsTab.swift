@@ -42,7 +42,8 @@ struct ChatSettingsTab: View {
         systemImage: "text.alignleft",
         subtitle: "Instructions sent to the model in Chat mode. Edit to customize chat behavior.",
         section: .chat,
-        defaultContent: AppConstants.defaultChatSystemPrompt
+        defaultContent: AppConstants.defaultChatSystemPrompt,
+        settingsSection: .chatSystemPrompt
       )
 
       SpacedSectionDivider()
@@ -85,7 +86,8 @@ struct ChatSettingsTab: View {
         Task {
           await viewModel.saveSettings()
         }
-      }
+      },
+      section: .chatModel
     )
   }
 
@@ -96,7 +98,8 @@ struct ChatSettingsTab: View {
       SectionHeader(
         title: "Appearance",
         systemImage: "textformat",
-        subtitle: "The typeface the chat writes in. Sans is the macOS system font; Serif and Rounded are Apple's other system designs."
+        subtitle: "The typeface the chat writes in. Sans is the macOS system font; Serif and Rounded are Apple's other system designs.",
+        section: .chatAppearance
       )
 
       Picker("Chat Font", selection: $viewModel.data.chatFontDesign) {
@@ -136,7 +139,8 @@ struct ChatSettingsTab: View {
       SectionHeader(
         title: "Window Behavior",
         systemImage: "macwindow",
-        subtitle: nil
+        subtitle: nil,
+        section: .chatWindow
       )
 
       Toggle(isOn: $viewModel.data.chatCloseOnFocusLoss) {
@@ -162,7 +166,8 @@ struct ChatSettingsTab: View {
       SectionHeader(
         title: "How to Use",
         systemImage: "questionmark.circle",
-        subtitle: nil
+        subtitle: nil,
+        section: .howtoChat
       )
 
       ShortcutHintRow(label: "Shortcut:", shortcut: viewModel.data.openChat)

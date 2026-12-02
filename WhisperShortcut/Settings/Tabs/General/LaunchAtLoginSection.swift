@@ -12,7 +12,8 @@ struct LaunchAtLoginSection: View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
       SectionHeader(
         title: "Startup",
-        systemImage: "power")
+        systemImage: "power",
+        section: .generalStartup)
 
       HStack(alignment: .center, spacing: 16) {
         Text("Launch at Login:")

@@ -14,7 +14,8 @@ struct PermissionsTab: View {
       SectionHeader(
         title: "Permissions & Privacy",
         systemImage: "lock.shield",
-        subtitle: "What WhisperShortcut may access on this Mac, and whether anything may leave it."
+        subtitle: "What WhisperShortcut may access on this Mac, and whether anything may leave it.",
+        section: .privacyPermissions
       )
 
       Spacer().frame(height: SettingsConstants.sectionSpacing)
@@ -140,7 +141,8 @@ struct PrivacySection: View {
       SectionHeader(
         title: "Privacy",
         systemImage: "hand.raised",
-        subtitle: "What this app does — and doesn't do — with your data."
+        subtitle: "What this app does — and doesn't do — with your data.",
+        section: .privacyPromise
       )
 
       Spacer().frame(height: SettingsConstants.sectionSpacing)

@@ -22,7 +22,8 @@ struct LanguageSection: View {
       SectionHeader(
         title: "Language",
         systemImage: "globe",
-        subtitle: "WhisperShortcut follows the language of macOS"
+        subtitle: "WhisperShortcut follows the language of macOS",
+        section: .generalLanguage
       )
 
       HStack(alignment: .center, spacing: 16) {

@@ -51,7 +51,8 @@ struct SpeechToPromptSettingsTab: View {
         section: .promptModeAdditions,
         defaultContent: "",
         builtInCore: AppConstants.defaultPromptModeSystemPrompt,
-        placeholder: "e.g. I work in hospital IT. Teams messages short and informal. Lists with dashes."
+        placeholder: "e.g. I work in hospital IT. Teams messages short and informal. Lists with dashes.",
+        settingsSection: .dictatePromptInstructions
       )
 
       SpacedSectionDivider()
@@ -91,7 +92,8 @@ struct SpeechToPromptSettingsTab: View {
         Task {
           await viewModel.saveSettings()
         }
-      }
+      },
+      section: .dictatePromptModel
     )
   }
 
@@ -113,7 +115,8 @@ struct SpeechToPromptSettingsTab: View {
         Task {
           await viewModel.saveSettings()
         }
-      }
+      },
+      section: .writingStyle
     )
   }
 
@@ -162,14 +165,16 @@ struct SpeechToPromptSettingsTab: View {
       SectionHeader(
         title: "Screen Context",
         systemImage: "menubar.dock.rectangle",
-        subtitle: "Dictate Prompt reads your selection from a picture of the front window, never the whole screen."
+        subtitle: "Dictate Prompt reads your selection from a picture of the front window, never the whole screen.",
+        section: .dictatePromptScreenContext
       )
       screenRecordingStatusRow
       #else
       SectionHeader(
         title: "Screen Context",
         systemImage: "menubar.dock.rectangle",
-        subtitle: "Your voice and any text you select are always sent to the model. Nothing else from your screen is, unless you switch it on here."
+        subtitle: "Your voice and any text you select are always sent to the model. Nothing else from your screen is, unless you switch it on here.",
+        section: .dictatePromptScreenContext
       )
 
       // Opt-in, off by default: text read through Accessibility leaves the Mac only with consent.
@@ -259,7 +264,8 @@ struct SpeechToPromptSettingsTab: View {
       SectionHeader(
         title: "How to Use",
         systemImage: "questionmark.circle",
-        subtitle: nil
+        subtitle: nil,
+        section: .howtoDictatePrompt
       )
 
       ShortcutHintRow(label: "Shortcut:", shortcut: viewModel.data.togglePrompting)

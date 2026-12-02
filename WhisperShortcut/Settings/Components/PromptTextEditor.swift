@@ -13,6 +13,7 @@ struct PromptTextEditor: View {
   /// Optional explanation shown above the buttons when "Generate with AI" is present (e.g. how 30-day interactions are used).
   let trailingContentExplanation: String?
   let trailingContent: AnyView?
+  let section: SettingSectionID
 
   init(
     title: LocalizedStringResource,
@@ -24,7 +25,8 @@ struct PromptTextEditor: View {
     currentFocus: FocusState<SettingsFocusField?>.Binding,
     onTextChanged: (() -> Void)? = nil,
     trailingContentExplanation: String? = nil,
-    trailingContent: AnyView? = nil
+    trailingContent: AnyView? = nil,
+    section: SettingSectionID
   ) {
     self.title = title
     self.subtitle = subtitle
@@ -36,11 +38,12 @@ struct PromptTextEditor: View {
     self.onTextChanged = onTextChanged
     self.trailingContentExplanation = trailingContentExplanation
     self.trailingContent = trailingContent
+    self.section = section
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
-      SectionHeader(title: title, subtitle: subtitle)
+      SectionHeader(title: title, subtitle: subtitle, section: section)
 
       VStack(alignment: .leading, spacing: 8) {
         TextEditor(text: $text)

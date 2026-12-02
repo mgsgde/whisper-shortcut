@@ -42,7 +42,8 @@ struct ReadAloudSettingsTab: View {
         systemImage: "text.badge.star",
         subtitle: "Instructions sent to your chat model when Smart Rewriting is enabled. It receives the selected text and returns a speech-friendly version.",
         section: .readAloudRewrite,
-        defaultContent: AppConstants.defaultReadAloudRewritePrompt
+        defaultContent: AppConstants.defaultReadAloudRewritePrompt,
+        settingsSection: .readAloudRewritePrompt
       )
 
       SpacedSectionDivider()
@@ -59,7 +60,8 @@ struct ReadAloudSettingsTab: View {
         selectedModel: $viewModel.data.selectedReadAloudModel,
         onModelChanged: {
           Task { await viewModel.saveSettings() }
-        }
+        },
+        section: .readAloudModel
       )
 
       if viewModel.data.selectedReadAloudModel == .ownServerTTS {
@@ -120,7 +122,8 @@ struct ReadAloudSettingsTab: View {
       SectionHeader(
         title: "Voice",
         systemImage: "mic",
-        subtitle: "The specific voice \(provider.displayName) uses. Each provider has its own set."
+        subtitle: "The specific voice \(provider.displayName) uses. Each provider has its own set.",
+        section: .readAloudVoice
       )
 
       HStack(alignment: .center, spacing: 16) {
@@ -308,7 +311,8 @@ struct ReadAloudSettingsTab: View {
       SectionHeader(
         title: "Playback Speed",
         systemImage: "gauge.with.dots.needle.67percent",
-        subtitle: "How fast the audio is played back. Pitch is preserved."
+        subtitle: "How fast the audio is played back. Pitch is preserved.",
+        section: .readAloudSpeed
       )
 
       HStack(alignment: .center, spacing: 16) {
@@ -348,7 +352,8 @@ struct ReadAloudSettingsTab: View {
       SectionHeader(
         title: "Smart Rewriting",
         systemImage: "wand.and.stars",
-        subtitle: "Let your chat model (Settings → Chat) rewrite code, logs, Markdown or messy notes for natural speech. Plain prose is read as is, without the extra round trip."
+        subtitle: "Let your chat model (Settings → Chat) rewrite code, logs, Markdown or messy notes for natural speech. Plain prose is read as is, without the extra round trip.",
+        section: .readAloudSmartRewrite
       )
 
       Toggle(isOn: $viewModel.data.readAloudSmartRewriteEnabled) {
@@ -375,7 +380,8 @@ struct ReadAloudSettingsTab: View {
       SectionHeader(
         title: "How to Use",
         systemImage: "questionmark.circle",
-        subtitle: nil
+        subtitle: nil,
+        section: .howtoReadAloud
       )
 
       // Selection-based Read Aloud copies via ⌘C (Accessibility) in the direct build. The App

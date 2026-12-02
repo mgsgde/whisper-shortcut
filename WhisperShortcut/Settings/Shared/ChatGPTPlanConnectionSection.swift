@@ -22,7 +22,8 @@ struct ChatGPTPlanConnectionSection: View {
       SectionHeader(
         title: "ChatGPT",
         systemImage: "person.crop.circle.badge.checkmark",
-        subtitle: "Use your ChatGPT Plus or Pro plan in Chat. Sign in once, no API key."
+        subtitle: "Use your ChatGPT Plus or Pro plan in Chat. Sign in once, no API key.",
+        section: .accountChatGPT
       )
 
       statusRow

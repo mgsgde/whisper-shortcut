@@ -13,7 +13,8 @@ struct RecordingSafeguardsSection: View {
       SectionHeader(
         title: "Recording Safeguards",
         systemImage: "shield",
-        subtitle: "Ask before processing long recordings to avoid accidental API usage"
+        subtitle: "Ask before processing long recordings to avoid accidental API usage",
+        section: .generalRecordingSafeguards
       )
 
       HStack(alignment: .center, spacing: 16) {

@@ -18,7 +18,8 @@ struct OpenRouterChatModelSection: View {
       SectionHeader(
         title: "OpenRouter",
         systemImage: "arrow.triangle.branch",
-        subtitle: "Chat with any model OpenRouter routes to, billed to your OpenRouter account."
+        subtitle: "Chat with any model OpenRouter routes to, billed to your OpenRouter account.",
+        section: .chatOpenRouter
       )
 
       OpenRouterAccountStatusRow()

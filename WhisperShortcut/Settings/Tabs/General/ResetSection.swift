@@ -17,7 +17,8 @@ struct ResetSection: View {
       SectionHeader(
         title: "Data & Reset",
         systemImage: "arrow.counterclockwise",
-        subtitle: "Resets the app to its original state: all settings, system prompts, model selection, chat sessions, meeting transcripts, and interaction data are deleted. API keys are preserved. To delete only usage data, use Settings → Privacy & Permissions."
+        subtitle: "Resets the app to its original state: all settings, system prompts, model selection, chat sessions, meeting transcripts, and interaction data are deleted. API keys are preserved. To delete only usage data, use Settings → Privacy & Permissions.",
+        section: .generalReset
       )
 
       HStack(alignment: .center, spacing: 12) {
