@@ -151,7 +151,7 @@ enum OfflineChatAppContext {
     return String(plain[..<end.lowerBound]) + "."
   }
 
-  private static func bundledFeatureDoc() -> String? {
+  static func bundledFeatureDoc() -> String? {
     let url =
       Bundle.main.url(forResource: "guide", withExtension: "md", subdirectory: "Docs")
       ?? Bundle.main.url(forResource: "guide", withExtension: "md")
