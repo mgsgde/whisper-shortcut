@@ -1,6 +1,6 @@
 # Chat knows the app: settings text in one place, Ask in Chat, always-on index
 
-Status: PR 1 merged (#614), PR 2 merged (#615), PR 3 open (branch `feat/chat-app-index`): ten questions on undocumented settings, Gemini 3.6 Flash, 10/10 right with the index, 4/10 without. Index ~2.4k tokens (head 8.9–9.3k chars), above the 1–1.5k first target; feature digest alone is ~1.1k. PR 4 next.
+Status: PR 1 merged (#614), PR 2 merged (#615), PR 3 open (branch `feat/chat-app-index`): ten questions on undocumented settings, Gemini 3.6 Flash, 10/10 right with the index, 4/10 without. Index ~2.4k tokens (head 8.9–9.3k chars), above the 1–1.5k first target; feature digest alone is ~1.1k. PR 4 dropped, see below.
 
 ## Why
 
@@ -41,4 +41,9 @@ leaves every layout as it is. No generic row renderer.
 3. **Cloud index.** Shared builder with `OfflineChatAppContext`; index at the head of the system
    instruction, bool/enum values at the tail; token-budget test; UserDefaults kill switch; cached
    tokens logged per provider. Done: ten questions about today-undocumented features answered.
-4. **Slim `guide.md`.** Per-setting prose out, workflows stay.
+4. **Slim `guide.md`.** Dropped (2026-12-02). Read in full: the guide is almost all feature and
+   workflow prose; the per-setting parts (temperature, thinking effort, microphone, Fn key) have no
+   caption in `SettingTexts` yet, so cutting them would make Chat know less. The guide is only read
+   on demand, so its size costs nothing per turn. Follow-up instead: give the 33
+   `SettingTexts.pendingCatalogIDs` their Settings captions, then decide per caption whether it goes
+   into the index head (each adds ~40 tokens to every cloud turn) or only into `get_settings`.
