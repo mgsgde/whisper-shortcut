@@ -1,6 +1,6 @@
 # Chat knows the app: settings text in one place, Ask in Chat, always-on index
 
-Status: PR 1 merged (#614, 2026-12-02). PR 2 open (branch `feat/settings-ask-chat-icon`). Live cloud/offline answer from Ask in Chat not yet checked by hand.
+Status: PR 1 merged (#614), PR 2 merged (#615), PR 3 open (branch `feat/chat-app-index`): ten questions on undocumented settings, Gemini 3.6 Flash, 10/10 right with the index, 4/10 without. Index ~2.4k tokens (head 8.9–9.3k chars), above the 1–1.5k first target; feature digest alone is ~1.1k. PR 4 next.
 
 ## Why
 
