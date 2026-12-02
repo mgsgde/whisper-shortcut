@@ -31,6 +31,146 @@
         }
       }
     },
+    "How many seconds the status notification stays on screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viele Sekunden die Statusmitteilung auf dem Bildschirm bleibt."
+          }
+        }
+      }
+    },
+    "Offline dictation models only. Automatic: the model sets punctuation itself. Only when spoken: nothing is added unless you say it („Punkt“, „Komma“, German only). Cloud models and meetings always keep the model's punctuation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur für Offline-Diktiermodelle. Automatisch: Das Modell setzt die Satzzeichen selbst. Nur gesprochen: Es wird nichts ergänzt, außer du sagst es („Punkt“, „Komma“, nur auf Deutsch). Cloud-Modelle und Meetings behalten immer die Satzzeichen des Modells."
+          }
+        }
+      }
+    },
+    "Pressing the 🌐 Fn key once starts dictation and pressing it again stops, in addition to the Dictate shortcut. Direct-download build only, and it needs the Accessibility permission." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal 🌐 Fn drücken startet das Diktat, nochmal drücken beendet es, zusätzlich zum Diktat-Kurzbefehl. Nur in der Version zum Herunterladen, und es braucht die Berechtigung für Bedienungshilfen."
+          }
+        }
+      }
+    },
+    "Punctuation (offline models)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satzzeichen (Offline-Modelle)"
+          }
+        }
+      }
+    },
+    "Qwen3 voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qwen3-Stimme"
+          }
+        }
+      }
+    },
+    "Starts WhisperShortcut when you log in to your Mac, so the shortcuts work right away." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet WhisperShortcut, wenn du dich am Mac anmeldest, damit die Kurzbefehle sofort funktionieren."
+          }
+        }
+      }
+    },
+    "The language you dictate in. Auto-detect lets the model decide; pick a fixed language if short dictations come back in the wrong one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprache, in der du diktierst. Bei „Automatisch erkennen“ entscheidet das Modell; wähl eine feste Sprache, wenn kurze Diktate in der falschen Sprache zurückkommen."
+          }
+        }
+      }
+    },
+    "The speaker Read Aloud uses with the on-device Qwen3 models. Which speakers you can pick depends on the selected Qwen3 model." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sprecher, den Vorlesen mit den Qwen3-Modellen auf diesem Mac nutzt. Welche Sprecher zur Wahl stehen, hängt vom gewählten Qwen3-Modell ab."
+          }
+        }
+      }
+    },
+    "The speech-to-text model for meeting recordings. When none is set, meetings use the dictation model." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Spracherkennungsmodell für Meeting-Aufnahmen. Ist keins gewählt, nutzen Meetings das Diktiermodell."
+          }
+        }
+      }
+    },
+    "The speech-to-text model for the Dictate shortcut. Cloud models need an API key or Google sign-in in Settings → Accounts; offline models run on this Mac after a one-time download." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Spracherkennungsmodell für den Diktat-Kurzbefehl. Cloud-Modelle brauchen einen API-Schlüssel oder die Google-Anmeldung unter Einstellungen → Konten; Offline-Modelle laufen nach einem einmaligen Download auf diesem Mac."
+          }
+        }
+      }
+    },
+    "The voice Read Aloud uses with Gemini models. “Provider default” keeps Gemini's standard voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme, die Vorlesen mit Gemini-Modellen nutzt. „Standard des Anbieters“ behält die Standardstimme von Gemini."
+          }
+        }
+      }
+    },
+    "The voice Read Aloud uses with OpenAI models. “Provider default” keeps OpenAI's standard voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme, die Vorlesen mit OpenAI-Modellen nutzt. „Standard des Anbieters“ behält die Standardstimme von OpenAI."
+          }
+        }
+      }
+    },
+    "The voice Read Aloud uses with the built-in macOS speech, offline and free. More voices can be downloaded in macOS System Settings → Accessibility → Spoken Content." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme, die Vorlesen mit der eingebauten macOS-Sprachausgabe nutzt, offline und kostenlos. Weitere Stimmen lassen sich in den macOS-Systemeinstellungen unter Bedienungshilfen → Gesprochene Inhalte laden."
+          }
+        }
+      }
+    },
+    "The voice Read Aloud uses with xAI models. “Provider default” keeps xAI's standard voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme, die Vorlesen mit xAI-Modellen nutzt. „Standard des Anbieters“ behält die Standardstimme von xAI."
+          }
+        }
+      }
+    },
     "Use a stronger model for this change?" : {
       "localizations" : {
         "de" : {
@@ -77,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zum Verschieben ziehen"
+          }
+        }
+      }
+    },
+    "Where the status notification appears: one of the four corners, or centred at the top or bottom of the screen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo die Statusmitteilung erscheint: in einer der vier Ecken oder mittig oben bzw. unten am Bildschirm."
           }
         }
       }
@@ -167,6 +317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das ausgewählte Mikrofon ist nicht verbunden. Die Aufnahme nutzt stattdessen den Systemstandard."
+          }
+        }
+      }
+    },
+    "While you record a Dictate Prompt, instructions you gave often in the last 30 days are offered as quick prompts too, below your own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während du einen Dictate Prompt aufnimmst, werden Anweisungen, die du in den letzten 30 Tagen oft gegeben hast, zusätzlich als Schnell-Prompts angeboten, unter deinen eigenen."
           }
         }
       }
