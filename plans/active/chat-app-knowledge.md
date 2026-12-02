@@ -1,6 +1,6 @@
 # Chat knows the app: settings text in one place, Ask in Chat, always-on index
 
-Status: PR 1 in progress (2026-12-02, branch `feat/settings-ask-chat`).
+Status: PR 1 merged (#614, 2026-12-02). PR 2 open (branch `feat/settings-ask-chat-icon`). Live cloud/offline answer from Ask in Chat not yet checked by hand.
 
 ## Why
 
