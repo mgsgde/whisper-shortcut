@@ -14,6 +14,7 @@
 //                                Full path: full-setup, full-permissions, full-try, full-done.
 //    --dictation-only on|off     the mode at launch, Welcome Tour closed (Settings, status menu).
 //    --settings-tab <tab>        open Settings on that tab at launch (general, dictate, permissions, about).
+//    --ask-settings <section>    press Ask in Chat for that `SettingSectionID` raw value at launch.
 //    --globe free|emoji|input|dictation   what macOS does with the 🌐 key.
 //    --mic not-determined|denied|granted
 //    --accessibility missing|denied|granted
@@ -53,6 +54,7 @@ struct TestProfileOverrides: Equatable {
   var onboardingStep: OnboardingStep?
   var dictationOnlyMode: Bool?
   var settingsTab: SettingsTab?
+  var askSettingsSection: String?
   var globeKey: GlobeKeyUsage?
   var microphone: PermissionStatus?
   var accessibility: PermissionStatus?
@@ -90,6 +92,7 @@ struct TestProfileOverrides: Equatable {
 
     if let id = value("--onboarding-step") { result.onboardingStep = onboardingStep(id) }
     if let mode = value("--dictation-only") { result.dictationOnlyMode = mode == "on" ? true : (mode == "off" ? false : nil) }
+    result.askSettingsSection = value("--ask-settings")
     switch value("--settings-tab") {
     case "general": result.settingsTab = .general
     case "dictate": result.settingsTab = .speechToText
@@ -239,6 +242,11 @@ struct TestProfileOverrides: Equatable {
     // stub, so Settings, the status menu and the dictation popup see it running.
     if case .running? = current.download, current.onboardingStep == nil {
       DictationOnlyFlow.startDownloadEarly()
+    }
+    if let raw = current.askSettingsSection, let section = SettingSectionID(rawValue: raw) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        MainActor.assumeIsolated { SettingsChatHandoff.ask(section: section, localizedTitle: raw) }
+      }
     }
     guard let tab = current.settingsTab else { return }
     SettingsManager.shared.showSettings(tab: tab)

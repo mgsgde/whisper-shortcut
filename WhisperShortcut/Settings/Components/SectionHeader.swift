@@ -6,7 +6,7 @@ struct SectionHeader: View {
   let title: LocalizedStringResource
   let subtitle: LocalizedStringResource?
   let systemImage: String?
-  /// Which Settings section this header is. Ask in Chat reads it; the button is added separately.
+  /// Which Settings section this header is. Ask in Chat reads it.
   let section: SettingSectionID
 
   init(
@@ -31,6 +31,9 @@ struct SectionHeader: View {
           .font(.title)  // Increased from .title2 to .title for more prominent section headers
           .fontWeight(.semibold)
           .textSelection(.enabled)
+        if section.kind == .setting, SettingsChatHandoff.isOffered {
+          AskInChatButton(section: section, title: title)
+        }
       }
 
       if let subtitle = subtitle {
@@ -43,3 +46,27 @@ struct SectionHeader: View {
   }
 }
 
+/// Small speech-bubble button after a section title: opens Chat with an unsent question about
+/// this section, and the chat sees the section's settings and their current values. Quiet until
+/// hovered, so 40-odd of them do not make the Settings tab louder.
+private struct AskInChatButton: View {
+  let section: SettingSectionID
+  let title: LocalizedStringResource
+  @State private var isHovered = false
+
+  var body: some View {
+    Button {
+      SettingsChatHandoff.ask(section: section, localizedTitle: String(localized: title))
+    } label: {
+      Image(systemName: "questionmark.bubble")
+        .font(.title3)
+        .foregroundStyle(isHovered ? Color.accentColor : Color.secondary.opacity(0.7))
+        .padding(4)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .onHover { isHovered = $0 }
+    .help(Text("Ask in Chat"))
+    .accessibilityLabel(Text("Ask in Chat about this section"))
+  }
+}

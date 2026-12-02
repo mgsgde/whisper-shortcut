@@ -5258,13 +5258,19 @@ struct ChatInputAreaView: View {
     .onAppear {
       viewModel.composerScreenshotCountProvider = { [weak composer] in composer?.screenshotCount ?? 0 }
       viewModel.composerFileCountProvider = { [weak composer] in composer?.fileAttachmentCount ?? 0 }
+      // A Settings question that arrived before this composer existed (Chat window just
+      // created). Taken once, so it cannot come back into a later, empty composer.
       if composer.isEmpty, !viewModel.inputText.isEmpty {
         composer.replaceWithPlainText(viewModel.inputText)
+        viewModel.inputText = ""
       }
     }
     .onReceive(NotificationCenter.default.publisher(for: .chatFocusInput)) { note in
       let prefill = note.userInfo?["prefill"] as? String
-      if let prefill { composer.replaceWithPlainText(prefill) }
+      if let prefill {
+        composer.replaceWithPlainText(prefill)
+        viewModel.inputText = ""
+      }
       Task { @MainActor in
         try? await Task.sleep(for: .milliseconds(50))
         if let prefill, composer.plainText != prefill {
