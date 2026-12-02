@@ -18,8 +18,10 @@
 # installs green main commits (scripts/dev-daily.sh). The safety net is therefore a main-CI
 # brake: before merging anything, the newest completed CI push run on main is looked up; if it
 # is red, nothing is merged this tick, a notification fires and ONE mail per red sha goes out.
-# A run whose jobs were only cancelled by a GitHub hosted-runner outage is not red: the train
-# re-runs its failed jobs (at most MERGE_TRAIN_MAX_RERUNS times, runner_outage.py) and waits.
+# A run whose jobs were only cancelled by a GitHub hosted-runner outage is not red. The train
+# re-runs its failed jobs twice immediately, then again after MERGE_TRAIN_OUTAGE_BACKOFF_MIN
+# minutes (default 60) up to MERGE_TRAIN_MAX_OUTAGE_ATTEMPTS (default 12), and does not brake
+# while it waits.
 #
 # What it never does: tag, release, touch the parent repo's submodule pointer, or touch any
 # local checkout. Merging happens GitHub-side through gh, so no local git state matters.
@@ -126,12 +128,17 @@ record() {  # action pr detail
     printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$1" "$2" "$3" >>"$RUNS"
 }
 
-runner_outage_rerun() {  # run_id; 0 = the run lost its runner (re-run triggered), 1 = really red
-    local id="$1" verdict attempt
+runner_outage_rerun() {  # run_id; 0 = not red (re-run triggered or waiting on back-off), 1 = really red
+    local id="$1" verdict attempt kind
     [[ -n "$OUTAGE_HELPER" ]] || return 1
     verdict="$(python3 "$OUTAGE_HELPER" check "$REPO" "$id" 2>/dev/null)" || return 1
+    kind="${verdict%% *}"
     attempt="${verdict#* }"
-    [[ "${verdict%% *}" == "rerun" ]] || return 1
+    if [[ "$kind" == "wait" ]]; then
+        log "run ${id}: runner outage, next re-run after back-off (attempt ${attempt})"
+        return 0
+    fi
+    [[ "$kind" == "rerun" ]] || return 1
     if [[ "$DRY" == "1" ]]; then
         log "[dry-run] run ${id} lost its runner (attempt ${attempt}) — would re-run failed jobs"
         return 0
