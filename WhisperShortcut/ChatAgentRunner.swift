@@ -378,7 +378,7 @@ final class ChatAgentRunner {
         record(call, response: response, stepId: stepId)
         continue
       }
-      if ChatToolRegistry.isConfigurationTool(call.name), !configGuardProceeded {
+      if ChatToolRegistry.isConfigurationTool(call.name, args: call.args), !configGuardProceeded {
         switch await configGuard(call.name) {
         case .proceed:
           configGuardProceeded = true

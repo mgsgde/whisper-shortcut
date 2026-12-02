@@ -80,13 +80,14 @@ struct ChatToolContext {
 
 enum ChatToolRegistry {
 
-  /// Tools that read or change the app's own configuration. A weak chat model is asked to
-  /// confirm before its first call to one in a turn (see `WeakModelGuardDecision`).
-  static func isConfigurationTool(_ name: String) -> Bool {
+  /// Guards calls that change the app's own configuration, not reads. A weak chat model is asked to
+  /// confirm before its first such call in a turn (see `WeakModelGuardDecision`).
+  static func isConfigurationTool(_ name: String, args: [String: Any] = [:]) -> Bool {
     switch name {
-    case updateInstructionsToolName, AppSettingsChatTool.name, readConfigHistoryToolName,
-         "remember_dictation_term":
+    case updateInstructionsToolName, "remember_dictation_term":
       return true
+    case AppSettingsChatTool.name:
+      return (args["action"] as? String) == "set"
     default:
       return false
     }
