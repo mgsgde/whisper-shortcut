@@ -1,6 +1,6 @@
 # Chat knows the app: settings text in one place, Ask in Chat, always-on index
 
-Status: PR 1–3 merged (#614, #615, #616). PR 4 dropped. Follow-up captions PR #617 open: 19 more captions in SettingTexts, `inIndex` flag (13 in the index), 14 ids still pending (runtime-built or no caption; need new copy). Index head 10016 chars. Live Ask in Chat answer not yet checked by hand.
+Status: PR 1–3 merged (#614, #615, #616). PR 4 dropped. Captions follow-up #617 merged (19 captions, `inIndex` flag). Last 14 settings got new Chat/MCP-only captions (not shown in Settings), `pendingCatalogIDs` is empty; 16 captions in the index, head 10379 chars. Live Ask in Chat answer not yet checked by hand.
 
 ## Why
 
