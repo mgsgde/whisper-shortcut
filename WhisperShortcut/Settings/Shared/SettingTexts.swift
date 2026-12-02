@@ -179,6 +179,90 @@ enum SettingTexts {
     caption: LocalizedStringResource("Only Dictate Prompt uses it, so messages come out the way you write. Plain Dictate, Templates and Chat stay as they are. The app learns by itself from your sent Gmail and from what you dictate with Dictate into mail and chat apps such as Outlook, Mail, WhatsApp, Teams or Slack, not in the browser."),
     inIndex: true)
 
+  static let learnedQuickPrompts = SettingText(
+    id: "dictate_prompt.learned_quick_prompts",
+    title: LocalizedStringResource("Also show often-used prompts"),
+    caption: LocalizedStringResource("While you record a Dictate Prompt, instructions you gave often in the last 30 days are offered as quick prompts too, below your own."),
+    inIndex: true)
+
+  static let fnKey = SettingText(
+    id: "dictation.fn_key",
+    title: LocalizedStringResource("Dictate with the Fn key"),
+    caption: LocalizedStringResource("Pressing the 🌐 Fn key once starts dictation and pressing it again stops, in addition to the Dictate shortcut. Direct-download build only, and it needs the Accessibility permission."),
+    inIndex: true)
+
+  static let dictationLanguage = SettingText(
+    id: "dictation.language",
+    title: LocalizedStringResource("Dictation language"),
+    caption: LocalizedStringResource("The language you dictate in. Auto-detect lets the model decide; pick a fixed language if short dictations come back in the wrong one."),
+    inIndex: false)
+
+  static let punctuation = SettingText(
+    id: "dictation.punctuation",
+    title: LocalizedStringResource("Punctuation (offline models)"),
+    caption: LocalizedStringResource("Offline dictation models only. Automatic: the model sets punctuation itself. Only when spoken: nothing is added unless you say it („Punkt“, „Komma“, German only). Cloud models and meetings always keep the model's punctuation."),
+    inIndex: true)
+
+  static let dictationModel = SettingText(
+    id: "dictation.transcription_model",
+    title: LocalizedStringResource("Dictation model"),
+    caption: LocalizedStringResource("The speech-to-text model for the Dictate shortcut. Cloud models need an API key or Google sign-in in Settings → Accounts; offline models run on this Mac after a one-time download."),
+    inIndex: false)
+
+  static let launchAtLogin = SettingText(
+    id: "general.launch_at_login",
+    title: LocalizedStringResource("Launch at login"),
+    caption: LocalizedStringResource("Starts WhisperShortcut when you log in to your Mac, so the shortcuts work right away."),
+    inIndex: false)
+
+  static let meetingModel = SettingText(
+    id: "meetings.transcription_model",
+    title: LocalizedStringResource("Meeting transcription model"),
+    caption: LocalizedStringResource("The speech-to-text model for meeting recordings. When none is set, meetings use the dictation model."),
+    inIndex: false)
+
+  static let notificationDuration = SettingText(
+    id: "notifications.duration",
+    title: LocalizedStringResource("Notification duration"),
+    caption: LocalizedStringResource("How many seconds the status notification stays on screen."),
+    inIndex: false)
+
+  static let notificationPosition = SettingText(
+    id: "notifications.position",
+    title: LocalizedStringResource("Notification position"),
+    caption: LocalizedStringResource("Where the status notification appears: one of the four corners, or centred at the top or bottom of the screen."),
+    inIndex: false)
+
+  static let geminiVoice = SettingText(
+    id: "read_aloud.voice.gemini",
+    title: LocalizedStringResource("Gemini voice"),
+    caption: LocalizedStringResource("The voice Read Aloud uses with Gemini models. “Provider default” keeps Gemini's standard voice."),
+    inIndex: false)
+
+  static let openAIVoice = SettingText(
+    id: "read_aloud.voice.openai",
+    title: LocalizedStringResource("OpenAI voice"),
+    caption: LocalizedStringResource("The voice Read Aloud uses with OpenAI models. “Provider default” keeps OpenAI's standard voice."),
+    inIndex: false)
+
+  static let xAIVoice = SettingText(
+    id: "read_aloud.voice.xai",
+    title: LocalizedStringResource("xAI voice"),
+    caption: LocalizedStringResource("The voice Read Aloud uses with xAI models. “Provider default” keeps xAI's standard voice."),
+    inIndex: false)
+
+  static let systemVoice = SettingText(
+    id: "read_aloud.voice.system",
+    title: LocalizedStringResource("macOS voice"),
+    caption: LocalizedStringResource("The voice Read Aloud uses with the built-in macOS speech, offline and free. More voices can be downloaded in macOS System Settings → Accessibility → Spoken Content."),
+    inIndex: false)
+
+  static let qwen3Voice = SettingText(
+    id: "read_aloud.voice.qwen3",
+    title: LocalizedStringResource("Qwen3 voice"),
+    caption: LocalizedStringResource("The speaker Read Aloud uses with the on-device Qwen3 models. Which speakers you can pick depends on the selected Qwen3 model."),
+    inIndex: false)
+
   static let all: [SettingText] = [
     fieldHint, cleanup, settingsCloseOnFocusLoss, chatCloseOnFocusLoss, claudeWebSearch,
     dictatePromptTools, screenshotSave, smartRewrite,
@@ -186,27 +270,13 @@ enum SettingTexts {
     screenshotContext, temperature, thinkingEffort, improvementModel, chunkInterval, meetingSafeguard,
     meetingSummaryModel, notificationsEnabled, saveUsageData, readAloudModel, readAloudSpeed,
     recordingConfirm, writingStyleEnabled,
+    learnedQuickPrompts, fnKey, dictationLanguage, punctuation, dictationModel,
+    launchAtLogin, meetingModel, notificationDuration, notificationPosition, geminiVoice,
+    openAIVoice, xAIVoice, systemVoice, qwen3Voice,
   ]
 
   static let byID: [String: SettingText] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
-  /// Catalog bool/enum settings whose Settings row has no single static title+caption pair yet
-  /// (the caption is interpolated, depends on mode, or the row has no caption). Shrink-only:
-  /// SettingTextsTests fails if it grows. Remove an id once its text lives in this file.
-  static let pendingCatalogIDs: Set<String> = [
-    "dictate_prompt.learned_quick_prompts",
-    "dictation.fn_key",
-    "dictation.language",
-    "dictation.punctuation",
-    "dictation.transcription_model",
-    "general.launch_at_login",
-    "meetings.transcription_model",
-    "notifications.duration",
-    "notifications.position",
-    "read_aloud.voice.gemini",
-    "read_aloud.voice.openai",
-    "read_aloud.voice.qwen3",
-    "read_aloud.voice.system",
-    "read_aloud.voice.xai",
-  ]
+  /// Catalog ids without a SettingText yet. Keep empty: a new setting gets its entry here.
+  static let pendingCatalogIDs: Set<String> = []
 }
