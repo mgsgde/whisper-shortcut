@@ -12,7 +12,8 @@ struct LocalLLMModelsSection: View {
       SectionHeader(
         title: "Offline Models",
         systemImage: "arrow.down.circle",
-        subtitle: "Runs on this Mac, nothing to install. Each model downloads once and stays on disk."
+        subtitle: "Runs on this Mac, nothing to install. Each model downloads once and stays on disk.",
+        section: .chatOfflineModels
       )
 
       VStack(spacing: 12) {

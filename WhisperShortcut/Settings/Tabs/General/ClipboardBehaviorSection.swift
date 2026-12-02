@@ -13,7 +13,8 @@ struct ClipboardBehaviorSection: View {
       SectionHeader(
         title: "Clipboard Behavior",
         systemImage: "doc.on.clipboard",
-        subtitle: "What happens when Dictate or Dictate Prompt is done."
+        subtitle: "What happens when Dictate or Dictate Prompt is done.",
+        section: .generalClipboard
       )
 
       #if APP_STORE

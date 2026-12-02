@@ -828,6 +828,8 @@ extension Notification.Name {
   static let workspaceMapDidUpdate = Notification.Name("workspaceMapDidUpdate")
   /// Posted when user chooses Chat → New Chat (menu or shortcut).
   static let chatNewChat = Notification.Name("chatNewChat")
+  /// Posted when Settings asks Chat about one section. The question waits in `SettingsChatHandoff.pending`.
+  static let chatAskAboutSettingsSection = Notification.Name("chatAskAboutSettingsSection")
   /// Posted when user chooses Chat → Capture Screenshot (menu or shortcut).
   static let chatCaptureScreenshot = Notification.Name("chatCaptureScreenshot")
   /// Posted when user chooses Chat → Clear Chat (menu or shortcut).

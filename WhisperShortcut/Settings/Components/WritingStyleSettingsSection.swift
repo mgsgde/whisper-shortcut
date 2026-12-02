@@ -32,7 +32,8 @@ struct WritingStyleSettingsSection: View {
       SectionHeader(
         title: "Writing Style",
         systemImage: "signature",
-        subtitle: "Only Dictate Prompt uses it, so messages come out the way you write. Plain Dictate, Templates and Chat stay as they are. The app learns by itself from your sent Gmail and from what you dictate with Dictate into mail and chat apps such as Outlook, Mail, WhatsApp, Teams or Slack, not in the browser."
+        subtitle: "Only Dictate Prompt uses it, so messages come out the way you write. Plain Dictate, Templates and Chat stay as they are. The app learns by itself from your sent Gmail and from what you dictate with Dictate into mail and chat apps such as Outlook, Mail, WhatsApp, Teams or Slack, not in the browser.",
+        section: .writingStyle
       )
 
       VStack(alignment: .leading, spacing: 12) {

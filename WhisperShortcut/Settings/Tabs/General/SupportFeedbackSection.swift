@@ -15,7 +15,8 @@ struct SupportFeedbackSection: View {
         title: "Support & Feedback",
         systemImage: "bubble.left.and.bubble.right",
         subtitle:
-          "Something not working, an idea or a question? Report it here. Your configuration goes with it, so I can reproduce the problem."
+          "Something not working, an idea or a question? Report it here. Your configuration goes with it, so I can reproduce the problem.",
+        section: .generalSupport
       )
 
       VStack(alignment: .leading, spacing: 20) {

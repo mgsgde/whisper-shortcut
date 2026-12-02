@@ -6,11 +6,17 @@ struct SectionHeader: View {
   let title: LocalizedStringResource
   let subtitle: LocalizedStringResource?
   let systemImage: String?
+  /// Which Settings section this header is. Ask in Chat reads it; the button is added separately.
+  let section: SettingSectionID
 
-  init(title: LocalizedStringResource, systemImage: String? = nil, subtitle: LocalizedStringResource? = nil) {
+  init(
+    title: LocalizedStringResource, systemImage: String? = nil, subtitle: LocalizedStringResource? = nil,
+    section: SettingSectionID
+  ) {
     self.title = title
     self.subtitle = subtitle
     self.systemImage = systemImage
+    self.section = section
   }
 
   var body: some View {

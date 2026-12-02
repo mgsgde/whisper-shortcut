@@ -183,8 +183,11 @@ struct ChatSession: Codable {
   /// Last send failure for this session, shown as a failed-turn row even if the user
   /// switched tabs before the error arrived. Cleared on the next successful send or retry.
   var lastSendError: String?
+  /// Set when the chat was opened from a Settings section's Ask in Chat; the system instruction
+  /// then carries that section's settings.
+  var settingsSectionID: String?
 
-  init(id: UUID = UUID(), lastUpdated: Date = Date(), messages: [ChatMessage] = [], title: String? = nil, archived: Bool = false, pinned: Bool = false, isMeeting: Bool = false, meetingStem: String? = nil, thinkingLevel: ThinkingLevel = .default, workspaceFolders: [String]? = nil, lastSendError: String? = nil, modelOverride: String? = nil) {
+  init(id: UUID = UUID(), lastUpdated: Date = Date(), messages: [ChatMessage] = [], title: String? = nil, archived: Bool = false, pinned: Bool = false, isMeeting: Bool = false, meetingStem: String? = nil, thinkingLevel: ThinkingLevel = .default, workspaceFolders: [String]? = nil, lastSendError: String? = nil, modelOverride: String? = nil, settingsSectionID: String? = nil) {
     self.id = id
     self.lastUpdated = lastUpdated
     self.messages = messages
@@ -197,11 +200,12 @@ struct ChatSession: Codable {
     self.workspaceFolders = workspaceFolders
     self.lastSendError = lastSendError
     self.modelOverride = modelOverride
+    self.settingsSectionID = settingsSectionID
   }
 
   private enum CodingKeys: String, CodingKey {
     case id, lastUpdated, messages, title, archived, pinned, isMeeting, meetingStem, thinkingLevel
-    case workspaceFolders, lastSendError, modelOverride
+    case workspaceFolders, lastSendError, modelOverride, settingsSectionID
   }
 
   init(from decoder: Decoder) throws {
@@ -219,6 +223,7 @@ struct ChatSession: Codable {
     workspaceFolders = try c.decodeIfPresent([String].self, forKey: .workspaceFolders)
     lastSendError = try c.decodeIfPresent(String.self, forKey: .lastSendError)
     modelOverride = try c.decodeIfPresent(String.self, forKey: .modelOverride)
+    settingsSectionID = try c.decodeIfPresent(String.self, forKey: .settingsSectionID)
   }
 
   func encode(to encoder: Encoder) throws {
@@ -235,6 +240,7 @@ struct ChatSession: Codable {
     try c.encodeIfPresent(workspaceFolders, forKey: .workspaceFolders)
     try c.encodeIfPresent(lastSendError, forKey: .lastSendError)
     try c.encodeIfPresent(modelOverride, forKey: .modelOverride)
+    try c.encodeIfPresent(settingsSectionID, forKey: .settingsSectionID)
   }
 }
 

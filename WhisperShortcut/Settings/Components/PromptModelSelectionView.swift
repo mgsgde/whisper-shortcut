@@ -23,6 +23,7 @@ struct PromptModelSelectionView: View {
   /// `SettingsDefaults` value. It used to default to the Dictate Prompt default, which
   /// silently made the then Smart Improvement picker star a model that was not its default.
   let recommendedModel: PromptModel
+  let section: SettingSectionID
   @ObservedObject private var mlxManager = LocalLLMModelManager.shared
 
   init(
@@ -36,7 +37,8 @@ struct PromptModelSelectionView: View {
     subscriptionMode: Bool = false,
     subscriptionFixedModelDescription: String? = nil,
     subscriptionEffectiveModel: PromptModel? = nil,
-    onModelChanged: (() -> Void)? = nil
+    onModelChanged: (() -> Void)? = nil,
+    section: SettingSectionID
   ) {
     self.title = title
     self.systemImage = systemImage
@@ -49,6 +51,7 @@ struct PromptModelSelectionView: View {
     self.subscriptionFixedModelDescription = subscriptionFixedModelDescription
     self.subscriptionEffectiveModel = subscriptionEffectiveModel
     self.onModelChanged = onModelChanged
+    self.section = section
   }
 
   private var models: [PromptModel] {
@@ -82,7 +85,8 @@ struct PromptModelSelectionView: View {
         SectionHeader(
           title: title,
           systemImage: systemImage,
-          subtitle: effectiveSubtitle
+          subtitle: effectiveSubtitle,
+          section: section
         )
       } else {
         VStack(alignment: .leading, spacing: 8) {

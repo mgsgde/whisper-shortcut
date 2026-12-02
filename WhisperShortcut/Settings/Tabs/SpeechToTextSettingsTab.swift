@@ -76,7 +76,8 @@ struct SpeechToTextSettingsTab: View {
       SectionHeader(
         title: "Language",
         systemImage: "globe",
-        subtitle: "The language you dictate in."
+        subtitle: "The language you dictate in.",
+        section: .dictationLanguage
       )
 
       Picker("Language", selection: $viewModel.data.whisperLanguage) {
@@ -208,7 +209,8 @@ struct SpeechToTextSettingsTab: View {
       section: .dictationAdditions,
       defaultContent: "",
       builtInCore: AppConstants.defaultTranscriptionSystemPrompt,
-      placeholder: "e.g. I work in hospital IT. Write numbers as digits. No em dashes."
+      placeholder: "e.g. I work in hospital IT. Write numbers as digits. No em dashes.",
+      settingsSection: .dictationInstructions
     )
   }
 
@@ -223,7 +225,8 @@ struct SpeechToTextSettingsTab: View {
       systemImage: "character.book.closed",
       subtitle: subtitle,
       section: .whisperGlossary,
-      defaultContent: AppConstants.defaultWhisperGlossary
+      defaultContent: AppConstants.defaultWhisperGlossary,
+      settingsSection: .dictationGlossary
     )
     .id(SettingsAnchor.glossary)
 
@@ -286,7 +289,8 @@ struct SpeechToTextSettingsTab: View {
       SectionHeader(
         title: "Language",
         systemImage: "globe",
-        subtitle: "Specify the language for Whisper transcription. Auto-detect lets Whisper determine the language automatically."
+        subtitle: "Specify the language for Whisper transcription. Auto-detect lets Whisper determine the language automatically.",
+        section: .dictationLanguage
       )
 
       Picker("Language", selection: $viewModel.data.whisperLanguage) {
@@ -326,7 +330,8 @@ struct SpeechToTextSettingsTab: View {
         systemImage: "text.quote",
         subtitle: dictationOnly
           ? LocalizedStringResource("Periods and commas are set automatically. Choose “Only when spoken” to say every mark yourself.")
-          : LocalizedStringResource("Offline models set periods and commas on their own. Choose Only when spoken to set every mark yourself.")
+          : LocalizedStringResource("Offline models set periods and commas on their own. Choose Only when spoken to set every mark yourself."),
+        section: .dictationPunctuation
       )
 
       Picker("Punctuation", selection: $viewModel.data.punctuationMode) {
@@ -364,7 +369,8 @@ struct SpeechToTextSettingsTab: View {
           Task {
             await viewModel.saveSettings()
           }
-        }
+        },
+        section: .dictationModel
       )
       if viewModel.data.selectedTranscriptionModel.isGemini && !GeminiCredentialProvider.shared.hasCredential() {
         Text("Sign in with Google or add your API key in Settings → Accounts for Gemini models. You can also select an offline model to dictate without a key.")
@@ -409,7 +415,8 @@ struct SpeechToTextSettingsTab: View {
       SectionHeader(
         title: "Mode",
         systemImage: "text.cursor",
-        subtitle: "What the Dictate shortcut and 🌐 Fn do. The Dictate Live shortcut always starts Dictate Live."
+        subtitle: "What the Dictate shortcut and 🌐 Fn do. The Dictate Live shortcut always starts Dictate Live.",
+        section: .dictationMode
       )
 
       Picker("Mode", selection: Binding(
@@ -564,7 +571,8 @@ struct SpeechToTextSettingsTab: View {
         SectionHeader(
           title: "Accuracy Tuning",
           systemImage: "dial.medium",
-          subtitle: "How freely the model may deviate from what it heard, and how long it may think first."
+          subtitle: "How freely the model may deviate from what it heard, and how long it may think first.",
+          section: .dictationTuning
         )
 
         Picker("Temperature:", selection: $viewModel.data.transcriptionTemperature) {
@@ -617,7 +625,8 @@ struct SpeechToTextSettingsTab: View {
         SectionHeader(
           title: "Silence Hallucinations",
           systemImage: "waveform.slash",
-          subtitle: "Offline Whisper was trained on subtitled video, so on breath or room noise it sometimes writes subtitle filler — usually \"Thank you.\" Applies to offline Whisper only."
+          subtitle: "Offline Whisper was trained on subtitled video, so on breath or room noise it sometimes writes subtitle filler — usually \"Thank you.\" Applies to offline Whisper only.",
+          section: .dictationHallucinations
         )
 
         Toggle(isOn: $viewModel.data.filterKnownWhisperHallucinations) {
@@ -653,7 +662,8 @@ struct SpeechToTextSettingsTab: View {
         SectionHeader(
           title: "Clean Up Dictation",
           systemImage: "wand.and.stars",
-          subtitle: "Off by default."
+          subtitle: "Off by default.",
+          section: .dictationCleanup
         )
 
         Toggle(isOn: $viewModel.data.dictateCleanupEnabled) {
@@ -699,7 +709,8 @@ struct SpeechToTextSettingsTab: View {
         SectionHeader(
           title: "Names from the Text Field",
           systemImage: "text.cursor",
-          subtitle: "GPT Transcribe only. Off by default."
+          subtitle: "GPT Transcribe only. Off by default.",
+          section: .dictationFieldHint
         )
 
         Toggle(isOn: $viewModel.data.dictateFieldHintEnabled) {
@@ -729,7 +740,8 @@ struct SpeechToTextSettingsTab: View {
       SectionHeader(
         title: "Offline Models",
         systemImage: "arrow.down.circle",
-        subtitle: "Runs on this Mac, nothing to install. Each model downloads once and stays on disk."
+        subtitle: "Runs on this Mac, nothing to install. Each model downloads once and stays on disk.",
+        section: .dictationOfflineModels
       )
 
       // Available Models List
@@ -796,7 +808,8 @@ struct SpeechToTextSettingsTab: View {
       SectionHeader(
         title: "How to Use",
         systemImage: "questionmark.circle",
-        subtitle: nil
+        subtitle: nil,
+        section: .howtoDictation
       )
 
       ShortcutHintRow(label: "Shortcut:", shortcut: viewModel.data.toggleDictation)

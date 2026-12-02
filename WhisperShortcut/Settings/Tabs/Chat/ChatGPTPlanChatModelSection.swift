@@ -19,7 +19,8 @@ struct ChatGPTPlanChatModelSection: View {
       SectionHeader(
         title: "ChatGPT plan",
         systemImage: "person.crop.circle.badge.checkmark",
-        subtitle: "Chat runs on your ChatGPT Plus or Pro plan and counts toward its usage limits."
+        subtitle: "Chat runs on your ChatGPT Plus or Pro plan and counts toward its usage limits.",
+        section: .chatChatGPTPlan
       )
 
       ChatGPTPlanAccountStatusRow()

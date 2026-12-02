@@ -14,7 +14,8 @@ struct WorkspaceMapEditor: View {
         title: "Folder Map",
         systemImage: "map",
         subtitle:
-          "What the chat has learned about where things live in your shared folders, injected into every chat so it knows where to look. The model writes these itself; edit or clear them here. One entry per line, \"path — note\"."
+          "What the chat has learned about where things live in your shared folders, injected into every chat so it knows where to look. The model writes these itself; edit or clear them here. One entry per line, \"path — note\".",
+        section: .chatFolderMap
       )
 
       TextEditor(text: $text)

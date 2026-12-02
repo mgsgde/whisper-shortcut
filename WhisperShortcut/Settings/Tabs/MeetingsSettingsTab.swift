@@ -42,7 +42,8 @@ struct MeetingsSettingsTab: View {
       SectionHeader(
         title: "Meetings",
         systemImage: "record.circle",
-        subtitle: "Record a meeting from the chat window: type /meeting, or click the record button next to Meetings in the sidebar. The transcript is written as you talk, summarized when you stop, and you can ask the chat about it at any point."
+        subtitle: "Record a meeting from the chat window: type /meeting, or click the record button next to Meetings in the sidebar. The transcript is written as you talk, summarized when you stop, and you can ask the chat about it at any point.",
+        section: .meetingsOverview
       )
 
       Button(action: { viewModel.openTranscriptsFolder() }) {
@@ -62,7 +63,8 @@ struct MeetingsSettingsTab: View {
       SectionHeader(
         title: "Meetings in Claude",
         systemImage: "point.3.connected.trianglepath.dotted",
-        subtitle: "Claude and other AI apps on this Mac can read your meetings, including the one recording right now. Connect them in Claude & AI Apps."
+        subtitle: "Claude and other AI apps on this Mac can read your meetings, including the one recording right now. Connect them in Claude & AI Apps.",
+        section: .meetingsClaude
       )
 
       Button(action: { SettingsManager.shared.showSettings(tab: .aiApps) }) {
@@ -81,7 +83,8 @@ struct MeetingsSettingsTab: View {
       SectionHeader(
         title: "Chunk Interval",
         systemImage: "timer",
-        subtitle: "How often the audio is transcribed and added to the file"
+        subtitle: "How often the audio is transcribed and added to the file",
+        section: .meetingsChunkInterval
       )
 
       Picker("Interval:", selection: $viewModel.data.liveMeetingChunkInterval) {
@@ -109,7 +112,8 @@ struct MeetingsSettingsTab: View {
         selectedTranscriptionModel: $viewModel.data.selectedTranscriptionModelForMeetings,
         onModelChanged: {
           Task { await viewModel.saveSettings() }
-        }
+        },
+        section: .meetingsTranscriptionModel
       )
       if viewModel.data.selectedTranscriptionModelForMeetings.isGemini && !GeminiCredentialProvider.shared.hasCredential() {
         Text("Sign in with Google or add your API key in Settings → Accounts for Gemini models. You can also select an offline model.")
@@ -133,7 +137,8 @@ struct MeetingsSettingsTab: View {
       recommendedModel: SettingsDefaults.selectedMeetingSummaryModel,
       onModelChanged: {
         Task { await viewModel.saveSettings() }
-      }
+      },
+      section: .meetingsSummaryModel
     )
   }
 
@@ -144,7 +149,8 @@ struct MeetingsSettingsTab: View {
       SectionHeader(
         title: "Meeting Safeguard",
         systemImage: "shield",
-        subtitle: "Ask after this duration to optionally stop the meeting or continue transcribing"
+        subtitle: "Ask after this duration to optionally stop the meeting or continue transcribing",
+        section: .meetingsSafeguard
       )
 
       HStack(alignment: .center, spacing: 16) {

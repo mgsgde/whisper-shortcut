@@ -10,6 +10,7 @@ struct TTSModelSelectionView: View {
   let subtitle: LocalizedStringResource
   let models: [TTSModel]
   let onModelChanged: (() -> Void)?
+  let section: SettingSectionID
 
   init(
     title: LocalizedStringResource = "Voice Model",
@@ -17,7 +18,8 @@ struct TTSModelSelectionView: View {
     subtitle: LocalizedStringResource = "Which provider generates the spoken audio. Pick the specific voice below.",
     selectedModel: Binding<TTSModel>,
     models: [TTSModel] = TTSModel.readAloudModels,
-    onModelChanged: (() -> Void)? = nil
+    onModelChanged: (() -> Void)? = nil,
+    section: SettingSectionID
   ) {
     self.title = title
     self.systemImage = systemImage
@@ -25,11 +27,12 @@ struct TTSModelSelectionView: View {
     self._selectedModel = selectedModel
     self.models = models
     self.onModelChanged = onModelChanged
+    self.section = section
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
-      SectionHeader(title: title, systemImage: systemImage, subtitle: subtitle)
+      SectionHeader(title: title, systemImage: systemImage, subtitle: subtitle, section: section)
 
       CuratedModelPicker(
         curation: ModelPickerCuration(

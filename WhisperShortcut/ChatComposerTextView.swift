@@ -470,6 +470,17 @@ final class GeminiComposerController: ObservableObject {
     refreshState()
   }
 
+  /// Replaces whatever is in the field with plain text. Returns false when the text view is not
+  /// mounted yet, so the caller can try again once the window has appeared.
+  @discardableResult
+  func replaceWithPlainText(_ text: String) -> Bool {
+    guard let tv = textView else { return false }
+    clearAll()
+    tv.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    refreshState()
+    return true
+  }
+
   func focus() {
     guard let tv = textView else { return }
     tv.window?.makeFirstResponder(tv)

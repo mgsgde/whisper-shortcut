@@ -21,7 +21,8 @@ struct TrelloConnectionSection: View {
       SectionHeader(
         title: "Trello",
         systemImage: "checklist",
-        subtitle: "Connect your Trello account to let the chat read and edit boards, lists, and cards"
+        subtitle: "Connect your Trello account to let the chat read and edit boards, lists, and cards",
+        section: .accountTrello
       )
 
       if oauthService.isConnected {

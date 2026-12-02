@@ -25,7 +25,8 @@ struct OpenRouterConnectionSection: View {
         SectionHeader(
           title: "OpenRouter",
           systemImage: "arrow.triangle.branch",
-          subtitle: "One account for models from every provider. Sign in once — there is no API key to copy."
+          subtitle: "One account for models from every provider. Sign in once — there is no API key to copy.",
+          section: .accountOpenRouter
         )
       }
 

@@ -12,7 +12,8 @@ struct LocalLLMEndpointSection: View {
       SectionHeader(
         title: "Local Server",
         systemImage: "desktopcomputer",
-        subtitle: "Fully offline recipe: (1) Dictate → Offline Whisper, (2) Dictate Prompt → Local (this page), (3) keep Ollama or LM Studio running. Audio is transcribed on-device first, then rewritten by your local model — no cloud, no API key."
+        subtitle: "Fully offline recipe: (1) Dictate → Offline Whisper, (2) Dictate Prompt → Local (this page), (3) keep Ollama or LM Studio running. Audio is transcribed on-device first, then rewritten by your local model — no cloud, no API key.",
+        section: .dictatePromptLocalServer
       )
 
       // Every other Dictate Prompt model in this build reads the selection off a screenshot. A

@@ -7,26 +7,30 @@ struct ModelSelectionView: View {
   let systemImage: String?
   let models: [TranscriptionModel]
   let onModelChanged: (() -> Void)?
+  let section: SettingSectionID
 
   init(
     title: LocalizedStringResource = "Transcription Model",
     systemImage: String? = nil,
     selectedTranscriptionModel: Binding<TranscriptionModel>,
     models: [TranscriptionModel] = TranscriptionModel.selectableForDictation,
-    onModelChanged: (() -> Void)? = nil
+    onModelChanged: (() -> Void)? = nil,
+    section: SettingSectionID
   ) {
     self.title = title
     self.systemImage = systemImage
     self._selectedTranscriptionModel = selectedTranscriptionModel
     self.models = models
     self.onModelChanged = onModelChanged
+    self.section = section
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
       SectionHeader(
         title: title,
-        systemImage: systemImage)
+        systemImage: systemImage,
+        section: section)
 
       CuratedModelPicker(
         curation: ModelPickerCuration(

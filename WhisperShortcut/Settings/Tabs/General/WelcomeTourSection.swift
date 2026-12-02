@@ -8,7 +8,8 @@ struct WelcomeTourSection: View {
       SectionHeader(
         title: "Welcome Tour",
         systemImage: "sparkles",
-        subtitle: "Walk through setup again: how dictation runs, permissions, and a first try. Your settings stay as they are."
+        subtitle: "Walk through setup again: how dictation runs, permissions, and a first try. Your settings stay as they are.",
+        section: .generalWelcomeTour
       )
 
       Button("Open Welcome Tour…") {

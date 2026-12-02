@@ -84,7 +84,8 @@ struct KeyboardShortcutsSection: View {
       SectionHeader(
         title: "Keyboard Shortcuts",
         systemImage: "keyboard",
-        subtitle: "Work from any app. Press once to start, again to stop."
+        subtitle: "Work from any app. Press once to start, again to stop.",
+        section: .generalShortcuts
       )
 
       // Dictate is what almost everyone uses, so it leads, with its second trigger (🌐) right

@@ -23,7 +23,8 @@ struct ScreenshotSettingsTab: View {
       SectionHeader(
         title: "Save Screenshots",
         systemImage: "square.and.arrow.down",
-        subtitle: "Also write each screenshot as a PNG into a folder, so the chat Attach picker finds them right away"
+        subtitle: "Also write each screenshot as a PNG into a folder, so the chat Attach picker finds them right away",
+        section: .screenshotSave
       )
 
       Toggle(isOn: $viewModel.data.screenshotSaveEnabled) {
@@ -93,7 +94,8 @@ struct ScreenshotSettingsTab: View {
       SectionHeader(
         title: "How to Use",
         systemImage: "questionmark.circle",
-        subtitle: nil
+        subtitle: nil,
+        section: .howtoScreenshot
       )
 
       ShortcutHintRow(label: "Shortcut:", shortcut: viewModel.data.screenshotCapture)

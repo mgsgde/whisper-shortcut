@@ -14,7 +14,8 @@ struct ChatMemoryEditor: View {
         title: "Memory",
         systemImage: "brain",
         subtitle:
-          "Durable facts the chat remembers about you across conversations, injected into every chat. The model adds these automatically; edit or clear them here. One fact per line. Leave empty to disable."
+          "Durable facts the chat remembers about you across conversations, injected into every chat. The model adds these automatically; edit or clear them here. One fact per line. Leave empty to disable.",
+        section: .chatMemory
       )
 
       TextEditor(text: $text)

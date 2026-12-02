@@ -61,7 +61,8 @@ struct AIAppsSettingsTab: View {
       SectionHeader(
         title: "Claude & AI Apps",
         systemImage: "point.3.connected.trianglepath.dotted",
-        subtitle: "Connect Claude and other AI apps on this Mac to WhisperShortcut. They can set it up for you from what they already know about you: names for the glossary, how your messages should sound, your commands. And they can read your meetings, including the one recording right now."
+        subtitle: "Connect Claude and other AI apps on this Mac to WhisperShortcut. They can set it up for you from what they already know about you: names for the glossary, how your messages should sound, your commands. And they can read your meetings, including the one recording right now.",
+        section: .aiApps
       )
 
       Toggle("Allow AI apps on this Mac to connect", isOn: Binding(

@@ -599,6 +599,21 @@ class ChatViewModel: ObservableObject {
     DebugLogger.log("GEMINI-CHAT: Switched to new chat")
   }
 
+  /// Opens an unsent question about one Settings section. Does not send.
+  /// The visible composer is not `inputText` (that field only feeds slash-command dispatch), so the
+  /// caller also posts `.chatFocusInput` with a `prefill` and the input area copies it in.
+  func startSettingsQuestion(section: SettingSectionID, question: String) {
+    if !singleChatOnly {
+      createNewSession()
+    }
+    session.settingsSectionID = section.rawValue
+    store.save(session)
+    inputText = question
+    NotificationCenter.default.post(
+      name: .chatFocusInput, object: nil, userInfo: ["prefill": question])
+    DebugLogger.log("SETTINGS-ASK: prefilled \(section.rawValue)")
+  }
+
   private func switchToCurrentStoreSession() {
     let previousStem = session.meetingStem
     session = store.load()
@@ -2264,6 +2279,10 @@ class ChatViewModel: ObservableObject {
     if let extra = meetingContext, !extra.isEmpty {
       text = "\(text)\n\n---\n\n\(extra)"
     }
+    if let raw = s.settingsSectionID, let section = SettingSectionID(rawValue: raw) {
+      text += "\n\n---\n\n" + SettingSectionContext.block(
+        section: section, title: nil, catalog: AppSettingsChatTool.liveCatalog)
+    }
     // The clock time sits at the end, after the volatile blocks (memory, meeting transcript), so
     // the cached prefix above stays byte-identical between turns while the model still knows what
     // time it is.
@@ -3842,6 +3861,9 @@ struct ChatView: View {
     .onReceive(NotificationCenter.default.publisher(for: .chatNewChat)) { _ in
       if !viewModel.singleChatOnly { viewModel.createNewSession() }
     }
+    .onReceive(NotificationCenter.default.publisher(for: .chatAskAboutSettingsSection)) { _ in
+      consumeSettingsAskIfPending()
+    }
     .onReceive(NotificationCenter.default.publisher(for: .chatCaptureScreenshot)) { _ in
       Task { await viewModel.captureScreenshot() }
     }
@@ -3892,7 +3914,14 @@ struct ChatView: View {
         viewModel.createNewSession()
         hasTriggeredNewSessionOnAppear = true
       }
+      consumeSettingsAskIfPending()
     }
+  }
+
+  /// The meeting chat must not take the pending question: only the main window opens it.
+  private func consumeSettingsAskIfPending() {
+    guard !viewModel.singleChatOnly, let pending = SettingsChatHandoff.takePending() else { return }
+    viewModel.startSettingsQuestion(section: pending.section, question: pending.question)
   }
 
   // MARK: - Tab Strip Header
@@ -5229,10 +5258,18 @@ struct ChatInputAreaView: View {
     .onAppear {
       viewModel.composerScreenshotCountProvider = { [weak composer] in composer?.screenshotCount ?? 0 }
       viewModel.composerFileCountProvider = { [weak composer] in composer?.fileAttachmentCount ?? 0 }
+      if composer.isEmpty, !viewModel.inputText.isEmpty {
+        composer.replaceWithPlainText(viewModel.inputText)
+      }
     }
-    .onReceive(NotificationCenter.default.publisher(for: .chatFocusInput)) { _ in
+    .onReceive(NotificationCenter.default.publisher(for: .chatFocusInput)) { note in
+      let prefill = note.userInfo?["prefill"] as? String
+      if let prefill { composer.replaceWithPlainText(prefill) }
       Task { @MainActor in
         try? await Task.sleep(for: .milliseconds(50))
+        if let prefill, composer.plainText != prefill {
+          composer.replaceWithPlainText(prefill)
+        }
         composer.focus()
       }
     }

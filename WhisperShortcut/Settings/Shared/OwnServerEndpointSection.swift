@@ -83,7 +83,8 @@ struct OwnServerEndpointSection: View {
         SectionHeader(
           title: "Own server",
           systemImage: "server.rack",
-          subtitle: Self.subtitle
+          subtitle: Self.subtitle,
+          section: .accountOwnServer
         )
       }
 

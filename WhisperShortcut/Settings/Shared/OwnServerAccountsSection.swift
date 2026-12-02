@@ -23,7 +23,8 @@ struct OwnServerAccountsSection: View {
       SectionHeader(
         title: "Own server",
         systemImage: "server.rack",
-        subtitle: OwnServerEndpointSection.subtitle
+        subtitle: OwnServerEndpointSection.subtitle,
+        section: .accountOwnServer
       )
 
       if showsForm {

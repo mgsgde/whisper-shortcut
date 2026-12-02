@@ -10,7 +10,8 @@ struct DictatePromptToolsSection: View {
       SectionHeader(
         title: "Look Things Up",
         systemImage: "magnifyingglass",
-        subtitle: "Dictate Prompt can read your calendar, tasks, email, Trello and shared folders when an instruction needs a fact."
+        subtitle: "Dictate Prompt can read your calendar, tasks, email, Trello and shared folders when an instruction needs a fact.",
+        section: .dictatePromptTools
       )
 
       Toggle(isOn: $enabled) {
