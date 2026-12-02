@@ -79,9 +79,9 @@ struct GeneralSettingsTab: View {
 
       Toggle(isOn: $viewModel.data.settingsCloseOnFocusLoss) {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Close Settings when clicking outside")
+          Text(SettingTexts.settingsCloseOnFocusLoss.title)
             .font(.callout)
-          Text("Closes Settings as soon as another app or window is focused. Turn this off if you follow API-key links — the browser would otherwise dismiss Settings.")
+          Text(SettingTexts.settingsCloseOnFocusLoss.caption)
             .font(.caption)
             .foregroundColor(.secondary)
         }

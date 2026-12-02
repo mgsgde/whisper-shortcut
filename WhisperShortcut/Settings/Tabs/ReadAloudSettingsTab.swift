@@ -353,9 +353,9 @@ struct ReadAloudSettingsTab: View {
 
       Toggle(isOn: $viewModel.data.readAloudSmartRewriteEnabled) {
         VStack(alignment: .leading, spacing: 2) {
-          Text("Rewrite text for speech before reading aloud")
+          Text(SettingTexts.smartRewrite.title)
             .font(.callout)
-          Text("Adds one short model call before reading.")
+          Text(SettingTexts.smartRewrite.caption)
             .font(.caption)
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)

@@ -658,9 +658,9 @@ struct SpeechToTextSettingsTab: View {
 
         Toggle(isOn: $viewModel.data.dictateCleanupEnabled) {
           VStack(alignment: .leading, spacing: 2) {
-            Text("Clean up the transcript before inserting it")
+            Text(SettingTexts.cleanup.title)
               .font(.callout)
-            Text("A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini 3.5 Transcribe.")
+            Text(SettingTexts.cleanup.caption)
               .font(.caption)
               .foregroundColor(.secondary)
               .fixedSize(horizontal: false, vertical: true)
@@ -704,9 +704,9 @@ struct SpeechToTextSettingsTab: View {
 
         Toggle(isOn: $viewModel.data.dictateFieldHintEnabled) {
           VStack(alignment: .leading, spacing: 2) {
-            Text("Use names from the field as spelling hints")
+            Text(SettingTexts.fieldHint.title)
               .font(.callout)
-            Text("When you dictate into a field that already has text, names written there (a colleague or product in a chat thread, for example) are sent to OpenAI as spelling hints, so they come back spelled the same way. Only capitalised words are sent, never the whole text, and nothing from password fields. The transcript itself stays word for word.")
+            Text(SettingTexts.fieldHint.caption)
               .font(.caption)
               .foregroundColor(.secondary)
               .fixedSize(horizontal: false, vertical: true)
