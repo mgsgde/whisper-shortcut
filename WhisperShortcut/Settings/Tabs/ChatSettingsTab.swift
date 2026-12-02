@@ -76,8 +76,8 @@ struct ChatSettingsTab: View {
   @ViewBuilder
   private var modelSection: some View {
     PromptModelSelectionView(
-      title: "Chat Model",
-      subtitle: "Which model answers in the chat. Keys and accounts live under Accounts.",
+      title: SettingTexts.chatModel.title,
+      subtitle: SettingTexts.chatModel.caption,
       selectedModel: $viewModel.data.selectedChatModel,
       availableModels: PromptModel.chatModels,
       recommendedModel: SettingsDefaults.selectedChatModel,

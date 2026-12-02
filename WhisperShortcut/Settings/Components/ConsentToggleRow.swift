@@ -4,7 +4,7 @@ import SwiftUI
 /// setting changes on Allow. Turning it off takes effect at once. The two Screen Context
 /// consents in Dictate Prompt were hand-cloned copies of this.
 struct ConsentToggleRow: View {
-  let label: LocalizedStringKey
+  let label: LocalizedStringResource
   let accessibilityLabel: LocalizedStringKey
   /// `UserDefaults` key the setting is stored under (written on Allow, see below).
   let defaultsKey: String

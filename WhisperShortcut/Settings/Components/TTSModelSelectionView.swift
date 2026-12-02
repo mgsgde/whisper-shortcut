@@ -13,9 +13,9 @@ struct TTSModelSelectionView: View {
   let section: SettingSectionID
 
   init(
-    title: LocalizedStringResource = "Voice Model",
+    title: LocalizedStringResource = SettingTexts.readAloudModel.title,
     systemImage: String? = "speaker.wave.2.fill",
-    subtitle: LocalizedStringResource = "Which provider generates the spoken audio. Pick the specific voice below.",
+    subtitle: LocalizedStringResource = SettingTexts.readAloudModel.caption,
     selectedModel: Binding<TTSModel>,
     models: [TTSModel] = TTSModel.readAloudModels,
     onModelChanged: (() -> Void)? = nil,

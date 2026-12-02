@@ -57,6 +57,8 @@ struct ReadAloudSettingsTab: View {
   private var modelSection: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
       TTSModelSelectionView(
+        title: SettingTexts.readAloudModel.title,
+        subtitle: SettingTexts.readAloudModel.caption,
         selectedModel: $viewModel.data.selectedReadAloudModel,
         onModelChanged: {
           Task { await viewModel.saveSettings() }
@@ -311,12 +313,12 @@ struct ReadAloudSettingsTab: View {
       SectionHeader(
         title: "Playback Speed",
         systemImage: "gauge.with.dots.needle.67percent",
-        subtitle: "How fast the audio is played back. Pitch is preserved.",
+        subtitle: SettingTexts.readAloudSpeed.caption,
         section: .readAloudSpeed
       )
 
       HStack(alignment: .center, spacing: 16) {
-        Text("Speed:")
+        Text(SettingTexts.readAloudSpeed.title)
           .font(.body)
           .fontWeight(.medium)
           .frame(width: SettingsConstants.labelWidth, alignment: .leading)

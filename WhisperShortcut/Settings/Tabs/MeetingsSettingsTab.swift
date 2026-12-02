@@ -87,17 +87,19 @@ struct MeetingsSettingsTab: View {
         section: .meetingsChunkInterval
       )
 
-      Picker("Interval:", selection: $viewModel.data.liveMeetingChunkInterval) {
+      Picker(selection: $viewModel.data.liveMeetingChunkInterval) {
         ForEach(LiveMeetingChunkInterval.allCases, id: \.self) { interval in
           Text(interval.displayName).tag(interval)
         }
+      } label: {
+        Text(SettingTexts.chunkInterval.title)
       }
       .pickerStyle(.segmented)
       .onChange(of: viewModel.data.liveMeetingChunkInterval) { _, _ in
         Task { await viewModel.saveSettings() }
       }
 
-      Text("Shorter intervals provide more responsive updates but use more API calls.")
+      Text(SettingTexts.chunkInterval.caption)
         .font(.callout)
         .foregroundColor(.secondary)
     }
@@ -128,8 +130,8 @@ struct MeetingsSettingsTab: View {
   @ViewBuilder
   private var meetingSummaryModelSection: some View {
     PromptModelSelectionView(
-      title: "Meeting Summary Model",
-      subtitle: "Model used for the rolling summary during the meeting and the final summary when it ends",
+      title: SettingTexts.meetingSummaryModel.title,
+      subtitle: SettingTexts.meetingSummaryModel.caption,
       selectedModel: $viewModel.data.selectedMeetingSummaryModel,
       // Summary generation is a text task routed through any provider — exclude the audio-only
       // GPT-Audio model (400s on text) and image-generation models that the default list would include.
@@ -154,7 +156,7 @@ struct MeetingsSettingsTab: View {
       )
 
       HStack(alignment: .center, spacing: 16) {
-        Text("Ask when meeting longer than:")
+        Text(SettingTexts.meetingSafeguard.title)
           .font(.body)
           .fontWeight(.medium)
           .frame(width: SettingsConstants.labelWidth, alignment: .leading)
@@ -174,7 +176,7 @@ struct MeetingsSettingsTab: View {
         Spacer()
       }
 
-      Text("Choose \"Never\" to disable.")
+      Text(SettingTexts.meetingSafeguard.caption)
         .font(.callout)
         .foregroundColor(.secondary)
     }

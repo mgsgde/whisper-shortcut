@@ -575,33 +575,37 @@ struct SpeechToTextSettingsTab: View {
           section: .dictationTuning
         )
 
-        Picker("Temperature:", selection: $viewModel.data.transcriptionTemperature) {
+        Picker(selection: $viewModel.data.transcriptionTemperature) {
           ForEach(TranscriptionTemperature.allCases, id: \.self) { value in
             Text(value.displayName).tag(value)
           }
+        } label: {
+          Text(SettingTexts.temperature.title)
         }
         .pickerStyle(.segmented)
         .onChange(of: viewModel.data.transcriptionTemperature) { _, _ in
           Task { await viewModel.saveSettings() }
         }
 
-        Text("Lower means more literal. WhisperShortcut uses 0.0, which reproduces what was said. Sending no value at all — as versions before 7.96 did — leaves the AI model on its own setting of 1.0, the most likely source of invented or swapped words.")
+        Text(SettingTexts.temperature.caption)
           .font(.caption)
           .foregroundColor(.secondary)
           .fixedSize(horizontal: false, vertical: true)
 
         if model.isGemini {
-          Picker("Thinking effort:", selection: $viewModel.data.transcriptionThinkingEffort) {
+          Picker(selection: $viewModel.data.transcriptionThinkingEffort) {
             ForEach(TranscriptionThinkingEffort.allCases, id: \.self) { value in
               Text(value.displayName).tag(value)
             }
+          } label: {
+            Text(SettingTexts.thinkingEffort.title)
           }
           .pickerStyle(.segmented)
           .onChange(of: viewModel.data.transcriptionThinkingEffort) { _, _ in
             Task { await viewModel.saveSettings() }
           }
 
-          Text("More thinking can help on hard audio, accents, and unusual vocabulary, at the cost of latency — on Flash-Lite the cost is close to zero, on Pro it roughly doubles. Only Flash-Lite can run at Minimal; the other Gemini models are clamped to Low.")
+          Text(SettingTexts.thinkingEffort.caption)
             .font(.caption)
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)

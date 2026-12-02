@@ -32,12 +32,14 @@ struct WritingStyleSettingsSection: View {
       SectionHeader(
         title: "Writing Style",
         systemImage: "signature",
-        subtitle: "Only Dictate Prompt uses it, so messages come out the way you write. Plain Dictate, Templates and Chat stay as they are. The app learns by itself from your sent Gmail and from what you dictate with Dictate into mail and chat apps such as Outlook, Mail, WhatsApp, Teams or Slack, not in the browser.",
+        subtitle: SettingTexts.writingStyleEnabled.caption,
         section: .writingStyle
       )
 
       VStack(alignment: .leading, spacing: 12) {
-        Toggle("Use my writing style in Dictate Prompt", isOn: $isEnabled)
+        Toggle(isOn: $isEnabled) {
+          Text(SettingTexts.writingStyleEnabled.title)
+        }
           .toggleStyle(.switch)
           .help("Learns from your sent emails and your dictations, and sends your style profile plus a few of your messages with each Dictate Prompt request, chosen by the app you are writing in. Not used with local models.")
 

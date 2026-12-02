@@ -71,7 +71,7 @@ struct PromptModelSelectionView: View {
       }
       return "In subscription mode, model selection is not available. Dictate Prompt uses Gemini 3.1 Flash-Lite; Writing Style uses \(subscriptionEffectiveModel?.displayName ?? "Gemini 3 Flash") (fixed)."
     }
-    return subtitle ?? "Choose the model that hears your spoken instruction and applies it to the selected text"
+    return subtitle ?? SettingTexts.dictatePromptModel.caption
   }
 
   private var subscriptionModeFixedModelLine: String {

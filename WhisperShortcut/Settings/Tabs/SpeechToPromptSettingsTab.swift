@@ -83,8 +83,9 @@ struct SpeechToPromptSettingsTab: View {
   @ViewBuilder
   private var promptModelPicker: some View {
     PromptModelSelectionView(
-      title: "Dictate Prompt Model",
+      title: SettingTexts.dictatePromptModel.title,
       systemImage: "cpu",
+      subtitle: SettingTexts.dictatePromptModel.caption,
       selectedModel: $viewModel.data.selectedPromptModel,
       recommendedModel: SettingsDefaults.selectedPromptModel,
       subscriptionMode: false,
@@ -103,8 +104,8 @@ struct SpeechToPromptSettingsTab: View {
   @ViewBuilder
   private var writingStyleModelSection: some View {
     PromptModelSelectionView(
-      title: "Writing Style Model",
-      subtitle: "The model that drafts your writing style profile from your messages.",
+      title: SettingTexts.improvementModel.title,
+      subtitle: SettingTexts.improvementModel.caption,
       showSectionHeader: false,
       selectedModel: $viewModel.data.selectedImprovementModel,
       // A text task: every text-producing chat model, no image-generation models.
@@ -179,7 +180,7 @@ struct SpeechToPromptSettingsTab: View {
 
       // Opt-in, off by default: text read through Accessibility leaves the Mac only with consent.
       ConsentToggleRow(
-        label: "Text around cursor:",
+        label: SettingTexts.fieldTextContext.title,
         accessibilityLabel: "Send text around the cursor",
         defaultsKey: UserDefaultsKeys.promptSendsFocusedFieldText,
         isOn: $viewModel.data.promptSendsFocusedFieldText,
@@ -188,7 +189,7 @@ struct SpeechToPromptSettingsTab: View {
         save: { Task { await viewModel.saveSettings() } }
       )
 
-      Text("When nothing is selected, sends the text of the field you are writing in, up to 3,000 characters before the cursor and 1,000 after, so the result fits what is already there. Never from password fields or password managers.")
+      Text(SettingTexts.fieldTextContext.caption)
         .font(.callout)
         .foregroundColor(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -197,7 +198,7 @@ struct SpeechToPromptSettingsTab: View {
       // fires when `data` is reloaded programmatically, which must never trigger a system
       // prompt. Only flipping this toggle on and agreeing in the alert gets there.
       ConsentToggleRow(
-        label: "Front window picture:",
+        label: SettingTexts.screenshotContext.title,
         accessibilityLabel: "Send picture of front window",
         defaultsKey: UserDefaultsKeys.screenshotInPromptMode,
         isOn: $viewModel.data.screenshotInPromptMode,
@@ -218,7 +219,7 @@ struct SpeechToPromptSettingsTab: View {
         save: { Task { await viewModel.saveSettings() } }
       )
 
-      Text("When nothing is selected, sends a picture of the front window, never the whole screen, unless the text around the cursor already gives enough to go on. Never for password fields or password managers.")
+      Text(SettingTexts.screenshotContext.caption)
         .font(.callout)
         .foregroundColor(.secondary)
         .fixedSize(horizontal: false, vertical: true)

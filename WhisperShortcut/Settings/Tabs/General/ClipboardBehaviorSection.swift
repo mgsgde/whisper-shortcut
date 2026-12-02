@@ -31,7 +31,7 @@ struct ClipboardBehaviorSection: View {
         .pointerCursorOnHover()
       #else
       HStack(alignment: .center, spacing: 16) {
-        Text("Auto-paste:")
+        Text(SettingTexts.autoPaste.title)
           .font(.body)
           .fontWeight(.medium)
           .frame(width: SettingsConstants.labelWidth, alignment: .leading)
@@ -61,7 +61,7 @@ struct ClipboardBehaviorSection: View {
         Spacer()
       }
 
-      Text("Pastes the result at the cursor (⌘V). Needs Accessibility permission.")
+      Text(SettingTexts.autoPaste.caption)
         .font(.callout)
         .foregroundColor(.secondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -118,22 +118,22 @@ struct ClipboardBehaviorSection: View {
 private enum AfterPasteClipboard: CaseIterable {
   case keep, restore, clear
 
-  var displayName: String {
+  var displayName: LocalizedStringResource {
     switch self {
-    case .keep: return String(localized: "Leave dictation")
-    case .restore: return String(localized: "Restore previous")
-    case .clear: return String(localized: "Empty it")
+    case .keep: return "Leave dictation"
+    case .restore: return SettingTexts.restoreClipboard.title
+    case .clear: return SettingTexts.clearClipboard.title
     }
   }
 
-  var explanation: String {
+  var explanation: LocalizedStringResource {
     switch self {
     case .keep:
-      return String(localized: "The dictated text stays on the clipboard, so you can paste it again with ⌘V.")
+      return "The dictated text stays on the clipboard, so you can paste it again with ⌘V."
     case .restore:
-      return String(localized: "Puts back what you had copied before, right after pasting.")
+      return SettingTexts.restoreClipboard.caption
     case .clear:
-      return String(localized: "Empties the clipboard after pasting, so a later ⌘V cannot paste an earlier dictation. Copy Last Transcription still works.")
+      return SettingTexts.clearClipboard.caption
     }
   }
 }
