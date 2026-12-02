@@ -13,12 +13,12 @@ struct RecordingSafeguardsSection: View {
       SectionHeader(
         title: "Recording Safeguards",
         systemImage: "shield",
-        subtitle: "Ask before processing long recordings to avoid accidental API usage",
+        subtitle: SettingTexts.recordingConfirm.caption,
         section: .generalRecordingSafeguards
       )
 
       HStack(alignment: .center, spacing: 16) {
-        Text("Ask when recording longer than:")
+        Text(SettingTexts.recordingConfirm.title)
           .font(.body)
           .fontWeight(.medium)
           .frame(width: SettingsConstants.labelWidth, alignment: .leading)

@@ -67,7 +67,7 @@ enum ChatAppIndex {
       guard setting.unavailableReason() == nil else { continue }
       let title = setting.text.map { $0.englishTitle } ?? setting.title
       var entry = "\(title) [\(setting.id)]"
-      if let text = setting.text {
+      if let text = setting.text, text.inIndex {
         entry += " — \(text.englishCaption)"
       }
       if entriesByCategory[setting.category] == nil {

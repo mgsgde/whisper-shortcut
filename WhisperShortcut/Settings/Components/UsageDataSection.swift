@@ -19,12 +19,14 @@ struct UsageDataSection: View {
       SectionHeader(
         title: "Usage Data",
         systemImage: "tray.full",
-        subtitle: "Keeps your dictations, prompts and chats on this Mac so you can ask the Chat or a connected AI app why something went wrong and let it fix a term or a rule. Nothing reads it on its own.",
+        subtitle: SettingTexts.saveUsageData.caption,
         section: .privacyUsageData
       )
 
       VStack(alignment: .leading, spacing: 10) {
-        Toggle("Save usage data", isOn: $saveUsageData)
+        Toggle(isOn: $saveUsageData) {
+          Text(SettingTexts.saveUsageData.title)
+        }
           .toggleStyle(.switch)
           .disabled(offlineMode)
 

@@ -43,6 +43,26 @@ final class SettingTextsTests: XCTestCase {
     XCTAssertLessThanOrEqual(SettingTexts.pendingCatalogIDs.count, 33)
   }
 
+  /// Every caption is an existing string-catalog key, with a German translation, so moving the
+  /// literal into `SettingTexts` does not drop the translation the Settings row already had.
+  func testCaptionKeysHaveGermanTranslations() throws {
+    let url = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("WhisperShortcut/Localizable.xcstrings")
+    let data = try Data(contentsOf: url)
+    let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let strings = try XCTUnwrap(root["strings"] as? [String: Any])
+    for text in SettingTexts.all {
+      let entry = try XCTUnwrap(strings[text.englishCaption] as? [String: Any], "missing caption key for \(text.id)")
+      let locs = try XCTUnwrap(entry["localizations"] as? [String: Any], text.id)
+      let de = try XCTUnwrap(locs["de"] as? [String: Any], "\(text.id) caption has no de translation")
+      if let unit = de["stringUnit"] as? [String: Any] {
+        XCTAssertEqual(unit["state"] as? String, "translated", text.id)
+        XCTAssertFalse((unit["value"] as? String ?? "").isEmpty, text.id)
+      }
+    }
+  }
+
   func testFieldHintJSONDescriptionIsTheCaption() {
     guard let setting = catalog().first(where: { $0.id == "dictation.field_hint" }) else {
       return XCTFail("dictation.field_hint missing from the catalog")

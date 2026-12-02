@@ -35,7 +35,18 @@ final class ChatAppIndexTests: XCTestCase {
     XCTAssertEqual(first, second)
     XCTAssertTrue(first.contains("dictation.field_hint"), first)
     XCTAssertTrue(first.contains(SettingTexts.fieldHint.englishCaption), first)
+    XCTAssertTrue(SettingTexts.fieldHint.inIndex)
     XCTAssertTrue(first.contains("- Dictate: Record speech."), first)
+  }
+
+  /// Captions of `inIndex` settings are in the head. Captions of the others stay out:
+  /// `screenshot.save_enabled` has a caption, and it is not flagged.
+  func testHeadIncludesIndexedCaptionAndOmitsUnindexed() {
+    let head = ChatAppIndex.head(features: ["Dictate: Record speech."], catalog: MCPTestEnv().settingsCatalog)
+    XCTAssertTrue(SettingTexts.temperature.inIndex)
+    XCTAssertTrue(head.contains(SettingTexts.temperature.englishCaption), head)
+    XCTAssertFalse(SettingTexts.screenshotSave.inIndex)
+    XCTAssertFalse(head.contains(SettingTexts.screenshotSave.englishCaption), head)
   }
 
   func testTailBoolOffOmitsStringsAndLists() {
@@ -61,7 +72,8 @@ final class ChatAppIndexTests: XCTestCase {
     let head = ChatAppIndex.head(features: features, catalog: items)
     let tail = ChatAppIndex.tail(catalog: items)
     print("APP-INDEX-SIZE head=\(head.count) tail=\(tail.count)")
-    XCTAssertLessThanOrEqual(head.count, 9000)
+    // Measured 10016 after the 2026-12-02 caption move (~2.5k tokens); raise only on purpose.
+    XCTAssertLessThanOrEqual(head.count, 10500)
     XCTAssertLessThanOrEqual(tail.count, 2500)
   }
 

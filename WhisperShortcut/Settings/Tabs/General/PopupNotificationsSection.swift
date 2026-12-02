@@ -18,7 +18,7 @@ struct PopupNotificationsSection: View {
         SectionHeader(
           title: "Popup Notifications",
           systemImage: "bell",
-          subtitle: "A small window shows the transcribed text and AI replies.",
+          subtitle: SettingTexts.notificationsEnabled.caption,
           section: .notificationsPopup)
       } else {
         SectionHeader(
@@ -30,7 +30,7 @@ struct PopupNotificationsSection: View {
 
       if includeToggle {
         HStack(alignment: .center, spacing: 16) {
-          Text("Show Notifications:")
+          Text(SettingTexts.notificationsEnabled.title)
             .font(.body)
             .fontWeight(.medium)
             .frame(width: SettingsConstants.labelWidth, alignment: .leading)
