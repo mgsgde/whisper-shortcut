@@ -5380,7 +5380,7 @@ struct ChatInputAreaView: View {
     }
   }
 
-  // MARK: - Input Bar (Claude-style: composer on top, toolbar below)
+  // MARK: - Input Bar (Claude-style: one slim row, model line below)
 
   /// Meeting-only strip above the composer: the team's own commands as one-click buttons, and one
   /// line saying exactly what the model can see. A meeting chat is used under time pressure — there
@@ -5436,67 +5436,139 @@ struct ChatInputAreaView: View {
     return String(localized: "Message \(model.displayName) · no web search or tools…")
   }
 
-  private var inputBar: some View {
-    VStack(spacing: 0) {
-      meetingComposerStrip
-
-      // Composer: NSTextView with inline screenshot/paste/file attachments.
-      ChatComposerTextView(
-        controller: composer,
-        placeholder: composerPlaceholder,
-        fontDesign: fontDesign,
-        onSubmit: { submitComposer() },
-        onCancel: {
-          if viewModel.isSending { viewModel.cancelSend() }
-        },
-        onTabComplete: { handleTabComplete() },
-        onMoveSelection: { delta in moveSuggestionSelection(by: delta) },
-        onClickScreenshot: { data in onTapScreenshotThumbnail(data) },
-        onAttachmentRejected: { viewModel.errorMessage = $0 }
-      )
-      .frame(height: inputHeight)
-
-      // Toolbar row below composer: action buttons left, model selector + send right
-      HStack(spacing: 4) {
-        composerToolbarButton(
-          icon: "paperclip",
-          label: "/attach",
-          help: "Attach a file (PDF, image, …) to your next message.",
-          isDisabled: viewModel.isSending,
-          action: { viewModel.attachFile() })
-
-        composerToolbarButton(
-          icon: "folder",
-          label: "/folder",
-          help: "Share a folder so the chat can list, read, and search files in it. You can also drop a folder onto this window.",
-          isDisabled: viewModel.isSending,
-          action: { viewModel.shareFolder() })
-
-        composerToolbarButton(
-          icon: "camera.viewfinder",
-          label: "/screenshot",
-          help: "Capture screen without this window; image will be attached to your next message.",
-          tint: viewModel.screenshotCaptureInProgress ? ChatTheme.secondaryText.opacity(0.6) : ChatTheme.secondaryText,
-          isDisabled: viewModel.screenshotCaptureInProgress || viewModel.isSending,
-          showsProgress: viewModel.screenshotCaptureInProgress,
-          action: { Task { await viewModel.captureScreenshot() } })
-
-        if !viewModel.singleChatOnly {
-          composerToolbarButton(
-            icon: "square.and.pencil",
-            label: "/new",
-            help: "Start a new chat (previous chat stays in history)",
-            action: { viewModel.createNewSession() })
+  /// Claude-style composer (Magnus, 2026-11-20: "eins zu eins wie Claude"): one slim rounded row —
+  /// a "+" menu with the attach / folder / screenshot / new chat / meeting actions, the text field,
+  /// and the send button — with the model picker as quiet text underneath, as in Claude desktop.
+  /// A running meeting keeps a red stop button visible next to "+" so it is never one menu away.
+  private var composerPlusMenu: some View {
+    Menu {
+      Button { viewModel.attachFile() } label: { Label("Attach File…", systemImage: "paperclip") }
+        .disabled(viewModel.isSending)
+      Button { viewModel.shareFolder() } label: { Label("Share Folder…", systemImage: "folder") }
+        .disabled(viewModel.isSending)
+      Button { Task { await viewModel.captureScreenshot() } } label: {
+        Label("Take Screenshot", systemImage: "camera.viewfinder")
+      }
+      .disabled(viewModel.screenshotCaptureInProgress || viewModel.isSending)
+      Divider()
+      if !viewModel.singleChatOnly {
+        Button { viewModel.createNewSession() } label: { Label("New Chat", systemImage: "square.and.pencil") }
+      }
+      Button { viewModel.handleMeetingButtonTap() } label: {
+        Label(viewModel.isMeetingActive ? "Stop Meeting" : "Start Meeting", systemImage: "record.circle")
+      }
+    } label: {
+      Group {
+        if viewModel.screenshotCaptureInProgress {
+          ProgressView().controlSize(.mini)
+        } else {
+          Image(systemName: "plus").font(.system(size: 15, weight: .regular))
         }
+      }
+      .foregroundColor(ChatTheme.secondaryText)
+      .frame(width: 28, height: 28)
+      .contentShape(Rectangle())
+    }
+    .menuStyle(.borderlessButton)
+    .menuIndicator(.hidden)
+    .fixedSize()
+    .help("Attach a file, share a folder, take a screenshot, start a new chat or a meeting")
+    .accessibilityLabel("More actions")
+    .pointerCursorOnHover()
+  }
 
-        composerToolbarButton(
-          icon: "record.circle",
-          label: "/meeting",
-          help: viewModel.isMeetingActive ? ("Stop the current meeting recording" as LocalizedStringKey) : "Start a new live meeting recording",
-          tint: viewModel.isMeetingActive ? .red : ChatTheme.secondaryText,
-          action: { viewModel.handleMeetingButtonTap() })
+  private var inputBar: some View {
+    VStack(spacing: 6) {
+      VStack(spacing: 0) {
+        meetingComposerStrip
 
+        HStack(alignment: .bottom, spacing: 4) {
+          composerPlusMenu
+            .padding(.bottom, 9)
+
+          if viewModel.isMeetingActive {
+            composerToolbarButton(
+              icon: "record.circle",
+              label: "/meeting",
+              help: "Stop the current meeting recording",
+              tint: .red,
+              action: { viewModel.handleMeetingButtonTap() })
+            .padding(.bottom, 5)
+          }
+
+          // Composer: NSTextView with inline screenshot/paste/file attachments.
+          ChatComposerTextView(
+            controller: composer,
+            placeholder: composerPlaceholder,
+            fontDesign: fontDesign,
+            onSubmit: { submitComposer() },
+            onCancel: {
+              if viewModel.isSending { viewModel.cancelSend() }
+            },
+            onTabComplete: { handleTabComplete() },
+            onMoveSelection: { delta in moveSuggestionSelection(by: delta) },
+            onClickScreenshot: { data in onTapScreenshotThumbnail(data) },
+            onAttachmentRejected: { viewModel.errorMessage = $0 }
+          )
+          .frame(height: inputHeight)
+
+          // Send / Stop button
+          Button(action: {
+            if viewModel.isSending {
+              viewModel.cancelSend()
+            } else {
+              submitComposer()
+            }
+          }) {
+            Group {
+              if viewModel.isSending {
+                Image(systemName: "stop.fill")
+                  .font(.system(size: 12, weight: .semibold))
+                  .foregroundColor(ChatTheme.primaryText)
+              } else {
+                Image(systemName: "arrow.up")
+                  .font(.system(size: 14, weight: .bold))
+                  .foregroundColor(hasContent ? .white : ChatTheme.secondaryText.opacity(0.5))
+              }
+            }
+            .frame(width: 28, height: 28)
+            .background(
+              RoundedRectangle(cornerRadius: 8)
+                .fill(viewModel.isSending ? ChatTheme.primaryText.opacity(0.14) : (hasContent ? ChatTheme.sendAccent : ChatTheme.primaryText.opacity(0.06)))
+            )
+          }
+          .buttonStyle(.plain)
+          .disabled(!hasContent && !viewModel.isSending)
+          .help(viewModel.isSending ? ("Stop sending (⌘.)" as LocalizedStringKey) : "Send message")
+          .accessibilityLabel(viewModel.isSending ? ("Stop sending" as LocalizedStringKey) : "Send message")
+          .pointerCursorOnHover()
+          .padding(.bottom, 5)
+        }
+        .padding(.horizontal, 6)
+      }
+      .background(ChatTheme.controlBackground)
+      .clipShape(RoundedRectangle(cornerRadius: 12))
+      .overlay(
+        // --cds-fizzy-lake-color-composer-ring (#ffffff14)
+        RoundedRectangle(cornerRadius: 12)
+          .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+      )
+      .contentShape(Rectangle())
+      .onTapGesture {
+        composer.focus()
+      }
+
+      // Below the composer, right-aligned like Claude's model line.
+      HStack(spacing: 6) {
         Spacer()
+
+        // Queue count indicator (current session's queue only)
+        let queuedHere = viewModel.messageQueue.filter { $0.sessionId == viewModel.currentSessionId }.count
+        if viewModel.isSending && queuedHere > 0 {
+          Text("\(queuedHere) queued")
+            .font(.caption2)
+            .foregroundColor(ChatTheme.secondaryText)
+        }
 
         if let reviewModel = viewModel.improveReviewModel {
           improveReviewChip(reviewModel)
@@ -5530,13 +5602,12 @@ struct ChatInputAreaView: View {
           Divider()
           Button("API Keys & Endpoints…") { SettingsManager.shared.showSettings(tab: .accounts) }
         } label: {
-          HStack(spacing: 4) {
-            Image(systemName: "cpu").font(.caption)
-            Text(resolvedOpenGeminiModel.displayName).font(.caption)
-          }
-          .foregroundColor(ChatTheme.secondaryText)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 5)
+          // Claude shows the model as quiet text under the composer ("Opus 5.5  Medium").
+          Text(resolvedOpenGeminiModel.displayName)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundColor(ChatTheme.secondaryText)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
           .contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton)
@@ -5544,65 +5615,14 @@ struct ChatInputAreaView: View {
         .help("Select model")
 
         ComposerModelReadinessBadge(model: resolvedOpenGeminiModel.localMLXModelType)
-
-        // Queue count indicator (current session's queue only)
-        let queuedHere = viewModel.messageQueue.filter { $0.sessionId == viewModel.currentSessionId }.count
-        if viewModel.isSending && queuedHere > 0 {
-          Text("\(queuedHere) queued")
-            .font(.caption2)
-            .foregroundColor(ChatTheme.secondaryText)
-        }
-
-        // Send / Stop button
-        Button(action: {
-          if viewModel.isSending {
-            viewModel.cancelSend()
-          } else {
-            submitComposer()
-          }
-        }) {
-          Group {
-            if viewModel.isSending {
-              Image(systemName: "stop.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(ChatTheme.primaryText)
-            } else {
-              Image(systemName: "arrow.up")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundColor(hasContent ? .white : ChatTheme.secondaryText.opacity(0.5))
-            }
-          }
-          .frame(width: 30, height: 30)
-          .background(
-            RoundedRectangle(cornerRadius: 8)
-              .fill(viewModel.isSending ? ChatTheme.primaryText.opacity(0.14) : (hasContent ? ChatTheme.sendAccent : ChatTheme.primaryText.opacity(0.06)))
-          )
-        }
-        .buttonStyle(.plain)
-        .disabled(!hasContent && !viewModel.isSending)
-        .help(viewModel.isSending ? ("Stop sending (⌘.)" as LocalizedStringKey) : "Send message")
-        .accessibilityLabel(viewModel.isSending ? ("Stop sending" as LocalizedStringKey) : "Send message")
-        .pointerCursorOnHover()
       }
-      .padding(.horizontal, 8)
-      .padding(.vertical, 6)
+      .padding(.horizontal, 4)
     }
     .frame(maxWidth: 720)
-    // Composer sits one step lighter than the canvas, like Claude's input box.
-    .background(ChatTheme.controlBackground)
-    .clipShape(RoundedRectangle(cornerRadius: 14))
-    .overlay(
-      RoundedRectangle(cornerRadius: 14)
-        .strokeBorder(ChatTheme.primaryText.opacity(ChatTheme.borderOpacity), lineWidth: 1)
-    )
     .frame(maxWidth: .infinity, alignment: .center)
     .padding(.horizontal, 24)
     .padding(.top, 10)
-    .padding(.bottom, 14)
-    .contentShape(Rectangle())
-    .onTapGesture {
-      composer.focus()
-    }
+    .padding(.bottom, 10)
   }
 
 

@@ -130,3 +130,22 @@ enum SettingsTheme {
   static let hover = dynamic(
     light: NSColor.black.withAlphaComponent(0.05), dark: NSColor.white.withAlphaComponent(0.075))  // ghost-hover
 }
+
+/// Floating pop-ups (Dictate Prompt card, recording / Read Aloud pill), styled like Claude's
+/// quick-entry bar (Magnus, 2026-11-20). Colors measured from that bar's pixels: a cool charcoal
+/// with a faint blue cast, slightly lighter at the top, a hairline border, terracotta confirm.
+enum PopupTheme {
+  /// Top-to-bottom gradient, #25242E → #181722 as measured.
+  static let background = LinearGradient(
+    colors: [
+      Color(red: 37/255, green: 36/255, blue: 46/255),   // #25242E
+      Color(red: 24/255, green: 23/255, blue: 34/255),   // #181722
+    ],
+    startPoint: .top, endPoint: .bottom)
+  /// Hairline edge, just visible against dark windows.
+  static let border = Color.white.opacity(0.07)
+  /// ✓ / send — Claude's terracotta (#D97757, the bar's send button).
+  static let confirm = ChatTheme.sendAccent
+  /// ✕, skip and other secondary round buttons.
+  static let secondaryButton = Color.white.opacity(0.12)
+}

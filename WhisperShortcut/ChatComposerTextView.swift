@@ -724,7 +724,7 @@ struct ChatComposerTextView: NSViewRepresentable {
       .font: ChatTheme.bodyNSFont(size: ChatTheme.bodyFontSize),
       .foregroundColor: ChatTheme.primaryNSText,
     ]
-    tv.textContainerInset = NSSize(width: 8, height: 10)
+    tv.textContainerInset = NSSize(width: 4, height: 6)  // slim one-line composer, like Claude
     tv.isAutomaticQuoteSubstitutionEnabled = false
     tv.isAutomaticDashSubstitutionEnabled = false
     tv.isAutomaticTextReplacementEnabled = false

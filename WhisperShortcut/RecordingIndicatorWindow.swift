@@ -297,7 +297,7 @@ private struct SpeedButton: View {
         .font(.system(size: 10, weight: .bold).monospacedDigit())
         .foregroundColor(.white)
         .frame(width: 40, height: 22)
-        .background(Capsule().fill(Color(white: 0.28)))
+        .background(Capsule().fill(PopupTheme.secondaryButton))
         .contentShape(Capsule())
     }
     .buttonStyle(.plain)
@@ -388,7 +388,7 @@ private enum QuickActionCardMetrics {
   static let padding: CGFloat = 4
   static let dividerHeight: CGFloat = 1
   static let dividerSpacing: CGFloat = 4
-  static let cornerRadius: CGFloat = 16
+  static let cornerRadius: CGFloat = 20  // Claude quick-entry bar corners
 
   /// Quick action rows the card shows; the store caps its list at the same number.
   static let visibleActions = QuickActionStore.cardEntries
@@ -475,11 +475,11 @@ private struct QuickActionCardView: View {
     .padding(QuickActionCardMetrics.padding)
     .background(
       RoundedRectangle(cornerRadius: QuickActionCardMetrics.cornerRadius, style: .continuous)
-        .fill(Color.black.opacity(0.92))
+        .fill(PopupTheme.background)
     )
     .overlay(
       RoundedRectangle(cornerRadius: QuickActionCardMetrics.cornerRadius, style: .continuous)
-        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+        .strokeBorder(PopupTheme.border, lineWidth: 1)
     )
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Dictate Prompt")
@@ -829,7 +829,7 @@ private struct QuickActionCardView: View {
   private var footer: some View {
     HStack(spacing: 8) {
       PillCircleButton(
-        symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
+        symbolName: "xmark", foreground: .white, background: PopupTheme.secondaryButton,
         accessibilityLabel: "Discard recording", action: onCancel)
       LevelBarsView(levels: levels)
       Text(footerLabel)
@@ -844,7 +844,7 @@ private struct QuickActionCardView: View {
           .foregroundColor(.white.opacity(0.4))
       }
       PillCircleButton(
-        symbolName: "checkmark", foreground: .black, background: .white,
+        symbolName: "checkmark", foreground: .white, background: PopupTheme.confirm,
         accessibilityLabel: isTyping ? ("Run typed instruction" as LocalizedStringKey) : "Stop and process",
         action: onConfirm)
     }
@@ -984,7 +984,7 @@ struct RecordingIndicatorView: View {
       switch model.phase {
       case .recording:
         PillCircleButton(
-          symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
+          symbolName: "xmark", foreground: .white, background: PopupTheme.secondaryButton,
           accessibilityLabel: "Discard recording", action: onCancel)
         LevelBarsView(levels: model.levels)
         Text(model.statusLabel)
@@ -1001,11 +1001,11 @@ struct RecordingIndicatorView: View {
             .layoutPriority(-1)
         }
         PillCircleButton(
-          symbolName: "checkmark", foreground: .black, background: .white,
+          symbolName: "checkmark", foreground: .white, background: PopupTheme.confirm,
           accessibilityLabel: "Stop and process", action: onConfirm)
       case .processing:
         PillCircleButton(
-          symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
+          symbolName: "xmark", foreground: .white, background: PopupTheme.secondaryButton,
           accessibilityLabel: "Cancel processing", action: onCancel)
         if let progress = model.processingProgress {
           ProgressRingView(fraction: progress)
@@ -1032,10 +1032,10 @@ struct RecordingIndicatorView: View {
         }
       case .speaking:
         PillCircleButton(
-          symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
+          symbolName: "xmark", foreground: .white, background: PopupTheme.secondaryButton,
           accessibilityLabel: "Stop reading aloud", action: onCancel)
         PillCircleButton(
-          symbolName: "gobackward.10", foreground: .white, background: Color(white: 0.28),
+          symbolName: "gobackward.10", foreground: .white, background: PopupTheme.secondaryButton,
           accessibilityLabel: "Back 10 seconds", action: { onSkip(-Self.skipInterval) })
         PillCircleButton(
           symbolName: model.isPaused ? "play.fill" : "pause.fill", foreground: .black, background: .white,
@@ -1045,7 +1045,7 @@ struct RecordingIndicatorView: View {
           isBusy: model.isBuffering && !model.isPaused,
           action: onTogglePause)
         PillCircleButton(
-          symbolName: "goforward.10", foreground: .white, background: Color(white: 0.28),
+          symbolName: "goforward.10", foreground: .white, background: PopupTheme.secondaryButton,
           accessibilityLabel: "Forward 10 seconds", action: { onSkip(Self.skipInterval) })
         ScrubberView(model: model, onSeek: onSeek)
         if model.isBuffering && !model.isPaused {
@@ -1066,7 +1066,8 @@ struct RecordingIndicatorView: View {
     }
     .padding(.horizontal, 8)
     .frame(width: size.width, height: size.height)
-    .background(Capsule().fill(Color.black.opacity(0.92)))
+    .background(Capsule().fill(PopupTheme.background))
+    .overlay(Capsule().strokeBorder(PopupTheme.border, lineWidth: 1))
     .accessibilityElement(children: .contain)
     .accessibilityLabel(accessibilityTitle)
   }
