@@ -1,19 +1,14 @@
-## Dictate Prompt
-- Dictate Prompt now skips calling the AI model entirely when it detects no speech in your recording, instead of waiting on a response to silence.
-- Fixed a brief delay the first time you used Dictate Prompt, caused by the speech detector only loading on that first use.
-
 ## Dictation
-- Added an optional cleanup step for Dictate: after transcription, a lightweight text model can tidy up filler words and formatting. Look for "Clean up dictation" in Settings.
-- Gemini 3.8 Flash has been retired from dictation: if you had it selected, you've been moved to Gemini 3.1 Flash-Lite, and the built-in Gemini fallback is now Gemini 3.5 Transcribe.
-- GPT Transcribe results now go through the same filler-word cleanup as other models.
+- Fixed a bug where Whisper's built-in glossary could reduce accuracy on recordings longer than 30 seconds.
 
 ## Chat
-- Fixed a bug where Gemini chat could fail with an error after the model made several tool calls in parallel.
-
-## Fixes and internal improvements
-- Fixed an issue where connecting to Claude Desktop or Codex could leave behind stale tokens after switching between app builds.
+- Chat now checks your usage log before giving a personal recommendation (e.g. "Would you recommend this for me?") instead of answering generically.
+- Chat has a built-in, always-up-to-date index of the app's features, settings, and your current values, so it can answer questions about WhisperShortcut and your configuration more reliably.
+- Every setting now has a caption that Chat and the MCP connection can read, matching exactly what you see in Settings.
+- Added an "Ask in Chat" button to each Settings section, so you can ask about that section directly.
+- The weak-model warning in Chat now only appears before a setting is changed, not when settings or config history are just being read.
 
 ## Installation
 Download the DMG from the [releases page](https://github.com/mgsgde/whisper-shortcut/releases), open it, and drag WhisperShortcut to your Applications folder.
 
-**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.13...v9.14
+**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.14...v9.15

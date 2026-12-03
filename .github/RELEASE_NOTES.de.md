@@ -1,19 +1,14 @@
-## Diktat-Prompt
-- Der Diktat-Prompt überspringt jetzt das KI-Modell komplett, wenn er keine Sprache in Ihrer Aufnahme erkennt, statt auf eine Antwort zur Stille zu warten.
-- Eine kurze Verzögerung bei der ersten Nutzung des Diktat-Prompts behoben, die dadurch entstand, dass die Spracherkennung erst beim ersten Einsatz geladen wurde.
-
 ## Diktat
-- Einen optionalen Aufräumschritt für das Diktat hinzugefügt: Nach der Transkription kann ein leichtgewichtiges Textmodell Füllwörter und Formatierung glätten. Zu finden unter „Diktat aufräumen" in den Einstellungen.
-- Gemini 3.8 Flash wurde beim Diktat abgelöst: Falls Sie es ausgewählt hatten, wurden Sie auf Gemini 3.1 Flash-Lite umgestellt, und das eingebaute Gemini-Fallback-Modell ist jetzt Gemini 3.5 Transcribe.
-- Ergebnisse von GPT Transcribe durchlaufen jetzt denselben Füllwörter-Aufräumschritt wie andere Modelle.
+- Einen Fehler behoben, bei dem das eingebaute Glossar bei Aufnahmen über 30 Sekunden die Genauigkeit von Whisper verschlechtern konnte.
 
 ## Chat
-- Einen Fehler behoben, bei dem der Gemini-Chat nach mehreren parallelen Tool-Aufrufen des Modells fehlschlagen konnte.
-
-## Fehlerbehebungen und interne Verbesserungen
-- Ein Problem behoben, bei dem die Verbindung zu Claude Desktop oder Codex nach dem Wechsel zwischen App-Builds veraltete Tokens zurücklassen konnte.
+- Der Chat prüft jetzt Ihr Nutzungsprotokoll, bevor er eine persönliche Empfehlung gibt (z. B. bei „Würdest du mir das empfehlen?"), statt generisch zu antworten.
+- Der Chat verfügt jetzt über einen stets aktuellen Überblick über die Funktionen und Einstellungen der App inklusive Ihrer aktuellen Werte, wodurch er Fragen zu WhisperShortcut und Ihrer Konfiguration zuverlässiger beantworten kann.
+- Jede Einstellung hat jetzt eine Beschreibung, die Chat und die MCP-Verbindung auslesen können – identisch mit dem, was in den Einstellungen angezeigt wird.
+- Einen „Im Chat fragen"-Button für jeden Einstellungsbereich hinzugefügt, mit dem Sie direkt zu diesem Bereich nachfragen können.
+- Die Warnung zu schwächeren Modellen im Chat erscheint jetzt nur noch vor einer Änderung einer Einstellung, nicht mehr beim bloßen Lesen von Einstellungen oder der Konfigurationshistorie.
 
 ## Installation
 Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner „Programme".
 
-**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.13...v9.14
+**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.14...v9.15
