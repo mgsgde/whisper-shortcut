@@ -66,6 +66,8 @@ struct QuickPromptsSection: View {
         }
       }
       .toggleStyle(.switch)
+      // Own prompts fill the card first; with every row taken, learned ones never show.
+      .disabled(cardIsFull)
     }
     .onAppear(perform: load)
     .onReceive(NotificationCenter.default.publisher(for: .settingsChangedExternally)) { _ in load() }
@@ -132,8 +134,19 @@ struct QuickPromptsSection: View {
     .fixedSize(horizontal: false, vertical: true)
   }
 
+  /// Distinct non-blank own prompts fill every row of the ⌘2 card, so the switch has no effect.
+  private var cardIsFull: Bool {
+    let keys = Set(rows.map {
+      QuickActionStore.normalizeKey($0.text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }.filter { !$0.isEmpty })
+    return keys.count >= QuickActionStore.cardEntries
+  }
+
   private var learnedCaption: String {
-    rows.isEmpty
+    if cardIsFull {
+      return String(localized: "All three rows are taken by your own prompts.")
+    }
+    return rows.isEmpty
       ? String(localized: "Learned from your Dictate Prompt instructions of the last 30 days.")
       : String(localized: "Learned from your Dictate Prompt instructions of the last 30 days. They only fill rows your own prompts leave free.")
   }

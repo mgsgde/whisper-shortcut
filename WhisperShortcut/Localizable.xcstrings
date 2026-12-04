@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "All three rows are taken by your own prompts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle drei Plätze sind mit Ihren eigenen Prompts belegt."
+          }
+        }
+      }
+    },
     "Ask in Chat" : {
       "localizations" : {
         "de" : {
