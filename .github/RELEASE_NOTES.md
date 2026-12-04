@@ -1,14 +1,8 @@
-## Dictation
-- Fixed a bug where Whisper's built-in glossary could reduce accuracy on recordings longer than 30 seconds.
-
-## Chat
-- Chat now checks your usage log before giving a personal recommendation (e.g. "Would you recommend this for me?") instead of answering generically.
-- Chat has a built-in, always-up-to-date index of the app's features, settings, and your current values, so it can answer questions about WhisperShortcut and your configuration more reliably.
-- Every setting now has a caption that Chat and the MCP connection can read, matching exactly what you see in Settings.
-- Added an "Ask in Chat" button to each Settings section, so you can ask about that section directly.
-- The weak-model warning in Chat now only appears before a setting is changed, not when settings or config history are just being read.
+## Quick Prompts
+- Own prompts now always appear on the Quick Prompts card; learned (frequently used) prompts only fill the rows your own prompts leave free, so a newly added own prompt is no longer pushed off the card by learned ones.
+- The "Also show prompts you use often" switch is now disabled with a note ("All three rows are taken by your own prompts.") when your own prompts already fill all three rows, since it would have no effect.
 
 ## Installation
 Download the DMG from the [releases page](https://github.com/mgsgde/whisper-shortcut/releases), open it, and drag WhisperShortcut to your Applications folder.
 
-**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.14...v9.15
+**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.15...v9.16
