@@ -12339,12 +12339,12 @@
         }
       }
     },
-    "Learned from your Dictate Prompt instructions of the last 30 days, listed below your own prompts." : {
+    "Learned from your Dictate Prompt instructions of the last 30 days. They only fill rows your own prompts leave free." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gelernt aus Ihren Dictate-Prompt-Anweisungen der letzten 30 Tage, unter Ihren eigenen Prompts aufgeführt."
+            "value" : "Gelernt aus Ihren Dictate-Prompt-Anweisungen der letzten 30 Tage. Sie füllen nur Plätze, die Ihre eigenen Prompts frei lassen."
           }
         }
       }

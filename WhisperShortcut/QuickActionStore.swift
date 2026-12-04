@@ -3,8 +3,9 @@
 //  WhisperShortcut
 //
 //  Dictate Prompt quick actions for ⌘2. Usage over the last 30 days decides which
-//  prompts appear (own prompts win ties); their position stays fixed — Settings order
-//  with own prompts, stable slots without. The log is read off the main thread and
+//  of the user's own prompts appear; learned entries only fill free rows. Position
+//  stays fixed — Settings order for own prompts, then learned order — and stable
+//  slots when there are no own prompts. The log is read off the main thread and
 //  cached; the ⌘2 path only touches the cache and UserDefaults.
 //
 
@@ -90,13 +91,13 @@ struct QuickAction: Equatable, Identifiable {
 
 /// Dictate Prompt quick actions for ⌘2.
 ///
-/// Usage over the last 30 days decides which prompts the card shows. Own prompts and
-/// ones learned from the interaction log are ranked together; when the number of uses
-/// ties, own prompts win. The ones that make the card then keep a fixed position: own
-/// prompts in their Settings order, then learned entries in learned order. Without own
-/// prompts the card uses stable slots instead of recency order. Built-in defaults fill
-/// the list only when the user has none of their own: when logging is off, Offline Mode
-/// is on, or fewer than three learned instructions clear the bar.
+/// Usage over the last 30 days decides which of the user's own prompts the card shows.
+/// Own prompts always come first; learned ones only fill free rows. The ones that make
+/// the card then keep a fixed position: own prompts in their Settings order, then
+/// learned entries in learned order. Without own prompts the card uses stable slots
+/// instead of recency order. Built-in defaults fill the list only when the user has
+/// none of their own: when logging is off, Offline Mode is on, or fewer than three
+/// learned instructions clear the bar.
 final class QuickActionStore {
 
   static let shared = QuickActionStore()
@@ -105,7 +106,7 @@ final class QuickActionStore {
   static let maxEntries = 5
   /// Own prompts kept in Settings. The ⌘2 card shows the `cardEntries` most-used of them.
   static let maxCustomEntries = 9
-  /// How many of the most-used prompts the ⌘2 card shows above the text field. Own prompts win ties.
+  /// How many prompts the ⌘2 card shows above the text field. Own prompts fill those rows first.
   static let cardEntries = 3
   static let minimumCount = 2
   static let maxKeyLength = 60
@@ -326,13 +327,15 @@ final class QuickActionStore {
     return padding(learned)
   }
 
-  /// With own prompts, usage over the last 30 days decides which `cardEntries` prompts
-  /// appear. Own prompts and learned entries are ranked together by `counts` (a missing
-  /// key counts as 0). Ties keep candidate order, so own prompts win ties. A learned
-  /// entry whose kind matches an entry already taken is left out (`.other` is not
-  /// compared). The selected entries are then returned in a stable order: own prompts in
-  /// their Settings order, then the selected learned entries in `learned` order. Usage
-  /// decides which ones show, never where.
+  /// With own prompts, usage over the last 30 days ranks those prompts alone by
+  /// `counts` (a missing key counts as 0; ties keep Settings order) and the first
+  /// `cardEntries` of them always come first. Learned entries only fill the rows left
+  /// free, in `learned` order: a key already owned is skipped, and so is a learned
+  /// entry whose kind matches one already taken by a selected own prompt or an earlier
+  /// selected learned entry (`.other` is not compared). The result is the selected own
+  /// prompts in Settings order, then the selected learned entries in `learned` order.
+  /// Usage decides which own prompts show, never where, and a learned entry never
+  /// displaces an own prompt.
   /// Own prompts are capped at `maxCustomEntries` before ranking; learning off returns
   /// them in their own order, still capped at `cardEntries`.
   /// With no own prompts, learning on returns the same list as `ranked`; learning off
@@ -349,31 +352,24 @@ final class QuickActionStore {
     }
     guard includeLearned else { return Array(own.prefix(cardEntries)) }
 
-    let ownKeys = Set(own.map(\.key))
-    var candidates = own
-    for action in learned where !ownKeys.contains(action.key) {
-      candidates.append(action)
-    }
-    let ranked = candidates.enumerated().sorted { lhs, rhs in
+    let ownRanked = own.enumerated().sorted { lhs, rhs in
       let left = counts[lhs.element.key] ?? 0
       let right = counts[rhs.element.key] ?? 0
       if left != right { return left > right }
       return lhs.offset < rhs.offset
     }.map(\.element)
+    let ownSelectedKeys = Set(ownRanked.prefix(cardEntries).map(\.key))
+    let ownOnCard = own.filter { ownSelectedKeys.contains($0.key) }
 
-    var selected: [QuickAction] = []
-    var takenKinds = Set<QuickActionKind>()
-    for action in ranked {
-      if selected.count >= cardEntries { break }
-      let isOwn = ownKeys.contains(action.key)
-      if !isOwn, action.kind != .other, takenKinds.contains(action.kind) { continue }
-      selected.append(action)
+    var takenKinds = Set(ownOnCard.map(\.kind).filter { $0 != .other })
+    let ownKeys = Set(own.map(\.key))
+    var learnedOnCard: [QuickAction] = []
+    for action in learned {
+      if learnedOnCard.count >= cardEntries - ownOnCard.count { break }
+      if ownKeys.contains(action.key) { continue }
+      if action.kind != .other, takenKinds.contains(action.kind) { continue }
+      learnedOnCard.append(action)
       if action.kind != .other { takenKinds.insert(action.kind) }
-    }
-    let selectedKeys = Set(selected.map(\.key))
-    let ownOnCard = own.filter { selectedKeys.contains($0.key) }
-    let learnedOnCard = learned.filter {
-      selectedKeys.contains($0.key) && !ownKeys.contains($0.key)
     }
     return ownOnCard + learnedOnCard
   }
