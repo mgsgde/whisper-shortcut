@@ -135,7 +135,7 @@ struct QuickPromptsSection: View {
   private var learnedCaption: String {
     rows.isEmpty
       ? String(localized: "Learned from your Dictate Prompt instructions of the last 30 days.")
-      : String(localized: "Learned from your Dictate Prompt instructions of the last 30 days, listed below your own prompts.")
+      : String(localized: "Learned from your Dictate Prompt instructions of the last 30 days. They only fill rows your own prompts leave free.")
   }
 
   // MARK: - Editing

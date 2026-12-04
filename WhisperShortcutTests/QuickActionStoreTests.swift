@@ -378,8 +378,38 @@ struct QuickActionStoreTests {
     #expect(actions.map(\.text) == ["Alpha", "Beta", "Gamma"])
   }
 
-  @Test("A more-used learned prompt joins the card after the own prompts, and the least-used own prompt drops off")
-  func learnedUsePushesUnusedOwnOffCard() {
+  @Test("Learned prompts never push own prompts off the card")
+  func learnedNeverPushesOwnOffCard() {
+    let learned = ["x", "y", "z"].map { letter in
+      QuickAction(key: "learned \(letter)", text: "Learned \(letter)")
+    }
+    let counts = Dictionary(uniqueKeysWithValues: learned.map { ($0.key, 50) })
+    let actions = QuickActionStore.combined(
+      custom: ["Own a", "Own b", "Own c"],
+      learned: learned,
+      forceFallback: false,
+      includeLearned: true,
+      counts: counts)
+    #expect(actions.map(\.text) == ["Own a", "Own b", "Own c"])
+  }
+
+  @Test("Learned prompts fill only the rows own prompts leave free")
+  func learnedFillsOnlyFreeRows() {
+    let learned = ["x", "y", "z"].map { letter in
+      QuickAction(key: "learned \(letter)", text: "Learned \(letter)")
+    }
+    let counts = Dictionary(uniqueKeysWithValues: learned.map { ($0.key, 50) })
+    let actions = QuickActionStore.combined(
+      custom: ["Own a"],
+      learned: learned,
+      forceFallback: false,
+      includeLearned: true,
+      counts: counts)
+    #expect(actions.map(\.text) == ["Own a", "Learned x", "Learned y"])
+  }
+
+  @Test("A more-used learned prompt does not displace an own prompt")
+  func learnedUseDoesNotPushOwnOffCard() {
     let learnedText = "Übersetze ins Englische"
     let learnedKey = QuickActionStore.normalizeKey(learnedText)
     let actions = QuickActionStore.combined(
@@ -388,7 +418,7 @@ struct QuickActionStoreTests {
       forceFallback: false,
       includeLearned: true,
       counts: [learnedKey: 4])
-    #expect(actions.map(\.text) == ["A", "B", "Übersetze ins Englische"])
+    #expect(actions.map(\.text) == ["A", "B", "C"])
   }
 
   @Test("A learned prompt whose kind matches an earlier entry is left off the card")
