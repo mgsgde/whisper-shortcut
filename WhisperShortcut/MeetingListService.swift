@@ -227,6 +227,23 @@ final class MeetingListService: ObservableObject {
       DebugLogger.logWarning("MEETING-LIBRARY: No credential for \(model.rawValue) — cannot generate summary")
       return ""
     }
+    // Correct misrecognized names/abbreviations before summarizing, so the summary and the chat
+    // both see the right spellings. Applied to the file text (not the chunk-rebuilt text) so the
+    // transcript's own format is preserved; a no-op when the Glossary is empty or the model fails.
+    let glossary = SystemPromptsStore.shared.loadWhisperGlossary()
+    if let fileText = try? String(contentsOf: meeting.url, encoding: .utf8) {
+      let corrected = await Self.correctTranscriptNames(
+        transcript: fileText, glossary: glossary, model: model)
+      if corrected != fileText {
+        do {
+          try corrected.write(to: meeting.url, atomically: true, encoding: .utf8)
+          invalidateCache(for: meeting.url)
+        } catch {
+          DebugLogger.logWarning(
+            "MEETING-LIBRARY: Writing corrected transcript failed: \(error.logDescription)")
+        }
+      }
+    }
     let meetingChunks = chunks(for: meeting)
     var transcriptText = meetingChunks.map { "\($0.timestampString) \($0.text)" }.joined(separator: "\n\n")
     if transcriptText.count > Self.meetingContextMaxChars {
@@ -287,6 +304,58 @@ final class MeetingListService: ObservableObject {
   /// output-heavy pass, so it stays at `.minimal`.
   static func consolidateSpeakerLabels(transcript: String, model: PromptModel) async throws -> String {
     try await generate(prompt: AppConstants.meetingConsolidationPrompt(transcript: transcript), model: model, label: "MEETING-CONSOLIDATE", thinkingLevel: .minimal)
+  }
+
+  /// Corrects misrecognized proper names and abbreviations in a finished transcript, guided by the
+  /// speaker's Glossary. The model returns a JSON list of `from`/`to` pairs; only those literal
+  /// replacements are applied, so a wrong answer can change nothing it did not name. Returns the
+  /// transcript unchanged when the Glossary is empty, the model fails, or the reply is not a list.
+  static func correctTranscriptNames(
+    transcript: String, glossary: String, model: PromptModel
+  ) async -> String {
+    let terms = glossary.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !terms.isEmpty, !transcript.isEmpty else { return transcript }
+    do {
+      let reply = try await generate(
+        prompt: AppConstants.meetingTranscriptCorrectionPrompt(
+          transcript: transcript, glossary: terms),
+        model: model, label: "MEETING-CORRECT-NAMES", thinkingLevel: .minimal)
+      let replacements = parseTranscriptReplacements(reply)
+      guard !replacements.isEmpty else { return transcript }
+      var result = transcript
+      var applied = 0
+      for pair in replacements {
+        guard !pair.from.isEmpty, pair.from != pair.to,
+          result.contains(pair.from)
+        else { continue }
+        result = result.replacingOccurrences(of: pair.from, with: pair.to)
+        applied += 1
+      }
+      if applied > 0 {
+        DebugLogger.log("MEETING-LIBRARY: Corrected \(applied) name/abbreviation(s) in transcript")
+      }
+      return result
+    } catch {
+      DebugLogger.logWarning(
+        "MEETING-LIBRARY: Transcript name correction failed: \(error.logDescription)")
+      return transcript
+    }
+  }
+
+  /// The `[{"from": "...", "to": "..."}]` list a correction reply carries. Tolerates a fenced code
+  /// block or surrounding prose by extracting the first JSON array. Returns [] for anything else.
+  static func parseTranscriptReplacements(_ reply: String) -> [(from: String, to: String)] {
+    guard let start = reply.firstIndex(of: "["),
+      let end = reply.lastIndex(of: "]"), start < end,
+      let data = String(reply[start...end]).data(using: .utf8),
+      let raw = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+    else { return [] }
+    return raw.compactMap { entry in
+      guard let from = entry["from"] as? String, let to = entry["to"] as? String,
+        !from.isEmpty, !to.isEmpty
+      else { return nil }
+      return (from, to)
+    }
   }
 
   /// Counts distinct `Speaker X` labels in a transcript. Consolidation only reconciles labels
