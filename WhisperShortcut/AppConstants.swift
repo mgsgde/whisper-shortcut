@@ -634,6 +634,35 @@ Transcript:
     liveMeetingSpeakerConsolidationPrompt + "\n" + transcript
   }
 
+  /// Post-meeting correction of misrecognized proper names and abbreviations.
+  ///
+  /// The offline engine boosts the Glossary acoustically, but its guard deliberately refuses to
+  /// rewrite an ordinary word into a short abbreviation ("dies" → "DIS", "mit" → "MIT"), because
+  /// that same rule would corrupt every normal sentence. The chat model can settle those cases
+  /// from context, which is exactly what the guard cannot do. It returns replacements only, never
+  /// a rewritten transcript, so a hallucinating model cannot change anything it did not name.
+  static func meetingTranscriptCorrectionPrompt(transcript: String, glossary: String) -> String {
+    """
+    You are correcting a meeting transcript that was produced by speech recognition. The
+    recognition engine mishears proper names and abbreviations — especially short ones that sound
+    like ordinary words ("dies" for "DIS", "mit" for "MIT", "ihm" for "IEM").
+
+    The speaker's glossary lists the spellings they actually use:
+    \(glossary)
+
+    Find places where the transcript clearly wrote a different word for one of these terms. Use
+    the surrounding sentence to decide: only correct a word when the sentence is about that term,
+    not when it is an ordinary word that merely sounds similar.
+
+    Return ONLY a JSON array of replacements, nothing else. Each entry is an object with "from"
+    (the exact text as it appears in the transcript) and "to" (the glossary spelling). Return []
+    when nothing is clearly wrong. Never rewrite, rephrase, or summarize the transcript.
+
+    Transcript:
+    \(transcript)
+    """
+  }
+
   /// Live-note prompt: one or two bullets covering ONLY the newest segment of a running meeting.
   ///
   /// Deliberately not a rolling summary. The model never sees, and never rewrites, the notes it
