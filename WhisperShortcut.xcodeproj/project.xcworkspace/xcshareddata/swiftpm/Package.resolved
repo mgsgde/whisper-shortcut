@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-asn1.git",
       "state" : {
-        "revision" : "97fd57437fc94cfa6b62f2b8f84c50f433534e17",
-        "version" : "1.7.5"
+        "revision" : "811e7af3a1829600a9bc34e03ff70d2e849c28c7",
+        "version" : "1.7.6"
       }
     },
     {
