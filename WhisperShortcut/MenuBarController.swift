@@ -1934,9 +1934,10 @@ class MenuBarController: NSObject {
       hasMeetingCredential: TranscriptionModel.loadSelectedForMeeting().hasRequiredCredential)
   }
 
-  /// Whether Read Aloud can start right now. A cloud provider needs its key; an on-device voice
-  /// needs its weights — but a missing download is not a blocker, `speakWithQwen3Voice` fetches
-  /// it on first use (same contract as offline Whisper). So only the key case gates the press.
+  /// Whether Read Aloud can start right now. A cloud provider needs its key. A missing Qwen3
+  /// download no longer triggers a fetch on first use: `beginReadAloudProcessing` refuses and
+  /// points to Settings. A shortcut press must not start a multi-gigabyte download (see
+  /// `ReadAloudSettingsTab`). So only the key case gates the press.
   var hasReadAloudCredential: Bool {
     let model = ReadAloudPreferences.model
     if model.qwen3ModelType != nil { return true }
@@ -4199,6 +4200,22 @@ class MenuBarController: NSObject {
     text: String,
     producer: @escaping (_ onChunkReady: @escaping (Data, Int, Int) -> Void) async throws -> Data
   ) {
+    if let type = ReadAloudPreferences.model.qwen3ModelType,
+       !Qwen3ModelManager.shared.isModelAvailable(type) {
+      let isDownloading = MainActor.assumeIsolated {
+        Qwen3ModelManager.shared.downloadingModels.contains(type)
+      }
+      DebugLogger.log(
+        "READ-ALOUD: Qwen3 voice \(type.displayName) not downloaded (downloading=\(isDownloading)) — not starting")
+      let message = isDownloading
+        ? String(localized: "The voice is still downloading. Read Aloud works once the download is done. Dictation keeps working in the meantime.")
+        : String(localized: "The voice is not downloaded yet. Download it in Settings → Read Aloud.")
+      PopupNotificationWindow.showInfo(
+        verbatim: message,
+        title: "Read Aloud",
+        customDisplayDuration: 6)
+      return
+    }
     appState = .processing(.ttsProcessing)
     NotificationCenter.default.post(name: .ttsDidStart, object: nil)
     TelemetryService.shared.started(.readAloud)
