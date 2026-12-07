@@ -26071,6 +26071,26 @@
         }
       }
     },
+    "The voice is not downloaded yet. Download it in Settings → Read Aloud." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme ist noch nicht heruntergeladen. Laden Sie sie unter Einstellungen → Vorlesen herunter."
+          }
+        }
+      }
+    },
+    "The voice is still downloading. Read Aloud works once the download is done. Dictation keeps working in the meantime." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme wird noch heruntergeladen. Vorlesen funktioniert, sobald der Download fertig ist. Diktieren geht in der Zwischenzeit weiter."
+          }
+        }
+      }
+    },
     "Tip: name the language, the region and the absence of a foreign accent — that is what makes the voice sound native." : {
       "localizations" : {
         "de" : {
