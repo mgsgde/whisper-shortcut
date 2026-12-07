@@ -9794,6 +9794,16 @@
         }
       }
     },
+    "Edit this summary" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Zusammenfassung bearbeiten"
+          }
+        }
+      }
+    },
     "Edited" : {
       "localizations" : {
         "de" : {
@@ -13131,6 +13141,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufgabe %@ als erledigt markieren."
+          }
+        }
+      }
+    },
+    "Markdown. ⌘↩ saves, Esc cancels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown. ⌘↩ speichert, Esc bricht ab."
           }
         }
       }

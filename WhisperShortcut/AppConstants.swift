@@ -584,17 +584,25 @@ Transcript:
 
   /// Final post-meeting summary prompt (provider-agnostic — used by whichever provider owns the
   /// selected meeting-summary model).
+  ///
+  /// Deliberately short and outcome-focused: the first version asked for four sections (Main
+  /// Points, Key Takeaways, Decisions, Action Items), which produced a long recap of everything
+  /// that was said. A summary is only useful if it is shorter than the transcript and says what
+  /// changed, so the rules cap the length and name what to leave out.
   static func meetingSummaryPrompt(transcript: String) -> String {
     return """
-    You are summarizing a completed meeting transcript.
+    You are summarizing a completed meeting transcript for someone who was in the room.
 
-    STRICT FORMAT RULES:
-    1. Use ## headings for sections (e.g. ## Main Points, ## Key Takeaways, ## Decisions, ## Action Items).
-    2. Use - for every bullet point. Each bullet on its own line.
-    3. Leave a blank line before each heading and between sections.
-    4. Do NOT write plain paragraphs. Every piece of information must be a bullet under a heading.
-    5. Include: main points, key takeaways, decisions, action items (if any).
-    6. Write the summary in the same language as the transcript. Output only the Markdown, no preamble.
+    Write a short, useful summary — not a recap of the conversation. The reader should get the
+    outcome in under a minute.
+
+    RULES:
+    1. Start with 2–3 sentences of plain prose: what the meeting was about and what came out of it.
+    2. Then only the sections that have real content, in this order: ## Decisions, ## Action Items, ## Open Questions.
+    3. Use - for every bullet. At most 8 bullets in total across all sections. Each bullet is one line, at most ~20 words.
+    4. Include only what changes something: decisions, owners, deadlines, blockers, numbers, next steps. Leave out small talk, greetings, logistics, repetitions, and anything that was merely mentioned.
+    5. Name people, products and systems exactly as the transcript does. Never invent facts, owners, or dates.
+    6. Write in the same language as the transcript. Output only the Markdown, no preamble.
 
     Transcript:
     \(transcript)
@@ -607,12 +615,12 @@ Transcript:
     """
     You are refining the Markdown summary of a completed meeting based on a user instruction.
 
-    STRICT FORMAT RULES:
-    1. Use ## headings for sections (e.g. ## Main Points, ## Key Takeaways, ## Decisions, ## Action Items).
-    2. Use - for every bullet point. Each bullet on its own line.
-    3. Leave a blank line before each heading and between sections.
-    4. Do NOT write plain paragraphs. Every piece of information must be a bullet under a heading.
-    5. Write the summary in the same language as the transcript. Output only the Markdown, no preamble.
+    Keep the summary short and outcome-focused. The same rules as the original summary apply:
+    1. 2–3 sentences of plain prose at the top, then only the sections that have real content (## Decisions, ## Action Items, ## Open Questions).
+    2. Use - for every bullet. At most 8 bullets in total. Each bullet is one line, at most ~20 words.
+    3. Only what changes something. Leave out small talk, logistics, repetitions, and mere mentions.
+    4. Name people, products and systems exactly as the transcript does. Never invent facts, owners, or dates.
+    5. Write in the same language as the transcript. Output only the Markdown, no preamble.
 
     Apply the user's instruction below. Stay faithful to the transcript — never invent facts it does
     not support. Preserve the parts of the current summary the instruction does not ask to change.
