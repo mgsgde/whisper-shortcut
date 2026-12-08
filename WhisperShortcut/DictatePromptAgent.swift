@@ -9,7 +9,7 @@ import Foundation
 /// changes: the single-request pipeline in `SpeechService` runs as it always did.
 ///
 /// Decisions (Magnus, 2026-09-29, "nimm deine Empfehlungen"): read-only tools only, 3 tool rounds,
-/// on by default for connected integrations with a Settings → Dictate Prompt switch.
+/// with a Settings → Dictate Prompt switch. Off by default since 2026-12-08.
 enum DictatePromptAgent {
 
   /// Tool rounds before the tool-less final round. Dictate Prompt is a latency-sensitive paste;
@@ -52,8 +52,11 @@ enum DictatePromptAgent {
       || lower.contains("tools are not supported") || lower.contains("tool calling is not supported")
   }
 
+  // Off by default since 2026-12-08: with it on, every Dictate Prompt request of a user with any
+  // connection ran through the streaming agent path even when nothing needed looking up. The
+  // classic path is the hardened default.
   static var isEnabledInSettings: Bool {
-    UserDefaults.standard.object(forKey: UserDefaultsKeys.dictatePromptToolsEnabled) as? Bool ?? true
+    UserDefaults.standard.object(forKey: UserDefaultsKeys.dictatePromptToolsEnabled) as? Bool ?? false
   }
 
   /// Declarations for the read-only tools the user's connections make available. Empty means the

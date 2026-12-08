@@ -47,6 +47,22 @@ struct DictatePromptAgentTests {
     #expect(DictatePromptAgent.availableTools().isEmpty)
   }
 
+  @Test("With the key unset, tools stay off and the classic path runs")
+  func settingUnsetDisablesTools() {
+    let key = UserDefaultsKeys.dictatePromptToolsEnabled
+    let previous = UserDefaults.standard.object(forKey: key)
+    defer {
+      if previous == nil {
+        UserDefaults.standard.removeObject(forKey: key)
+      } else {
+        UserDefaults.standard.set(previous, forKey: key)
+      }
+    }
+    UserDefaults.standard.removeObject(forKey: key)
+    #expect(DictatePromptAgent.isEnabledInSettings == false)
+    #expect(DictatePromptAgent.availableTools().isEmpty)
+  }
+
   @Test("Agent path only where tool calling exists: Gemini, OpenAI, a local server — not MLX")
   func agentSupportByProvider() {
     #expect(DictatePromptAgent.supportsAgent(.openaiGPT4oAudio))

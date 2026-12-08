@@ -1409,7 +1409,7 @@ enum MCPSettingsCatalog {
     // MARK: dictate_prompt.tools_enabled — always a proposal: lookups are sent to the model.
     settings.append(boolSetting(
       id: "dictate_prompt.tools_enabled", title: "Let Dictate Prompt use read-only tools",
-      category: "dictate_prompt", key: UserDefaultsKeys.dictatePromptToolsEnabled, defaultValue: true,
+      category: "dictate_prompt", key: UserDefaultsKeys.dictatePromptToolsEnabled, defaultValue: false,
       proposalOnly: true))
 
     // MARK: chat.claude_web_search — always a proposal: Anthropic bills each search.
