@@ -1,6 +1,6 @@
 ---
 name: review-agent-loops
-description: Meta-loop — audits the self-improvement machinery itself (usage-review, model-audit, growth-review, their ledgers and gates), measures each loop's hit rate and blind spots, sweeps current best practices for autonomous agent loops, and exchanges lessons with sabaki.dance's loop setup. Proposes changes to how the loops work, never to the product; may only ever tighten a gate. Use when the user asks whether the loops are working, "verbessern sich die Loops selbst", why proposals never get built, whether the agent setup follows current best practices, or as the scheduled monthly meta routine.
+description: Meta-loop — audits the self-improvement machinery itself (usage-review, model-audit, growth-review, their ledgers and gates), measures each loop's hit rate and blind spots, sweeps current best practices for autonomous agent loops, and exchanges lessons with sabaki.dance's loop setup. Proposes changes to how the loops work, never to the product; may only ever tighten a gate. Use when the user asks whether the loops are working, "verbessern sich die Loops selbst", why proposals never get built, or whether the agent setup follows current best practices.
 ---
 
 # Review Agent Loops — the meta-loop

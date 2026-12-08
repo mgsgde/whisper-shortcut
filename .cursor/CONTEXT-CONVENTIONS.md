@@ -22,13 +22,13 @@ Symlinks (edit the **target**, never the link): `.claude/commands` → `.cursor/
 
 **A skill directory name is a public interface.** `scripts/*-job.sh` and
 `scripts/implementer/run-implementer.sh` resolve `.agents/skills/<name>/SKILL.md` by name and
-fail on a missing directory, so renaming one breaks its launchd job. Currently load-bearing:
-skills `review-agent-loops`, `review-growth`, `implement-proposal` (loaded by path).
+fail on a missing directory, so renaming one breaks the script that loads it. Currently load-bearing:
+skills `review-agent-loops`, `review-growth`, `implement-proposal`, `run-whisper-shortcut` (loaded by path).
 `analyze-user-interactions` and `analyze-chat-freeze` are named in job prompts, so a rename
-leaves dangling pointers. `.cursor/commands/audit-llm-models.md` is the workflow the Claude
-Desktop task `whispershortcut-modell-audit` follows; `model-audit-job.sh` only measures.
-`.cursor/commands/review-usage.md` is the workflow the Claude Desktop task
-`whispershortcut-nutzungs-review` follows; `usage-review-job.sh` only stages.
+leaves dangling pointers. `.cursor/commands/audit-llm-models.md` is the workflow of the routine
+"Modell-Audit" in the Claude Desktop scheduled task "WhisperShortcut Routinen" (task id `whispershortcut-modell-audit`); `model-audit-job.sh` only measures.
+`.cursor/commands/review-usage.md` is the workflow of the routine
+"Nutzungs-Review" in the same task; `usage-review-job.sh` only stages.
 Rename one → update the script or the task, and re-install its launchd job where it still has one.
 
 Keep portable frontmatter (`name`, `description`) only. Cursor-only extras (`globs`,
@@ -101,6 +101,7 @@ No paired skill: the playbook is inline because nothing else reuses it.
 | `/competitor-teardown <name\|URL>`                   | workflow | —                                 |
 | `/improve-context`                                   | improve  | —                                 |
 | `/release`                                           | workflow | —                                 |
+| `/review-usage`                                      | review   | `analyze-user-interactions`       |
 | `/submit-appstore`                                   | workflow | `app-store-connect` (parent repo) |
 
 Note: the rebuild rule lives in `.cursor/rules/index.mdc` with `alwaysApply: true`, so this submodule needs no `rebuild-after-change` skill. The **parent** repo has one for cross-repo work.

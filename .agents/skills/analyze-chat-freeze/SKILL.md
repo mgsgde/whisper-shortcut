@@ -5,7 +5,7 @@ description: Triage a WhisperShortcut chat-window main-thread freeze from the wa
 
 # Analyze Chat Freeze
 
-Triage a chat-window main-thread freeze from the `MainThreadWatchdog` captures and surrounding logs. The freeze presents as a beachball, ~100% CPU on the main thread, and silent logs (the wedged main thread stops draining `DebugLogger`). This skill is the diagnostic playbook; the full history and the shipped fix live in `plans/active/chat-freeze-investigation.md`.
+Triage a chat-window main-thread freeze from the `MainThreadWatchdog` captures and surrounding logs. The freeze presents as a beachball, ~100% CPU on the main thread, and silent logs (the wedged main thread stops draining `DebugLogger`). This skill is the diagnostic playbook; the full history and the shipped fix live in the retired plan (`git show 5857d340^:plans/active/chat-freeze-investigation.md`).
 
 ## 1. Gather the evidence
 
@@ -29,7 +29,7 @@ Resolve scope in this order:
 Examples: `/analyze-chat-freeze` · `/analyze-chat-freeze --file hang-20260703-093924.txt` ·
 `/analyze-chat-freeze --since "2 days"`.
 
-Background: `plans/active/chat-freeze-investigation.md` holds the full history and the shipped Resolution.
+Background: the retired plan (`git show 5857d340^:plans/active/chat-freeze-investigation.md`) holds the full history and the shipped Resolution.
 
 ## 2. Real hang or false positive?
 
@@ -58,7 +58,7 @@ Fix shipped 2026-07-03 (two commits):
 
 ## 4. If it is a NEW real wedge
 
-Reproduce with the recipe in `plans/active/chat-freeze-investigation.md` (4+ grounded exchanges, then Dictate→paste ~300 chars, send, scroll/switch tabs mid-stream). If instrumentation is needed, use the `debugging-workflow` skill to add `DebugLogger` breadcrumbs (right category prefix) around the suspected path, rebuild via `bash scripts/rebuild-and-restart.sh`, and re-capture. Localize using the finalize tripwires:
+Reproduce with this recipe (4+ grounded exchanges, then Dictate→paste ~300 chars, send, scroll/switch tabs mid-stream). If instrumentation is needed, use the `debugging-workflow` skill to add `DebugLogger` breadcrumbs (right category prefix) around the suspected path, rebuild via `bash scripts/rebuild-and-restart.sh`, and re-capture. Localize using the finalize tripwires:
 
 - `finalizing` present, `final UI update committed` absent → wedge in the **finalize render** (the one-shot streaming→final swap with grounding sources).
 - Neither present during the stream → wedge in the **streaming UI updates**.

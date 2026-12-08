@@ -22,13 +22,14 @@ Path:
 ```
 (Dev build: `com.magnusgoedde.whispershortcut.dev` — read that container for the operator's own Dev usage)
 
-Three modes, each with its own schema:
+Four modes, each with its own schema:
 
 | Mode | Fields | Purpose |
 |---|---|---|
 | `transcription` | `result, transcriptionModel, model, ts` (+ `appBundleId, appName, durationMs, language, promptVersion` since 2026-11-02; `latencyMs` = job start to transcript ready; `audioRef` on older rows only) | Dictate (speech-to-text) output |
 | `prompt` | `userInstruction, selectedText, modelResponse, model, hadScreenshot, latencyMs, provider, template, ts` (+ the same context fields) | Dictate Prompt edits |
 | `geminiChat` | `userInstruction, modelResponse, model, ts` (+ `promptVersion`) | Chat replies |
+| `readAloud` | `text, model, voice, ts` (+ app context) | Read Aloud (TTS) |
 
 `promptVersion` is the first 8 hex chars of SHA-256 of the mode's system prompt section ("default"
 when empty): group rows by it to tell whether a failure predates or follows a prompt change.

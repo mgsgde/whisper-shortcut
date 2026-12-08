@@ -20,7 +20,7 @@ The throughline is honesty: training data is stale, so every currency recommenda
 
 1. **Read the current code state.** Enumerate every model ID this app references — do not assume from memory.
    - `WhisperShortcut/TranscriptionModels.swift` — `TranscriptionModel` cases (Gemini + OpenAI transcription + xAI `grok-stt` + offline Whisper + self-hosted).
-   - `WhisperShortcut/Settings/Shared/SettingsConfiguration.swift` — `PromptModel` cases (Gemini + Grok + OpenAI + Anthropic chat, plus the `local-llm`, `custom-openai-endpoint`, `openrouter-chat` and `chatgpt-plan-chat` sentinels and the `local-mlx-*` cases), `TTSModel` cases, and `SettingsDefaults` (the *default* selections per role: transcription, dictate prompt, chat, meeting summary, smart improvement, TTS).
+   - `WhisperShortcut/Settings/Shared/SettingsConfiguration.swift` — `PromptModel` cases (Gemini + Grok + OpenAI + Anthropic chat, plus the `local-llm`, `custom-openai-endpoint`, `openrouter-chat` and `chatgpt-plan-chat` sentinels and the `local-mlx-*` cases), `TTSModel` cases, and `SettingsDefaults` (the *default* selections per role: transcription, dictate prompt, chat, meeting summary, Writing Style (`selectedImprovementModel`), TTS).
    - Migration tables — `PromptModel.migrateLegacyPromptRawValue`, `TranscriptionModel.migrateLegacyTranscriptionRawValue`, and `TTSModel.migrateLegacyReadAloudRawValue` (called from `ModelSelectionReconciler`). Read Aloud is an audited role, so a TTS migration that skips its table silently drops persisted voice-model selections.
 
 2. **Pull the current model index from each provider.** Use WebFetch first; if it returns 403 / hallucinates / is JS-rendered, fall back to WebSearch with the current year. **All provider doc URLs, programmatic-list endpoints, deprecation pages, and status/forum links live in the `llm-model-docs` skill — read that skill (if you haven't this session) and use its URLs.** Cross-check every enum slug still in `current` against the Gemini deprecations table before recommending "no change."
@@ -29,7 +29,7 @@ The throughline is honesty: training data is stale, so every currency recommenda
 
    | Feature | OpenAI | Gemini | xAI (Grok) | Anthropic | Default today |
    |---------|--------|--------|------------|-----------|---------------|
-   | Read Aloud (TTS) | `gpt-4o-mini-tts` ✅ | `gemini-3.1-flash-tts-preview` ✅ (current) | `grok-voice-tts-1.0` ✅ (needs `language` in the body) | — no TTS model | Gemini |
+   | Read Aloud (TTS) | `gpt-4o-mini-tts` ✅ | `gemini-3.8-flash-lite-tts` ✅ (current) | check the live xAI TTS lineup (`llm-model-docs`) | — no TTS model | Gemini |
 
    In each provider cell record one of: **offered** (enum already has a case → note the ID), **available-but-missing** (provider ships a capable model the app doesn't offer yet → coverage gap, name the ID), or **none** (provider has no model for this role → not a gap, just note it). Mark the cell `✅`/`gap`/`—` accordingly.
 

@@ -14,7 +14,6 @@ bash scripts/logs.sh [options]
 | Purpose | Command |
 |---------|---------|
 | Last time window (e.g. 2 min) | `bash scripts/logs.sh -t 2m` |
-| Live stream of all logs | `bash scripts/logs.sh` |
 | Filter by text | `bash scripts/logs.sh -f 'PROMPT-MODE'` or `-f 'Error'` |
 | Last hour | `bash scripts/logs.sh -t 1h` |
 
