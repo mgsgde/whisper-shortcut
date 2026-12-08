@@ -548,8 +548,8 @@ enum WritingStyleImporter {
   /// Applies evidence-checked line edits. An operation is dropped unless every quote occurs in a
   /// sample of its context and the quotes together hit at least two different samples, each quote
   /// is at least three words, the line it replaces or removes is actually in that section, and a
-  /// line it adds is not already there. Only those lines change. A preamble, a hand-written header
-  /// and every other byte stay as they were.
+  /// line it adds is not already there. An add whose section header is missing appends that
+  /// section. A preamble, a hand-written header and every other byte stay as they were.
   static func applyRevision(
     current: String, operations: [ProfileOperation], samples: [WritingSample]
   ) -> (profile: String, applied: [ProfileOperation]) {
@@ -576,7 +576,7 @@ enum WritingStyleImporter {
     var index = text.startIndex
     while index < text.endIndex {
       var end = index
-      while end < text.endIndex, text[end] != "\n", text[end] != "\r" {
+      while end < text.endIndex, !text[end].isNewline {
         end = text.index(after: end)
       }
       let content = String(text[index..<end])
@@ -584,20 +584,9 @@ enum WritingStyleImporter {
         lines.append(ProfileLine(text: content, newline: ""))
         break
       }
-      let newline: String
-      if text[end] == "\r" {
-        let next = text.index(after: end)
-        if next < text.endIndex, text[next] == "\n" {
-          newline = "\r\n"
-          end = text.index(after: next)
-        } else {
-          newline = "\r"
-          end = next
-        }
-      } else {
-        newline = "\n"
-        end = text.index(after: end)
-      }
+      // "\r\n" is one Character, so one step covers CRLF, LF and CR.
+      let newline = String(text[end])
+      end = text.index(after: end)
       lines.append(ProfileLine(text: content, newline: newline))
       index = end
     }
@@ -654,7 +643,21 @@ enum WritingStyleImporter {
   private static func splice(
     _ operation: ProfileOperation, into profile: String, samples: [WritingSample]
   ) -> String? {
-    guard let body = sectionBody(in: profile, header: operation.context.profileHeader) else { return nil }
+    guard let body = sectionBody(in: profile, header: operation.context.profileHeader) else {
+      guard operation.op == .add,
+        revisionIsSupported(operation, lines: [], samples: samples)
+      else { return nil }
+      let newLine = operation.newLine.trimmingCharacters(in: .whitespacesAndNewlines)
+      var updated = profile
+      if !updated.isEmpty, updated.last?.isNewline != true {
+        updated.append("\n")
+      }
+      if !updated.isEmpty {
+        updated.append("\n")
+      }
+      updated.append(operation.context.profileHeader + "\n" + newLine + "\n")
+      return updated
+    }
     var lines = body.lines
     guard revisionIsSupported(operation, lines: lines.map(\.text), samples: samples) else { return nil }
     let newLine = operation.newLine.trimmingCharacters(in: .whitespacesAndNewlines)
