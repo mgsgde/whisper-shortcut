@@ -37,6 +37,9 @@ final class UpdaterService: NSObject, ObservableObject {
   /// True whenever `appState` is not idle. Same reason as `dictateLiveActive`: Sparkle calls back
   /// off the main actor.
   nonisolated private static let appBusy = OSAllocatedUnfairLock(initialState: false)
+  /// Chat view models with a request in flight. Chat runs outside `appState`, and a relaunch
+  /// would cut its answer off.
+  nonisolated private static let chatSending = OSAllocatedUnfairLock(initialState: Set<ObjectIdentifier>())
 
   /// Set by `MenuBarController` when Dictate Live starts and clears.
   nonisolated static func setDictateLiveActive(_ active: Bool) {
@@ -46,6 +49,17 @@ final class UpdaterService: NSObject, ObservableObject {
   /// Set by `MenuBarController` on every `appState` change.
   nonisolated static func setAppBusy(_ busy: Bool) {
     appBusy.withLock { $0 = busy }
+  }
+
+  /// Set by `ChatViewModel` while one of its sessions has a request in flight.
+  nonisolated static func setChatSending(_ owner: ObjectIdentifier, _ sending: Bool) {
+    chatSending.withLock {
+      if sending {
+        $0.insert(owner)
+      } else {
+        $0.remove(owner)
+      }
+    }
   }
 
   /// Latest only: an update already downloaded, installed by calling this once the Mac is idle.
@@ -97,6 +111,17 @@ final class UpdaterService: NSObject, ObservableObject {
     UserDefaults.standard.set(newValue.rawValue, forKey: UserDefaultsKeys.updateChannel)
     channel = newValue
     DebugLogger.log("UPDATER: channel \(newValue.rawValue)")
+    if newValue != .latest {
+      let hadPending = pendingSilentInstall != nil || pendingSilentInstallVersion != nil
+        || silentInstallTimer != nil
+      silentInstallTimer?.invalidate()
+      silentInstallTimer = nil
+      pendingSilentInstall = nil
+      pendingSilentInstallVersion = nil
+      if hadPending {
+        DebugLogger.log("UPDATER: pending silent install cancelled (channel \(newValue.rawValue))")
+      }
+    }
     if started {
       applyChannelPolicy(newValue)
       controller.updater.resetUpdateCycleAfterShortDelay()
@@ -243,6 +268,7 @@ extension UpdaterService: SPUStandardUserDriverDelegate {
 
   nonisolated private static func thisProcessIsBusyWithLiveWork() -> Bool {
     thisProcessIsRecordingMeeting() || dictateLiveActive.withLock { $0 } || appBusy.withLock { $0 }
+      || chatSending.withLock { !$0.isEmpty }
   }
 
   /// True when the live-meeting marker belongs to this process (written at session start, cleared

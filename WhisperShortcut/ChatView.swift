@@ -96,7 +96,13 @@ class ChatViewModel: ObservableObject {
   /// (`ChatScrollAnchors`) is untouched — it repopulates on the next user scroll.
   let scrollAnchorClearSignal = PassthroughSubject<Void, Never>()
   @Published var inputText: String = ""
-  @Published private(set) var sendingSessionIds: Set<UUID> = []
+  @Published private(set) var sendingSessionIds: Set<UUID> = [] {
+    didSet {
+      #if !APP_STORE && canImport(Sparkle)
+      UpdaterService.setChatSending(ObjectIdentifier(self), !sendingSessionIds.isEmpty)
+      #endif
+    }
+  }
   /// True when the currently visible session has an in-flight request.
   var isSending: Bool { sendingSessionIds.contains(session.id) }
   /// Live tool steps of each in-flight turn (web search, Gmail, calendar, …), per session.
@@ -575,6 +581,12 @@ class ChatViewModel: ObservableObject {
     if let notice = store.consumeCorruptionNotice() {
       errorMessage = notice
     }
+  }
+
+  deinit {
+    #if !APP_STORE && canImport(Sparkle)
+    UpdaterService.setChatSending(ObjectIdentifier(self), false)
+    #endif
   }
 
   func createNewSession() {
