@@ -474,6 +474,56 @@ struct WritingStyleTests {
     #expect(result.profile == expected)
   }
 
+  @Test("applyRevision adds a line in a CRLF profile and keeps CRLF line endings")
+  func revisionAddsKeepingCRLF() {
+    let crlf = "\r\n"
+    let current = """
+    \(WritingContext.email.profileHeader)\(crlf)- a\(crlf)\(crlf)\(WritingContext.messenger.profileHeader)\(crlf)- b\(crlf)
+    """
+    let samples = [
+      sample("Hi Anna, Thursday works for me.", context: .email, id: "1"),
+      sample("Hi Ben, Friday works for me.", context: .email, id: "2"),
+    ]
+    let op = operation(.add, newLine: "Greeting: \"Hi\"", evidence: ["Thursday works for", "Friday works for"])
+    let result = WritingStyleImporter.applyRevision(current: current, operations: [op], samples: samples)
+    let expected = """
+    \(WritingContext.email.profileHeader)\(crlf)- a\(crlf)Greeting: \"Hi\"\(crlf)\(crlf)\(WritingContext.messenger.profileHeader)\(crlf)- b\(crlf)
+    """
+    #expect(result.applied == [op])
+    #expect(result.profile == expected)
+  }
+
+  @Test("applyRevision appends a section when its header is missing")
+  func revisionAddsMissingHeader() {
+    let current = "=== Email ===\nLength: short\n\n=== Default ===\nhand-written default\n"
+    let samples = [
+      sample("Hi Anna, Thursday works for me.", context: .messenger, id: "1"),
+      sample("Hi Ben, Friday works for me.", context: .messenger, id: "2"),
+    ]
+    let op = operation(
+      .add, context: .messenger, newLine: "Greeting: \"Hi\"",
+      evidence: ["Thursday works for", "Friday works for"])
+    let result = WritingStyleImporter.applyRevision(current: current, operations: [op], samples: samples)
+    #expect(result.applied == [op])
+    #expect(result.profile.contains("=== Messenger ===\nGreeting: \"Hi\"\n"))
+    #expect(result.profile.hasPrefix(current + "\n"))
+  }
+
+  @Test("applyRevision does nothing when replacing a line whose header is missing")
+  func revisionReplaceMissingHeader() {
+    let current = "=== Email ===\nLength: short\n"
+    let samples = [
+      sample("Hi Anna, Thursday works for me.", context: .messenger, id: "1"),
+      sample("Hi Ben, Friday works for me.", context: .messenger, id: "2"),
+    ]
+    let op = operation(
+      .replace, context: .messenger, oldLine: "Length: short", newLine: "Length: one line",
+      evidence: ["Thursday works for", "Friday works for"])
+    let result = WritingStyleImporter.applyRevision(current: current, operations: [op], samples: samples)
+    #expect(result.applied.isEmpty)
+    #expect(result.profile == current)
+  }
+
   @Test("Duplicates by id and by text are skipped")
   func dedupe() {
     let store = makeStore()
