@@ -728,11 +728,13 @@ class MenuBarController: NSObject {
       ModeRow(
         tag: .addToGlossary, title: "Add Selection to Glossary", stopTitle: nil,
         action: #selector(addSelectionToGlossary), shortcut: \.addToGlossary, mode: nil))
-    // Pastes at the cursor while recording, so not in the App Store build either.
-    rows.append(
+    // Pastes at the cursor while recording, so not in the App Store build either. Sits right
+    // under Dictate: both start dictation, the order `StatusMenuRow` and its tests expect.
+    rows.insert(
       ModeRow(
         tag: .liveDictate, title: "Dictate Live", stopTitle: nil,
-        action: #selector(toggleLiveDictation), shortcut: \.liveDictate, mode: nil))
+        action: #selector(toggleLiveDictation), shortcut: \.liveDictate, mode: nil),
+      at: 1)
     #endif
     return rows
   }()
@@ -1552,6 +1554,8 @@ class MenuBarController: NSObject {
     applyDictationOnlyVisibility(menu)
     // Last, so an unfinished tour wins over Stop, Dictation only, history and the proposals row.
     applyUnfinishedSetupVisibility(menu)
+    // After every other visibility rule: it only looks at what is left on screen.
+    StatusMenuSeparators.hideRedundant(in: menu.items)
   }
 
   /// Hides the rows "Dictation only" removes, by `isHidden` on the existing items: the menu is

@@ -230,33 +230,36 @@ struct SpeechToTextSettingsTab: View {
     )
     .id(SettingsAnchor.glossary)
 
-    HStack(spacing: 8) {
-      Menu("Add Specialist Terms") {
-        ForEach(GlossaryStarterLists.all) { list in
-          Button(list.name) {
-            let r = SystemPromptsStore.shared.appendStarterList(list)
-            starterListStatus = Self.starterListStatusText(r)
+    // The starter lists are German medical terms: only offered to people who dictate German.
+    if GlossaryStarterLists.isOffered(for: viewModel.data.whisperLanguage) {
+      HStack(spacing: 8) {
+        Menu("Add Specialist Terms") {
+          ForEach(GlossaryStarterLists.all) { list in
+            Button(list.name) {
+              let r = SystemPromptsStore.shared.appendStarterList(list)
+              starterListStatus = Self.starterListStatusText(r)
+            }
           }
         }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        if let status = starterListStatus {
+          Text(status).font(.caption).foregroundColor(.secondary)
+        }
       }
-      .menuStyle(.borderlessButton)
-      .fixedSize()
-      if let status = starterListStatus {
-        Text(status).font(.caption).foregroundColor(.secondary)
-      }
+      .padding(.top, SettingsConstants.internalSectionSpacing)
+      Text("Starter lists of medical terms. Remove what you never say.")
+        .font(.caption)
+        .foregroundColor(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
     }
-    .padding(.top, SettingsConstants.internalSectionSpacing)
-    Text("Starter lists of German specialist terms. Remove what you never say.")
-      .font(.caption)
-      .foregroundColor(.secondary)
-      .fixedSize(horizontal: false, vertical: true)
 
     #if !APP_STORE
     VStack(alignment: .leading, spacing: 8) {
       ShortcutHintRow(label: "Add Selection to Glossary:", shortcut: viewModel.data.addToGlossary)
       Text(dictationOnly
-        ? ("Select a correctly spelled word anywhere, in your practice software, a document or an email, and press the shortcut. The word is added here." as LocalizedStringKey)
-        : "Select a correctly spelled term anywhere — in your practice software, a document, an email — and press the shortcut to append it here. No model is involved, so this is also the way to grow the Glossary while Offline Mode is on.")
+        ? ("Select a correctly spelled word anywhere, in an app, a document or an email, and press the shortcut. The word is added here." as LocalizedStringKey)
+        : "Select a correctly spelled term anywhere — in an app, a document, an email — and press the shortcut to append it here. No model is involved, so this is also the way to grow the Glossary while Offline Mode is on.")
         .font(.caption)
         .foregroundColor(.secondary)
         .fixedSize(horizontal: false, vertical: true)
