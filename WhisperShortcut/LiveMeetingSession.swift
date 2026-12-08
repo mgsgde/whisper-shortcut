@@ -107,6 +107,13 @@ final class LiveMeetingSession: NSObject {
   /// meeting starts over or the user changes the preference.
   private var systemAudioStartFailed = false
   private var didShowSystemAudioAlert = false
+  /// A rebuild failure is not a permission failure, and the next route change may never come.
+  /// Three attempts per meeting (10s, 30s, 60s). A successful start is not observable here —
+  /// failure arrives later, success is silence — so the count is cleared only where
+  /// `sessionGeneration` moves on.
+  private var systemAudioRebuildAttempts = 0
+  private var systemAudioRebuildRetry: DispatchWorkItem?
+  private static let systemAudioRebuildRetryDelays: [TimeInterval] = [10, 30, 60]
 
   private func startOutputRouteMonitor() {
     outputRouteMonitor?.stop()
@@ -160,11 +167,13 @@ final class LiveMeetingSession: NSObject {
       guard let self, let capture, self.systemCapture === capture else { return }
       guard SystemAudioCaptureError.suggestsMissingPermission(error) else {
         // The tap ran and only a rebuild after an output-device change failed. That says nothing
-        // about the permission, so no alert and no latch: the next route change starts it again.
+        // about the permission, so no alert and no latch. A route change may never come, so a
+        // bounded retry starts it again while this meeting is still recording.
         DebugLogger.logError("LIVE-MEETING: System audio rebuild after a device change failed: \(error)")
         self.recorder?.systemAudio = nil
         self.systemCapture = nil
         store.isCapturingSystemAudio = false
+        self.scheduleSystemAudioRebuildRetry()
         return
       }
       DebugLogger.logError("LIVE-MEETING: System audio capture failed to start: \(error)")
@@ -178,11 +187,54 @@ final class LiveMeetingSession: NSObject {
     systemCapture = capture
     recorder?.systemAudio = capture.buffer
     store.isCapturingSystemAudio = true
+    // A recovered tap must not leave the "system audio is blocked" banner up. Only tear-down
+    // used to clear it, so a retry that actually started still looked failed.
+    store.systemAudioSeemsBlocked = false
     capture.start()
+  }
+
+  /// Arms the next rebuild retry for this meeting, or logs that the three attempts are used up.
+  private func scheduleSystemAudioRebuildRetry() {
+    let delays = Self.systemAudioRebuildRetryDelays
+    guard systemAudioRebuildAttempts < delays.count else {
+      DebugLogger.log("LIVE-MEETING: System audio rebuild retries exhausted for this meeting")
+      return
+    }
+    let delay = delays[systemAudioRebuildAttempts]
+    systemAudioRebuildAttempts += 1
+    let attempt = systemAudioRebuildAttempts
+    let generation = sessionGeneration
+    systemAudioRebuildRetry?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      guard self.recorder != nil, !self.stopping, !self.finalized else { return }
+      guard generation == self.sessionGeneration else { return }
+      guard self.systemCapture == nil, !self.systemAudioStartFailed else { return }
+      DebugLogger.log(
+        "LIVE-MEETING: Retrying system audio capture (attempt \(attempt) of \(delays.count))")
+      self.startSystemCapture()
+    }
+    systemAudioRebuildRetry = work
+    DebugLogger.log(
+      "LIVE-MEETING: System audio capture will retry in \(Int(delay))s (attempt \(attempt) of \(delays.count))"
+    )
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+  }
+
+  /// Drops a pending rebuild retry and its budget. A retry from the previous meeting must not
+  /// start a tap in the next one.
+  private func resetSystemAudioRebuildRetry() {
+    systemAudioRebuildRetry?.cancel()
+    systemAudioRebuildRetry = nil
+    systemAudioRebuildAttempts = 0
   }
 
   /// Stops the tap and clears the runtime flags. A chunk already cut keeps its own buffer reference.
   private func tearDownSystemCapture() {
+    // An intentional stop (meeting end, or the user chose microphone only) must not be undone
+    // by a retry that was already armed.
+    systemAudioRebuildRetry?.cancel()
+    systemAudioRebuildRetry = nil
     recorder?.systemAudio = nil
     systemCapture?.stop()
     systemCapture = nil
@@ -394,6 +446,7 @@ final class LiveMeetingSession: NSObject {
     didShowNoteFailureAlert = false
     noteUpdateInFlight = false
     sessionGeneration += 1
+    resetSystemAudioRebuildRetry()
     if resuming && !existingChunks.isEmpty {
       LiveMeetingTranscriptStore.shared.resumeSession()
       // Everything already on disk has been noted; only new chunks need a note.
@@ -471,6 +524,7 @@ final class LiveMeetingSession: NSObject {
     discard = false
     preferredName = nil
     sessionGeneration += 1
+    resetSystemAudioRebuildRetry()
   }
   #endif
 
@@ -695,6 +749,7 @@ final class LiveMeetingSession: NSObject {
     discard = false
     stopOutputRouteMonitor()
     tearDownSystemCapture()
+    resetSystemAudioRebuildRetry()
     recorder = nil
     pendingChunks = 0
     transcriptURL = nil
@@ -1246,16 +1301,21 @@ final class LiveMeetingSession: NSObject {
   /// there was deleted on purpose. The in-memory store follows the file, so a chunk for the meeting
   /// the store shows (also a resumed one) appears in it, and a chunk for an older meeting does not
   /// show up in the next one.
+  ///
+  /// True when `text` is on disk, or there was nothing to write. False when the write threw, and
+  /// when the meeting no longer has a transcript file: that text is not on disk either, so the
+  /// caller must not delete the WAV as if the write had succeeded.
+  @discardableResult
   private func appendToTranscript(
     _ text: String, chunkStartTime: TimeInterval, url: URL?, generation: Int
-  ) {
+  ) -> Bool {
     let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmedText.isEmpty else { return }
+    guard !trimmedText.isEmpty else { return true }
     // Nil when the meeting was discarded or its transcript is gone (also deleted or renamed from
     // the library); either way the text has nowhere to go and must not recreate a file.
     guard let target = destination(forChunkOf: generation, capturedURL: url) else {
       DebugLogger.log("LIVE-MEETING: Dropping chunk (its meeting was discarded or its transcript is gone)")
-      return
+      return false
     }
     let fileURL = target.url
 
@@ -1271,7 +1331,7 @@ final class LiveMeetingSession: NSObject {
       )
     } catch {
       DebugLogger.logError("LIVE-MEETING: Failed to write transcript: \(error)")
-      return
+      return false
     }
 
     let stem = fileURL.deletingPathExtension().lastPathComponent
@@ -1288,6 +1348,7 @@ final class LiveMeetingSession: NSObject {
     } else if target.finished {
       lateChunkLanded(in: fileURL, merged: merged)
     }
+    return true
   }
 
   /// A chunk reached a meeting that had already ended. The library list and any summary were built
@@ -1584,17 +1645,34 @@ extension LiveMeetingSession: LiveMeetingRecorderDelegate {
 
         if trimmedText.isEmpty {
           DebugLogger.log("LIVE-MEETING: Chunk \(chunkIndex) skipped (silent)")
+          cleanUpAudioFile(audioURL)
         } else {
-          await MainActor.run {
+          let wrote = await MainActor.run {
             // Appending also evaluates whether the accumulated segment is worth a live note.
-            self.appendToTranscript(
+            let wrote = self.appendToTranscript(
               trimmedText, chunkStartTime: startTime, url: chunkTranscriptURL, generation: generation)
-            // In the same turn as the write: the text is on disk, so the audio is not "untranscribed".
-            self.inFlightChunks.removeValue(forKey: inFlightToken)
+            if wrote {
+              // In the same turn as the write: the text is on disk, so the audio is not "untranscribed".
+              self.inFlightChunks.removeValue(forKey: inFlightToken)
+            }
+            return wrote
+          }
+          if wrote {
+            cleanUpAudioFile(audioURL)
+          } else {
+            // The text never landed. Keep the WAV the same way a transcription failure does.
+            let stem = await MainActor.run {
+              self.destination(forChunkOf: generation, capturedURL: chunkTranscriptURL)?.url
+                .deletingPathExtension().lastPathComponent
+            }
+            let kept = stem.map {
+              MeetingAudioBacklog.retain(audioURL, stem: $0, startTime: startTime)
+            } ?? false
+            if !kept { cleanUpAudioFile(audioURL) }
+            DebugLogger.log("LIVE-MEETING: Chunk \(chunkIndex) transcript was not written; audio kept=\(kept)")
+            if kept { await MainActor.run { self.onBacklogChanged() } }
           }
         }
-
-        cleanUpAudioFile(audioURL)
 
       } catch TranscriptionError.noSpeechDetected {
         DebugLogger.log("LIVE-MEETING: Chunk \(chunkIndex) skipped (no speech detected)")
