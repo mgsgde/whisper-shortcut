@@ -44,6 +44,8 @@ struct WeakModelConfigGuardTests {
   @Test("Configuration tools are recognised")
   func configurationTools() {
     #expect(ChatToolRegistry.isConfigurationTool(ChatToolRegistry.updateInstructionsToolName))
+    #expect(!ChatToolRegistry.isConfigurationTool(ChatToolRegistry.updateInstructionsToolName, args: ["action": "read"]))
+    #expect(ChatToolRegistry.isConfigurationTool(ChatToolRegistry.updateInstructionsToolName, args: ["action": "append"]))
     #expect(ChatToolRegistry.isConfigurationTool("remember_dictation_term"))
     #expect(ChatToolRegistry.isConfigurationTool(AppSettingsChatTool.name, args: ["action": "set"]))
     #expect(!ChatToolRegistry.isConfigurationTool(AppSettingsChatTool.name, args: ["action": "review"]))

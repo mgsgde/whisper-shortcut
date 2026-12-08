@@ -84,7 +84,9 @@ enum ChatToolRegistry {
   /// confirm before its first such call in a turn (see `WeakModelGuardDecision`).
   static func isConfigurationTool(_ name: String, args: [String: Any] = [:]) -> Bool {
     switch name {
-    case updateInstructionsToolName, "remember_dictation_term":
+    case updateInstructionsToolName:
+      return (args["action"] as? String) != "read"
+    case "remember_dictation_term":
       return true
     case AppSettingsChatTool.name:
       return (args["action"] as? String) == "set"
