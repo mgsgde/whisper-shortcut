@@ -181,9 +181,9 @@ enum RetryBackoff {
     max(Int(minAutomaticRetryWait), Int(retryAfter))
   }
 
-  /// `URLError.networkConnectionLost` (-1005): the socket died on a stale pooled HTTP/2
-  /// connection. URLSession does not auto-retry a POST, so the caller re-sends the same
-  /// request on a fresh connection. Cancellation and every other error are not this case.
+  /// `URLError.networkConnectionLost` (-1005). Usually a stale pooled connection or a
+  /// middlebox (proxy/firewall) cutting the stream. URLSession does not auto-retry a POST,
+  /// so the caller re-sends. Cancellation and every other error are not this case.
   static func isConnectionLost(_ error: Error) -> Bool {
     if let urlError = error as? URLError {
       return urlError.code == .networkConnectionLost
