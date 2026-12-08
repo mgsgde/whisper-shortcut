@@ -31226,6 +31226,16 @@
         }
       }
     },
+    "%@ transcribes without speaker labels — it takes no instructions. Pick a Gemini model other than 3.5 Transcribe if you want “Speaker A / Speaker B” in the transcript." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ transkribiert ohne Sprecherbezeichnungen, es nimmt keine Anweisungen an. Wählen Sie ein anderes Gemini-Modell als 3.5 Transcribe, wenn im Transkript „Speaker A / Speaker B“ stehen soll."
+          }
+        }
+      }
+    },
     "Clean Up Dictation" : {
       "localizations" : {
         "de" : {

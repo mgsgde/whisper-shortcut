@@ -48,9 +48,10 @@ class SpeechService {
   private var recentEchoStrips: [(date: Date, tail: String)] = []
   private let echoStripsLock = NSLock()
 
-  /// False for offline Parakeet: it has no prompt to echo, so nothing it writes is an echo.
+  /// False for offline Parakeet and Gemini 3.5 Transcribe: neither is sent a prompt it could echo.
   static func canEchoGlossary(_ model: TranscriptionModel) -> Bool {
-    !(model.isOffline && model.offlineModelType?.engine == .parakeet)
+    model != .gemini35Transcribe
+      && !(model.isOffline && model.offlineModelType?.engine == .parakeet)
   }
 
   /// The strip only ever removes a suffix, so the removed tail is what `original` has beyond
@@ -851,6 +852,14 @@ class SpeechService {
     turnKind: PromptTurnKind, isQuickAction: Bool, providerIsLocal: Bool, offlineMode: Bool
   ) -> Bool {
     !turnKind.isTemplate && !isQuickAction && !providerIsLocal && !offlineMode
+  }
+
+  /// Whether a Dictate Prompt press should load Silero. Offline Mode never uploads audio. A local
+  /// prompt model still does when a cloud model transcribes the spoken instruction.
+  static func promptPressNeedsSpeechGate(
+    providerIsLocal: Bool, transcriptionIsOffline: Bool, offlineMode: Bool
+  ) -> Bool {
+    !offlineMode && (!providerIsLocal || !transcriptionIsOffline)
   }
 
   // MARK: - Transcription Mode (Private Implementation)
@@ -4587,7 +4596,7 @@ class SpeechService {
       credential: credential,
       model: model,
       prompt: prompt,
-      glossaryTerms: glossaryTermsForEchoCheck(),
+      glossaryTerms: Self.canEchoGlossary(model) ? glossaryTermsForEchoCheck() : [],
       onRawModelText: { raw, duration, sentPrompt, index in
         // A streaming chunk that is split again keeps the streaming index. Sub-chunk
         // indexes would collide with the other streaming pieces of the same recording.
@@ -4612,7 +4621,7 @@ class SpeechService {
       model: model,
       credential: credential,
       audioDurationSeconds: audioDuration,
-      glossaryTerms: glossaryTermsForEchoCheck(),
+      glossaryTerms: Self.canEchoGlossary(model) ? glossaryTermsForEchoCheck() : [],
       mode: "GEMINI-TRANSCRIPTION",
       withRetry: true)
     noteRequestTrace(
