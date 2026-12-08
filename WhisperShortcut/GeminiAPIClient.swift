@@ -603,8 +603,13 @@ class GeminiAPIClient {
         // read). A stalled stream is retried only while nothing is on screen.
         var didYieldText = false
         var didRetryForStall = false
+        var connectionLostRetries = 0
         while true {
         attempt += 1
+        // Per attempt: a mid-body -1005 retry must not skip this attempt's 503, rate-limit, or YouTube retries. didYieldText stays set.
+        hasYielded = false
+        let attemptStart = Date()
+        var bodyBytes = 0
         let progress = StreamProgressClock()
         do {
           let endpoint = "https://generativelanguage.googleapis.com/v1beta/models/\(model):streamGenerateContent?alt=sse"
@@ -652,6 +657,7 @@ class GeminiAPIClient {
           body["generationConfig"] = generationConfig
           body["safetySettings"] = Constants.safetySettings
           let bodyData = try JSONSerialization.data(withJSONObject: body)
+          bodyBytes = bodyData.count
           let (bytes, _) = try await self.openSSEStream(
             endpoint: endpoint,
             credential: credential,
@@ -821,6 +827,17 @@ class GeminiAPIClient {
             DebugLogger.logWarning("GEMINI-CHAT-STREAM: stalled with no text shown — re-sending the turn once")
             continue
           }
+          if RetryBackoff.isConnectionLost(error) && !didYieldText && connectionLostRetries < 2 {
+            connectionLostRetries += 1
+            let phase = didYieldText ? "afterText" : (hasYielded ? "beforeText" : "beforeHeaders")
+            let elapsed = String(format: "%.1f", Date().timeIntervalSince(attemptStart))
+            DebugLogger.logWarning(
+              "GEMINI-CHAT-STREAM: connection lost (-1005) phase=\(phase) elapsed=\(elapsed)s bodyBytes=\(bodyBytes) retry=\(connectionLostRetries)/2")
+            await RetryBackoff.sleep(1.0)
+            // RetryBackoff.sleep swallows cancellation; a cancelled turn must not fire another POST.
+            if Task.isCancelled { continuation.finish(throwing: CancellationError()); return }
+            continue
+          }
           // A YouTube video attached without a clip window fails with a bare HTTP 400 once the
           // video is longer than the model accepts (verified 2026-08-03 against gemini-3.6-flash:
           // a 19-minute video passes, a 2-hour one is rejected). The API gives no distinguishable
@@ -875,7 +892,15 @@ class GeminiAPIClient {
               exponential: isServerError, buffer: 2.0)
             DebugLogger.log("GEMINI-CHAT-STREAM-RETRY: Attempt \(attempt) failed, retrying in \(String(format: "%.1f", delay))s: \(error.logDescription)")
             await RetryBackoff.sleep(delay)
+            // RetryBackoff.sleep swallows cancellation; a cancelled turn must not fire another POST.
+            if Task.isCancelled { continuation.finish(throwing: CancellationError()); return }
             continue
+          }
+          if RetryBackoff.isConnectionLost(error) {
+            let phase = didYieldText ? "afterText" : (hasYielded ? "beforeText" : "beforeHeaders")
+            let elapsed = String(format: "%.1f", Date().timeIntervalSince(attemptStart))
+            DebugLogger.logError(
+              "GEMINI-CHAT-STREAM: connection lost (-1005) phase=\(phase) elapsed=\(elapsed)s bodyBytes=\(bodyBytes) retry=\(connectionLostRetries)/2")
           }
           continuation.finish(throwing: error)
           return
