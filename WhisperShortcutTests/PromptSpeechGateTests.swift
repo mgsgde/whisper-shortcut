@@ -29,4 +29,22 @@ struct PromptSpeechGateTests {
     #expect(!applies(local: true))
     #expect(!applies(offline: true))
   }
+
+  @Test("A press loads Silero only when audio can reach the cloud")
+  func pressNeedsSpeechGate() {
+    // offlineMode, providerIsLocal, transcriptionIsOffline
+    #expect(pressNeeds(false, false, false))
+    #expect(pressNeeds(false, false, true))
+    #expect(pressNeeds(false, true, false))
+    #expect(!pressNeeds(false, true, true))
+    #expect(!pressNeeds(true, false, false))
+    #expect(!pressNeeds(true, false, true))
+    #expect(!pressNeeds(true, true, false))
+    #expect(!pressNeeds(true, true, true))
+  }
+
+  private func pressNeeds(_ offline: Bool, _ local: Bool, _ transcriptionOffline: Bool) -> Bool {
+    SpeechService.promptPressNeedsSpeechGate(
+      providerIsLocal: local, transcriptionIsOffline: transcriptionOffline, offlineMode: offline)
+  }
 }

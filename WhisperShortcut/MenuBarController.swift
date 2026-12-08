@@ -1855,8 +1855,14 @@ class MenuBarController: NSObject {
       // The Dictate Prompt card appears at the press too, instead of the plain pill jumping to the card when the mic comes up.
       if mode == .prompt {
         offerQuickActionsIfNeeded()
-        // Silero loads while the user speaks, so the first prompt after launch is gated too.
-        Task { await SpeechActivityGate.shared.prepare() }
+        // Silero loads while the user speaks, so the first prompt that can reach the cloud is gated too.
+        if SpeechService.promptPressNeedsSpeechGate(
+          providerIsLocal: Self.selectedPromptModel().provider.isLocal,
+          transcriptionIsOffline: TranscriptionModel.loadSelected().isOffline,
+          offlineMode: OfflineMode.isEnabled)
+        {
+          Task { await SpeechActivityGate.shared.prepare() }
+        }
       }
       RecordingIndicatorManager.shared.showRecording(
         label: recordingPillLabel(for: mode), pending: true)

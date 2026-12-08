@@ -123,6 +123,12 @@ struct MeetingsSettingsTab: View {
           .foregroundColor(.secondary)
           .textSelection(.enabled)
       }
+      if !viewModel.data.selectedTranscriptionModelForMeetings.honorsSystemPrompt {
+        Text("\(viewModel.data.selectedTranscriptionModelForMeetings.displayName) transcribes without speaker labels — it takes no instructions. Pick a Gemini model other than 3.5 Transcribe if you want “Speaker A / Speaker B” in the transcript.")
+          .font(.callout)
+          .foregroundColor(.secondary)
+          .textSelection(.enabled)
+      }
     }
   }
 
