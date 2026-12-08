@@ -44,6 +44,7 @@ enum NetworkDeadline {
   ) async throws -> (Data, URLResponse) {
     try await withThrowingTaskGroup(of: Race.self) { group in
       group.addTask {
+        let start = Date()
         do {
           let (data, response) = try await session.data(for: request)
           return .completed(data, response)
@@ -54,6 +55,30 @@ enum NetworkDeadline {
         } catch let error as URLError {
           // Connection loss, DNS, TLS, etc. — same retryable `.networkError` Gemini already
           // maps, so the popup keeps Retry and the audio is retained (ledger I7).
+          // Host only: the query string can carry an API key.
+          let elapsed = String(
+            format: "%.1f", locale: Locale(identifier: "en_US_POSIX"),
+            Date().timeIntervalSince(start))
+          let info = (error as NSError).userInfo
+          let underlying: String
+          if let wrapped = info[NSUnderlyingErrorKey] as? NSError {
+            underlying = "\(wrapped.domain) \(wrapped.code)"
+          } else {
+            underlying = "none"
+          }
+          let stream: String
+          if let domain = info["_kCFStreamErrorDomainKey"],
+             let code = info["_kCFStreamErrorCodeKey"] {
+            let domainText = (domain as? NSNumber)?.stringValue ?? String(describing: domain)
+            let codeText = (code as? NSNumber)?.stringValue ?? String(describing: code)
+            stream = "\(domainText)/\(codeText)"
+          } else {
+            stream = "none"
+          }
+          let host = request.url?.host ?? "?"
+          let bodyBytes = request.httpBody?.count ?? 0
+          DebugLogger.logError(
+            "NETWORK-DEADLINE: URLError \(error.code.rawValue) after \(elapsed)s host=\(host) bodyBytes=\(bodyBytes) underlying=\(underlying) stream=\(stream)")
           throw TranscriptionError.networkError(error.localizedDescription)
         }
       }
