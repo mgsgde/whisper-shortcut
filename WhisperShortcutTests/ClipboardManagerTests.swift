@@ -120,6 +120,40 @@ struct ClipboardManagerTests {
     #expect(manager.restorePendingSnapshot())
     #expect(manager.getClipboardText() == "user copied this")
   }
+
+  @Test("Taking the pending restore point returns it once, then nothing")
+  func takePendingRestoreReturnsThenNil() {
+    let pasteboard = NSPasteboard.withUniqueName()
+    let manager = ClipboardManager(pasteboard: pasteboard)
+    pasteboard.clearContents()
+    pasteboard.setString("original", forType: .string)
+    #expect(manager.takePendingRestore() == nil)
+
+    manager.captureRestorePointIfNeeded()
+    manager.noteSelectionCopy(atChangeCount: pasteboard.changeCount)
+    pasteboard.clearContents()
+    pasteboard.setString("dictated", forType: .string)
+
+    guard let taken = manager.takePendingRestore() else {
+      Issue.record("pending restore point was nil")
+      return
+    }
+    #expect(manager.takePendingRestore() == nil)
+    #expect(!manager.restorePendingSnapshot())
+
+    // The point is the clipboard from before the dictation, and its selection-copy baseline
+    // left with it, so the next job is not poisoned by the dropped one.
+    manager.copyToClipboard(text: "live piece")
+    #expect(manager.restore(taken))
+    #expect(manager.getClipboardText() == "original")
+
+    pasteboard.clearContents()
+    pasteboard.setString("user copied this", forType: .string)
+    manager.captureRestorePointIfNeeded()
+    manager.copyToClipboard(text: "result")
+    #expect(manager.restorePendingSnapshot())
+    #expect(manager.getClipboardText() == "user copied this")
+  }
 }
 
 /// The App Store clipboard path tells the user's copies from the app's own writes by this value.

@@ -1875,6 +1875,13 @@ class MenuBarController: NSObject {
         guard stillThisStart, self.recording?.captureStarted != true,
           RecordingIndicatorManager.shared.isPending
         else { return }
+        // hide() releases key focus. The Dictate Prompt card stays up on this panel, so
+        // hiding it would send the user's typing to the app underneath.
+        if RecordingIndicatorManager.shared.quickActionsVisible {
+          DebugLogger.log(
+            "SPEED: PILL pending watchdog — mic not hot after 2s, card visible, hide skipped")
+          return
+        }
         RecordingIndicatorManager.shared.hide()
         DebugLogger.log("SPEED: PILL pending watchdog — mic not hot after 2s, pill hidden")
       }
@@ -3274,7 +3281,10 @@ class MenuBarController: NSObject {
     let speechService = self.speechService
     // A delayed restore from the previous Dictate would otherwise rewrite the clipboard mid-session.
     pasteGeneration += 1
-    liveClipboardSnapshot = Self.restoreClipboardEnabled ? clipboardManager.snapshot() : nil
+    // A cancelled delayed restore still holds the user's clipboard. Take that point; snapshotting
+    // now would capture the previous dictation's result and leave the old point for the next Dictate.
+    liveClipboardSnapshot = Self.restoreClipboardEnabled
+      ? (clipboardManager.takePendingRestore() ?? clipboardManager.snapshot()) : nil
     livePiecesUsedPasteboard = false
     let punctuationMode = PunctuationMode.effective(
       stored: .current, isOffline: model.isOffline, duringMeeting: false)
@@ -4503,7 +4513,12 @@ class MenuBarController: NSObject {
   @MainActor
   private func copySelection(logPrefix: String, watchLateCopy: Bool = false) async -> SelectionCopyResult {
     // The speaking pill or card may hold key: the ⌘C would land in our own panel.
-    await RecordingIndicatorManager.shared.releaseKeyFocusAndWait(logPrefix: logPrefix)
+    let releasedKeyFocus = await RecordingIndicatorManager.shared.releaseKeyFocusAndWait(logPrefix: logPrefix)
+    defer {
+      if releasedKeyFocus {
+        RecordingIndicatorManager.shared.reclaimKeyFocusAfterCopy()
+      }
+    }
     let before = NSPasteboard.general.changeCount
     let copyStarted = Date()
     DebugLogger.log("\(logPrefix): Posting synthetic Cmd+C; before changeCount = \(before)")
@@ -5692,7 +5707,8 @@ extension MenuBarController: ShortcutDelegate {
     // (no focus, no selection, or no accessibility permission for the app being copied from).
     // Snapshot before the synthetic ⌘C overwrites the user's clipboard (same setting and mechanism
     // as Dictate Prompt); `performReadSelectedTextAloud` puts it back once the selection is read.
-    captureClipboardRestorePointIfEnabled()
+    // A Dictate Prompt job may already hold the restore point; only a point taken here is dropped.
+    let ownsRestorePoint = captureClipboardRestorePointIfEnabled()
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       Task { @MainActor [weak self] in
@@ -5707,16 +5723,16 @@ extension MenuBarController: ShortcutDelegate {
           // proceed if we're still idle.
           guard case .idle = self.appState else {
             DebugLogger.logWarning("READ-ALOUD: Poll completed but state is no longer idle — abandoning")
-            self.clipboardManager.discardRestorePoint()
+            if ownsRestorePoint { self.clipboardManager.discardRestorePoint() }
             return
           }
-          self.performReadSelectedTextAloud()
+          self.performReadSelectedTextAloud(ownsRestorePoint: ownsRestorePoint)
         case .editorLineCopy, .nothing:
           if case .nothing = result {
             DebugLogger.logWarning(
               "READ-ALOUD: Pasteboard never changed — Cmd+C did not land on a selection")
           }
-          self.clipboardManager.discardRestorePoint()
+          if ownsRestorePoint { self.clipboardManager.discardRestorePoint() }
           guard case .idle = self.appState else {
             DebugLogger.logWarning(
               "READ-ALOUD: Poll timed out but state is no longer idle — skipping info popup")
@@ -5737,12 +5753,12 @@ extension MenuBarController: ShortcutDelegate {
     )
   }
 
-  private func performReadSelectedTextAloud() {
+  private func performReadSelectedTextAloud(ownsRestorePoint: Bool) {
     // Re-check toggle-off: between the poll-window dispatch and now, the user may have
     // pressed the shortcut again, which would otherwise double-fire `beginReadAloudProcessing`
     // and orphan the first task.
     if attemptReadAloudToggleOff() {
-      clipboardManager.discardRestorePoint()
+      if ownsRestorePoint { clipboardManager.discardRestorePoint() }
       return
     }
     // Spoken as copied. The old clipboard cleaner cut runs of identical characters

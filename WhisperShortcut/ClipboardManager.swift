@@ -156,6 +156,18 @@ class ClipboardManager {
     changeCountAfterSelectionCopy = nil
   }
 
+  /// Hands the pending restore point to the caller and forgets it. A newer job (Dictate Live)
+  /// then keeps the user's clipboard instead of snapshotting a result whose delayed restore was
+  /// cancelled. Same bookkeeping as `discardRestorePoint()`: the selection-copy baseline goes
+  /// with the point. No-op when nothing is pending.
+  func takePendingRestore() -> ClipboardSnapshot? {
+    guard let snapshot = pendingRestore else { return nil }
+    pendingRestore = nil
+    changeCountAfterLastWrite = 0
+    changeCountAfterSelectionCopy = nil
+    return snapshot
+  }
+
   /// Restore for a job whose pasteboard change was made by another app (the synthetic ⌘C of Read
   /// Aloud), not by `copyToClipboard`. `changeCount` is the pasteboard state the job has just
   /// consumed; if anything writes after that, the restore is skipped like in the paste flow.
