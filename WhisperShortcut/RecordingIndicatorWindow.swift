@@ -1322,6 +1322,9 @@ final class RecordingIndicatorManager {
   private(set) var isVisible = false
   /// True while the recording pill is up for a press whose microphone is not hot yet.
   var isPending: Bool { model.isPending }
+  /// True while the Dictate Prompt card is up. The pending-pill watchdog reads this so it does
+  /// not `hide()` the panel and drop key focus while the user is still typing into the card.
+  var quickActionsVisible: Bool { model.quickActionsVisible }
 
   private let model = RecordingIndicatorModel()
   private var panel: RecordingIndicatorPanel?
@@ -1622,9 +1625,11 @@ final class RecordingIndicatorManager {
 
   /// Before a synthetic ⌘C: gives up key status the panel holds (speaking pill, card), then waits
   /// until the window server agrees, so the copy reaches the user's app. At most 150 ms.
+  /// - Returns: `false` when the panel was not holding key input, so the caller must not reclaim.
+  @discardableResult
   @MainActor
-  func releaseKeyFocusAndWait(logPrefix: String) async {
-    guard let panel, panel.acceptsKeyInput || panel.isKeyWindow else { return }
+  func releaseKeyFocusAndWait(logPrefix: String) async -> Bool {
+    guard let panel, panel.acceptsKeyInput || panel.isKeyWindow else { return false }
     let start = Date()
     releaseKeyFocus()
     while panel.isKeyWindow, Date().timeIntervalSince(start) < 0.15 {
@@ -1632,6 +1637,23 @@ final class RecordingIndicatorManager {
     }
     let ms = Int(Date().timeIntervalSince(start) * 1000)
     DebugLogger.log("\(logPrefix): Released pill key focus before ⌘C (\(ms) ms, stillKey=\(panel.isKeyWindow))")
+    return true
+  }
+
+  /// After a synthetic ⌘C that had to drop key focus, put it back on whoever still owns it
+  /// (the Dictate Prompt card or the speaking pill). While the card is still reading the
+  /// selection, its own update claims later — claiming here would take the ⌘C's target.
+  func reclaimKeyFocusAfterCopy() {
+    guard let panel else { return }
+    switch model.keyOwner {
+    case .none:
+      return
+    case .card:
+      guard model.quickActionContext != .reading else { return }
+      takeKeyFocusIfListed(panel)
+    case .speakingPill:
+      takeKeyFocusForSpeaking(panel)
+    }
   }
 
   private func releaseKeyFocus() {
