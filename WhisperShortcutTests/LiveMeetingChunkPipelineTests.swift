@@ -664,6 +664,46 @@ struct LiveMeetingChunkPipelineTests {
     }
   }
 
+  @Test("A failed transcript write keeps the chunk audio")
+  func transcriptWriteFailureKeepsAudio() async throws {
+    let store = LiveMeetingTranscriptStore.shared
+    store.clearForNewMeeting()
+    defer { store.clearForNewMeeting() }
+
+    let dir = try makeDirectory()
+    let file = dir.appendingPathComponent("Meeting-r283-\(UUID().uuidString).txt")
+    defer {
+      try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path)
+      try? FileManager.default.removeItem(at: dir)
+    }
+    let stem = file.deletingPathExtension().lastPathComponent
+    defer { MeetingAudioBacklog.remove(stem: stem) }
+    let prior = "already on disk\n"
+    try prior.write(to: file, atomically: true, encoding: .utf8)
+    // Atomic replace has to unlink the destination. An immutable file makes that throw,
+    // which is the write failure the session must not answer by deleting the WAV.
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path)
+    let audio = dir.appendingPathComponent("b02-chunk-0.wav")
+    FileManager.default.createFile(atPath: audio.path, contents: Data("wav".utf8))
+
+    let transcripts = ChunkTranscripts()
+    defer { transcripts.resumeOutstanding(returning: "") }
+    let box = Counters()
+    let session = makeSession(transcripts: transcripts, box: box)
+    session.beginSessionWithoutRecorder(transcriptFile: file)
+    deliver(session, index: 0, start: 12, audio: audio)
+    #expect(await waitUntil { transcripts.waiterCount == 1 })
+    transcripts.resume(at: 0, returning: "words that must not vanish")
+
+    #expect(await waitUntil { box.backlogChanged == 1 })
+    #expect(box.cleaned == 0)
+    #expect(!FileManager.default.fileExists(atPath: audio.path))
+    let kept = MeetingAudioBacklog.items(stem: stem)
+    #expect(kept.count == 1)
+    #expect(kept.first?.startTime == 12)
+    #expect(text(at: file) == prior)
+  }
+
 }
 
 private final class Counters: @unchecked Sendable {

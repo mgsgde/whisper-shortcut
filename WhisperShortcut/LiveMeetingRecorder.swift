@@ -583,8 +583,18 @@ class LiveMeetingRecorder: NSObject {
           chunkIndex: completedChunkIndex)
       }
       DispatchQueue.main.async {
-        self?.undeliveredChunks.removeValue(forKey: url)
-        self?.delegate?.liveMeetingRecorder(
+        guard let self else { return }
+        self.undeliveredChunks.removeValue(forKey: url)
+        // Same empty-file check as the final chunk: a closed WAV with no bytes is deleted,
+        // not handed to transcription.
+        let fileSize = Self.chunkFileSize(url)
+        guard fileSize > 0 else {
+          DebugLogger.logWarning(
+            "LIVE-MEETING: Rotated chunk \(completedChunkIndex) is empty, skipping")
+          try? FileManager.default.removeItem(at: url)
+          return
+        }
+        self.delegate?.liveMeetingRecorder(
           didFinishChunk: url,
           chunkIndex: completedChunkIndex,
           startTime: completedChunkStartTime,
@@ -593,6 +603,12 @@ class LiveMeetingRecorder: NSObject {
         )
       }
     }
+  }
+
+  /// Bytes in a closed chunk WAV. Missing or unreadable counts as empty, so the caller deletes
+  /// it instead of delivering a file it could not stat. The deliver threshold stays `> 0`.
+  private static func chunkFileSize(_ url: URL) -> Int64 {
+    ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64) ?? 0
   }
 }
 
@@ -622,19 +638,25 @@ extension LiveMeetingRecorder: MicrophoneRecorderDelegate {
       self.finalRecorder = nil
       // This chunk is now the delegate's (or gone); a termination must not keep it a second time.
       if self.activeRecordingURL == url { self.activeRecordingURL = nil }
+      // A failed stop still closes a WAV that usually holds the audio up to the failure.
+      // Empty either way: delete. Non-empty: deliver, whether or not `stop` reported success.
+      let fileSize = Self.chunkFileSize(url)
       var deliver = false
-      if flag {
-        let fileSize =
-          ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64) ?? 0
-        if fileSize > 0 {
+      if fileSize > 0 {
+        if flag {
           DebugLogger.log("LIVE-MEETING: Final chunk recorded successfully (\(fileSize) bytes)")
-          deliver = true
         } else {
-          DebugLogger.logWarning("LIVE-MEETING: Final chunk is empty, skipping")
-          try? FileManager.default.removeItem(at: url)
+          DebugLogger.log(
+            "LIVE-MEETING: Final chunk recording failed; delivering \(fileSize) bytes recorded so far")
         }
+        deliver = true
+      } else if flag {
+        DebugLogger.logWarning("LIVE-MEETING: Final chunk is empty, skipping")
+        try? FileManager.default.removeItem(at: url)
       } else {
-        DebugLogger.logError("LIVE-MEETING: Final chunk recording failed")
+        DebugLogger.logWarning(
+          "LIVE-MEETING: Final chunk recording failed and the file is empty, deleting it")
+        try? FileManager.default.removeItem(at: url)
       }
       if deliver {
         if let buffer = final.systemAudio, let wallStart = final.wallStart {
