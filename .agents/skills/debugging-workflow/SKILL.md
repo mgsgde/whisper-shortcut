@@ -60,7 +60,7 @@ whenever the main thread stalls ≥4s. Use the **analyze-chat-freeze** skill, wh
 captures and carries a classification table of known hang families.
 
 1. **Read the newest `hang-*.txt` first** — do not hand-roll a capture when one exists.
-2. Only if no capture exists: `pgrep -x WhisperShortcut`, then
+2. Only if no capture exists: `pgrep -x "WhisperShortcut Dev"` (release build: `pgrep -x WhisperShortcut`), then
    `sample <pid> 3 -mayDie > /tmp/ws_hang.txt`.
 3. **Correlate** the last log timestamp with the trigger, then add `DebugLogger` tripwires
    around that step so the next occurrence is unambiguous.

@@ -1,6 +1,6 @@
 ---
 name: review-usage
-description: Monthly usage review. Turns a month of the operator's real usage (local interaction logs, outcome signals, error logs) into at most three evidence-backed proposals in plans/improvement-ledger.md and a private digest. Followed by the Claude Desktop scheduled task whispershortcut-nutzungs-review after `scripts/usage-review-job.sh` has staged the data.
+description: Monthly usage review. Turns a month of the operator's real usage (local interaction logs, outcome signals, error logs) into at most three evidence-backed proposals in plans/improvement-ledger.md and a private digest. Followed by the routine Nutzungs-Review of the Claude Desktop scheduled task WhisperShortcut Routinen after `scripts/usage-review-job.sh` has staged the data.
 ---
 
 # Review usage
@@ -8,8 +8,8 @@ description: Monthly usage review. Turns a month of the operator's real usage (l
 You turn one month of the operator's **actual** usage into at most three concrete, evidence-backed
 proposals that would make the app better to use. You do not write code in this pass.
 
-Runs in the Claude Desktop scheduled task `whispershortcut-nutzungs-review` (first Tuesday of the
-month, 11:25, 13:25 catch-up). The task first runs `bash scripts/usage-review-job.sh`. That script
+Runs as the routine "Nutzungs-Review" of the Claude Desktop scheduled task "WhisperShortcut Routinen" (task id `whispershortcut-modell-audit`),
+due monthly on the 1st. The task first runs `bash scripts/usage-review-job.sh`. That script
 copies the window from the release and Dev containers into `build/usage-review-staging/`, dedupes
 records found in both, enforces the data floor, and prints `STAGING=`, `INTERACTIONS=`, `SIGNALS=`
 and `DIGEST=`. Until 2026-12-01 this pass was a headless `claude -p` inside that script.

@@ -1,6 +1,6 @@
 ---
 name: review-growth
-description: First-principles growth/strategy review — pulls real business metrics (App Store Connect revenue and downloads, GitHub stars and traffic, git effort, competitor moves), identifies the single biggest bottleneck toward paying customers, and says bluntly what to do next and what to stop. Grades its own previous verdict first. Use when the user asks how to grow revenue, downloads, or stars, "was ist der Engpass", whether current work is pointed at the goal, or as the scheduled biweekly growth routine.
+description: First-principles growth/strategy review — pulls real business metrics (App Store Connect revenue and downloads, GitHub stars and traffic, git effort, competitor moves), identifies the single biggest bottleneck toward paying customers, and says bluntly what to do next and what to stop. Grades its own previous verdict first. Use when the user asks how to grow revenue, downloads, or stars, "was ist der Engpass", or whether current work is pointed at the goal.
 ---
 
 # Review Growth — First-Principles Bottleneck Review

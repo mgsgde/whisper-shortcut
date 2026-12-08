@@ -96,7 +96,7 @@ The GitHub Actions workflow automatically creates a release when a tag is pushed
 ## Draft first: test the DMG before it goes out
 
 New releases are tagged `latest` in the one appcast (`releases/latest/download/appcast.xml`)
-and reach only **Latest** users. **Stable** (the default, including the pilot practice) gets
+and reach only **Latest** users. **Stable** (the default) gets
 a release once `scripts/stable-promote-job.sh` (weekly, Tuesday) promotes the candidate frozen
 a week earlier, after its tests are green, or by hand via `scripts/promote-stable.sh` for a
 hotfix. Veto the job with `build/stable-channel/hold` in the main checkout. To test a build

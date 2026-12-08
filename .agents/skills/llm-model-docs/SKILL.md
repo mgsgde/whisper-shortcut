@@ -29,7 +29,7 @@ When you touch one of the code areas listed above, run this short check before f
 
 1. **Enumerate what we use today.** In `SettingsConfiguration.swift`, the `SettingsDefaults` struct is the single source of truth for default selections (e.g. `selectedTranscriptionModel`, `selectedPromptModel`, `selectedChatModel`, `selectedMeetingSummaryModel`, `selectedImprovementModel`, `readAloudModel`). The full per-provider enum is in `SettingsConfiguration.swift` (`PromptModel`, `TTSModel`) and `TranscriptionModels.swift` (`TranscriptionModel`).
 2. **Fetch the current model index** for each provider whose model appears in defaults or in the enum (see URLs below).
-3. **Compare**: for each role (transcription, dictate-prompt, chat, meeting-summary, smart-improvement, TTS), is the default still the best current GA model? Are any enum cases pointing at deprecated/retired IDs?
+3. **Compare**: for each role (transcription, dictate-prompt, chat, meeting-summary, Writing Style, TTS), is the default still the best current GA model? Are any enum cases pointing at deprecated/retired IDs?
 4. **Surface findings to the user.** Format: "We default to X for role Y. Provider has shipped newer GA model Z — recommended switch / cosmetic update / no change needed." Don't just silently migrate — let the user decide. The user explicitly said: *"ich möchte, dass du ab und zu mal schaust, was für neuere Models es gibt … und dann entsprechend Vorschläge machst, falls wir veraltete Models verwenden"*.
 
 5. **Apply the Pareto rule in both directions — prune AND keep.** See the section below. Adding without pruning rots the picker into a list of dead models; pruning by version number alone silently deletes the cheap end of the lineup, which is worse.

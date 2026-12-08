@@ -211,7 +211,7 @@ script's exit status and the `✔ Test run with N tests … passed` line, not th
 - **A menu left open blocks the next click.** The driver dismisses with Escape
   (`key code 53`) after `items`/`menu`; if you script raw osascript, do the same or the
   next `click` lands on the open menu.
-- **`rebuild-and-restart.sh` kills by exact process name** (`pgrep -x`), not
+- **`rebuild-and-restart.sh` kills through `kill_unprotected`** (`scripts/lib/daily-app.sh`, exact name or bundle path), not
   `pkill -f WhisperShortcut` — the latter also matches the script's own path. Don't
   swap it back.
 - **First launch may pop a Welcome window** (if onboarding isn't complete) or Settings
