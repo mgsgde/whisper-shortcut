@@ -19281,12 +19281,12 @@
         }
       }
     },
-    "Select a correctly spelled term anywhere — in your practice software, a document, an email — and press the shortcut to append it here. No model is involved, so this is also the way to grow the Glossary while Offline Mode is on." : {
+    "Select a correctly spelled term anywhere — in an app, a document, an email — and press the shortcut to append it here. No model is involved, so this is also the way to grow the Glossary while Offline Mode is on." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Markieren Sie irgendwo einen richtig geschriebenen Begriff, in Ihrer Praxissoftware, einem Dokument oder einer E-Mail, und drücken Sie das Tastenkürzel, um ihn hier anzuhängen. Dabei ist kein Modell beteiligt, so erweitern Sie das Glossar auch im Offline-Modus."
+            "value" : "Markieren Sie irgendwo einen richtig geschriebenen Begriff, in einer App, einem Dokument oder einer E-Mail, und drücken Sie das Tastenkürzel, um ihn hier anzuhängen. Dabei ist kein Modell beteiligt, so erweitern Sie das Glossar auch im Offline-Modus."
           }
         }
       }
@@ -29381,12 +29381,12 @@
         }
       }
     },
-    "Starter lists of German specialist terms. Remove what you never say." : {
+    "Starter lists of medical terms. Remove what you never say." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fachbegriffe als Startpunkt. Löschen Sie, was Sie nie diktieren."
+            "value" : "Medizinische Fachbegriffe als Startpunkt. Löschen Sie, was Sie nie diktieren."
           }
         }
       }
@@ -29832,12 +29832,12 @@
         }
       }
     },
-    "Select a correctly spelled word anywhere, in your practice software, a document or an email, and press the shortcut. The word is added here." : {
+    "Select a correctly spelled word anywhere, in an app, a document or an email, and press the shortcut. The word is added here." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Markieren Sie irgendwo ein richtig geschriebenes Wort, in Ihrer Praxissoftware, einem Dokument oder einer E-Mail, und drücken Sie das Tastenkürzel. Das Wort wird hier ergänzt."
+            "value" : "Markieren Sie irgendwo ein richtig geschriebenes Wort, in einer App, einem Dokument oder einer E-Mail, und drücken Sie das Tastenkürzel. Das Wort wird hier ergänzt."
           }
         }
       }

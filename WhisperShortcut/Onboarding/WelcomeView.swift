@@ -338,6 +338,7 @@ struct WelcomeView: View {
 
   /// One primary button per screen: while the screen's own main button still has something to
   /// do (allow the microphone, free the key, run the test), Continue steps back to bordered.
+  /// Only the prominent Continue/Finish answers Return, so Return never skips a pending step.
   @ViewBuilder
   private var nextButton: some View {
     let button = Button(nextButtonTitle, action: advance)
@@ -345,6 +346,7 @@ struct WelcomeView: View {
       button.buttonStyle(.bordered)
     } else {
       button.buttonStyle(.borderedProminent)
+        .keyboardShortcut(.defaultAction)
     }
   }
 

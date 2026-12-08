@@ -8,6 +8,18 @@ struct GlossaryStarterList: Identifiable {
 }
 
 enum GlossaryStarterLists {
+  /// The lists hold German terms, so Settings offers them only to people who dictate German:
+  /// dictation language German, or Automatic on a Mac whose first preferred language is German.
+  static func isOffered(
+    for language: WhisperLanguage, preferredLanguages: [String] = Locale.preferredLanguages
+  ) -> Bool {
+    switch language {
+    case .de: return true
+    case .auto: return preferredLanguages.first?.lowercased().hasPrefix("de") == true
+    default: return false
+    }
+  }
+
   static let all: [GlossaryStarterList] = [
     GlossaryStarterList(
       id: "orthopaedics",
