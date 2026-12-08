@@ -3,7 +3,7 @@ import SwiftUI
 /// Whether Dictate Prompt may look things up with read-only tools. Shown in Settings → Dictate
 /// Prompt. Read by `DictatePromptAgent.isEnabledInSettings`.
 struct DictatePromptToolsSection: View {
-  @AppStorage(UserDefaultsKeys.dictatePromptToolsEnabled) private var enabled = true
+  @AppStorage(UserDefaultsKeys.dictatePromptToolsEnabled) private var enabled = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
