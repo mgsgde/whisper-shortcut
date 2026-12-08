@@ -603,6 +603,7 @@ class GeminiAPIClient {
         // read). A stalled stream is retried only while nothing is on screen.
         var didYieldText = false
         var didRetryForStall = false
+        var connectionLostRetries = 0
         while true {
         attempt += 1
         let progress = StreamProgressClock()
@@ -819,6 +820,12 @@ class GeminiAPIClient {
           if progress.isStalled, !didYieldText, !didRetryForStall {
             didRetryForStall = true
             DebugLogger.logWarning("GEMINI-CHAT-STREAM: stalled with no text shown — re-sending the turn once")
+            continue
+          }
+          if RetryBackoff.isConnectionLost(error) && !didYieldText && connectionLostRetries < 2 {
+            connectionLostRetries += 1
+            DebugLogger.logWarning("GEMINI-CHAT-STREAM-RETRY: connection lost (-1005) before any text — re-sending the turn (retry \(connectionLostRetries))")
+            await RetryBackoff.sleep(1.0)
             continue
           }
           // A YouTube video attached without a clip window fails with a bare HTTP 400 once the

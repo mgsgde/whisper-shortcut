@@ -181,6 +181,17 @@ enum RetryBackoff {
     max(Int(minAutomaticRetryWait), Int(retryAfter))
   }
 
+  /// `URLError.networkConnectionLost` (-1005): the socket died on a stale pooled HTTP/2
+  /// connection. URLSession does not auto-retry a POST, so the caller re-sends the same
+  /// request on a fresh connection. Cancellation and every other error are not this case.
+  static func isConnectionLost(_ error: Error) -> Bool {
+    if let urlError = error as? URLError {
+      return urlError.code == .networkConnectionLost
+    }
+    let nsError = error as NSError
+    return nsError.domain == NSURLErrorDomain && nsError.code == -1005
+  }
+
   /// Pre-first-token stream failures that are worth retrying (Wi-Fi blip, 5xx, transient
   /// rate limits). Auth, cancel, permanent spending-cap 429s, and a delay past
   /// `maxAutomaticRetryWait` are not.

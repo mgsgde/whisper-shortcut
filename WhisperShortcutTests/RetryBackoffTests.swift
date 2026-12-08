@@ -68,4 +68,14 @@ struct RetryBackoffTests {
     #expect(!RetryBackoff.isTransientPreFirstToken(
       TranscriptionError.networkError("API key is invalid. Check Settings.")))
   }
+
+  @Test("Connection lost (-1005) is a stale socket; cancel, timeout and other errors are not")
+  func connectionLost() {
+    #expect(RetryBackoff.isConnectionLost(URLError(.networkConnectionLost)))
+    #expect(RetryBackoff.isConnectionLost(NSError(domain: NSURLErrorDomain, code: -1005)))
+    #expect(!RetryBackoff.isConnectionLost(URLError(.cancelled)))
+    #expect(!RetryBackoff.isConnectionLost(URLError(.timedOut)))
+    #expect(!RetryBackoff.isConnectionLost(CancellationError()))
+    #expect(!RetryBackoff.isConnectionLost(TranscriptionError.networkError("x")))
+  }
 }
