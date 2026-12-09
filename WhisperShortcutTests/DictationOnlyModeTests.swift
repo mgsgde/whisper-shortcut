@@ -137,12 +137,12 @@ struct DictationOnlyModeTests {
     #expect(StatusMenuRow.allCases.allSatisfy { !$0.tags.isEmpty })
   }
 
-  @Test("Status menu rows: all with the mode off, dictation rows, Settings, updates and Quit with it on")
+  @Test("Status menu rows: all with the mode off, dictation rows, Microphone, Settings, updates and Quit with it on")
   func menuRows() {
     #expect(DictationOnlyMode.menuRows(enabled: false) == StatusMenuRow.allCases)
     #expect(
       Set(DictationOnlyMode.menuRows(enabled: true))
-        == [.dictate, .dictateLive, .addToGlossary, .settings, .updates, .quit])
+        == [.dictate, .dictateLive, .addToGlossary, .microphone, .settings, .updates, .quit])
   }
 
   @Test("Shortcuts: all register with the mode off, only dictation ones and Settings with it on")

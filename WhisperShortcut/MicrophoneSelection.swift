@@ -49,6 +49,21 @@ enum MicrophoneSelection {
     }
   }
 
+  /// The one write path for Settings ▸ Dictate ▸ Microphone and the menu bar's Microphone
+  /// submenu. nil (or "") returns to the system default and removes both keys; a device also
+  /// stores its name, so a disconnected choice can still be named.
+  static func choose(_ device: AudioInputDeviceCatalog.InputDevice?) {
+    guard device?.uid != selectedUID else { return }
+    DebugLogger.log(
+      "SETTINGS: Microphone set to \(device.map { "'\($0.name)' (\($0.uid))" } ?? "system default")")
+    selectedUID = device?.uid
+    if let device {
+      UserDefaults.standard.set(device.name, forKey: UserDefaultsKeys.selectedMicrophoneName)
+    } else {
+      UserDefaults.standard.removeObject(forKey: UserDefaultsKeys.selectedMicrophoneName)
+    }
+  }
+
   static func current() -> Resolution {
     resolve(selectedUID: selectedUID, available: AudioInputDeviceCatalog.availableDevices())
   }

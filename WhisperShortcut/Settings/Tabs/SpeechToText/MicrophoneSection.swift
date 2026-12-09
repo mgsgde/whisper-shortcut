@@ -4,11 +4,11 @@ import SwiftUI
 /// Settings ▸ Dictate ▸ Microphone: which input Dictate, Dictate Prompt and Live Meeting record
 /// from. "System default" follows macOS (Sound settings, Control Center) and is the default.
 ///
-/// Hidden on a Mac with a single microphone and no stored choice: the default user on a MacBook
-/// has nothing to pick, and CONTRIBUTING keeps rows out of the main view that they never need.
-/// It appears as soon as a headset or dictation mic is plugged in, and stays while a choice is
-/// stored, so an unplugged favourite can still be seen and reset. Includes its own trailing
-/// divider so the parent does not leave an empty gap while the section is hidden.
+/// Always shown, also on a Mac with a single microphone. It used to hide there, and people who
+/// came looking before plugging in their headset or SpeechMike concluded the app could not
+/// choose a microphone at all (Martin's pilot, 2026-12-09). With one device a line says that
+/// others appear here once connected. The menu bar has the same choice under "Microphone".
+/// Includes its own trailing divider.
 struct MicrophoneSection: View {
   @AppStorage(UserDefaultsKeys.selectedMicrophoneUID) private var selectedUID = ""
   /// Name of the chosen device when it was chosen, so a disconnected choice is still named
@@ -18,15 +18,9 @@ struct MicrophoneSection: View {
   @State private var defaultDeviceName: String?
 
   var body: some View {
-    Group {
-      if isVisible {
-        VStack(alignment: .leading, spacing: 0) {
-          content
-          SpacedSectionDivider()
-        }
-      } else {
-        Color.clear.frame(height: 0)
-      }
+    VStack(alignment: .leading, spacing: 0) {
+      content
+      SpacedSectionDivider()
     }
     .onAppear { refresh(after: 0) }
     .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)) { _ in
@@ -60,6 +54,13 @@ struct MicrophoneSection: View {
       .labelsHidden()
       .fixedSize()
 
+      if devices.count < 2 && !isChoiceMissing {
+        Text("Plug in a headset or dictation microphone and it appears here.")
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
       if isChoiceMissing {
         SettingsCallout(
           symbol: "mic.slash",
@@ -71,10 +72,6 @@ struct MicrophoneSection: View {
         }
       }
     }
-  }
-
-  private var isVisible: Bool {
-    devices.count >= 2 || !selectedUID.isEmpty
   }
 
   private var isChoiceMissing: Bool {
@@ -95,17 +92,9 @@ struct MicrophoneSection: View {
     Binding(
       get: { selectedUID },
       set: { newValue in
-        guard newValue != selectedUID else { return }
-        let name = devices.first { $0.uid == newValue }?.name
-        DebugLogger.log(
-          "SETTINGS: Microphone set to \(newValue.isEmpty ? "system default" : "'\(name ?? "?")' (\(newValue))")")
-        selectedUID = newValue
-        selectedName = name ?? ""
-        if newValue.isEmpty {
-          // Remove the keys rather than storing "", so "not chosen" stays the absent default.
-          MicrophoneSelection.selectedUID = nil
-          UserDefaults.standard.removeObject(forKey: UserDefaultsKeys.selectedMicrophoneName)
-        }
+        // Re-picking the "(not connected)" row matches no device and changes nothing.
+        guard newValue.isEmpty || devices.contains(where: { $0.uid == newValue }) else { return }
+        MicrophoneSelection.choose(devices.first { $0.uid == newValue })
       })
   }
 

@@ -28,6 +28,8 @@ enum StatusMenuRow: CaseIterable {
   case readAloudPrompt
   case screenshot
   case liveMeeting
+  /// "Microphone" submenu.
+  case microphone
   /// "Retry Meeting Transcription" and its ⌥ alternate.
   case meetingBacklog
   case chat
@@ -48,6 +50,7 @@ enum StatusMenuRow: CaseIterable {
     case .readAloudPrompt: return [.readAloudPrompt]
     case .screenshot: return [.screenshot]
     case .liveMeeting: return [.liveMeeting]
+    case .microphone: return [.microphone]
     case .meetingBacklog: return [.retryMeetingTranscription, .showMeetingAudio]
     case .chat: return [.chat, .chatSeparator]
     case .aiAppProposals: return [.aiAppProposals, .aiAppProposalsSeparator]
@@ -61,7 +64,7 @@ enum StatusMenuRow: CaseIterable {
     switch self {
     case .meetingBacklog, .aiAppProposals: return true
     case .dictate, .dictateLive, .addToGlossary, .dictatePrompt, .readAloud, .readAloudPrompt,
-      .screenshot, .liveMeeting, .chat, .settings, .updates, .quit:
+      .screenshot, .liveMeeting, .microphone, .chat, .settings, .updates, .quit:
       return false
     }
   }
@@ -132,7 +135,9 @@ enum DictationOnlyMode {
 
   /// Status-menu rows shown. With the mode off, every row.
   static func menuRows(enabled: Bool) -> [StatusMenuRow] {
-    let kept: Set<StatusMenuRow> = [.dictate, .dictateLive, .addToGlossary, .settings, .updates, .quit]
+    let kept: Set<StatusMenuRow> = [
+      .dictate, .dictateLive, .addToGlossary, .microphone, .settings, .updates, .quit,
+    ]
     return enabled ? StatusMenuRow.allCases.filter { kept.contains($0) } : StatusMenuRow.allCases
   }
 
