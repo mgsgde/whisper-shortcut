@@ -418,7 +418,7 @@ struct SpeechToTextSettingsTab: View {
       SectionHeader(
         title: "Mode",
         systemImage: "text.cursor",
-        subtitle: "What the Dictate shortcut and 🌐 Fn do. The Dictate Live shortcut always starts Dictate Live.",
+        subtitle: "With Dictate the text comes when you stop, with Dictate Live after every short pause. Sets what the Dictate shortcut and 🌐 Fn start.",
         section: .dictationMode
       )
 

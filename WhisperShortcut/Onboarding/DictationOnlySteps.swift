@@ -664,6 +664,14 @@ struct DictationOnlyDoneStep: View {
       autoPaste: AutoPasteDefault.currentValue)
   }
 
+  /// The one-step path where the menu has "Add Selection to Glossary"; the App Store build has
+  /// no such item, so it keeps the Settings path.
+  private var glossaryLine: LocalizedStringKey {
+    DictationOnlyDefaults.isAppStoreBuild
+      ? "Words that come out wrong: click the microphone in the menu bar, then Settings → Dictate → Glossary."
+      : "Words that come out wrong: select the correct spelling, click the microphone in the menu bar and choose Add Selection to Glossary."
+  }
+
   private var modelReady: Bool { modelManager.isModelAvailable(DictationOnlyDefaults.offlineModel()) }
   private var ready: Bool { modelReady && micStatus == .granted && startKey != .none }
 
@@ -684,7 +692,7 @@ struct DictationOnlyDoneStep: View {
           modelReady
             ? "WhisperShortcut lives in the menu bar at the top of your screen, as a small microphone."
             : "WhisperShortcut lives in the menu bar at the top of your screen. Until the download is finished it shows ⚠️, then a small microphone.")
-        line(icon: "character.book.closed", "Words that come out wrong: click the microphone in the menu bar, then Settings → Dictate → Glossary.")
+        line(icon: "character.book.closed", glossaryLine)
       }
       .padding(18)
       .frame(maxWidth: 580, alignment: .leading)

@@ -3621,12 +3621,12 @@
         }
       }
     },
-    "What the Dictate shortcut and 🌐 Fn do. The Dictate Live shortcut always starts Dictate Live." : {
+    "With Dictate the text comes when you stop, with Dictate Live after every short pause. Sets what the Dictate shortcut and 🌐 Fn start." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Was das Diktieren-Kürzel und 🌐 Fn tun. Das Kürzel für Live diktieren startet immer Live diktieren."
+            "value" : "Bei Diktieren kommt der Text, wenn Sie aufhören, bei Live diktieren nach jeder kurzen Pause. Legt fest, was das Diktieren-Kürzel und 🌐 Fn starten."
           }
         }
       }
@@ -31322,6 +31322,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transkript vor der Bereinigung:"
+          }
+        }
+      }
+    },
+    "Words that come out wrong: select the correct spelling, click the microphone in the menu bar and choose Add Selection to Glossary." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Wörter, die falsch geschrieben werden: Markieren Sie die richtige Schreibweise, klicken Sie in der Menüleiste auf das Mikrofon und wählen Sie „Auswahl zum Glossar hinzufügen“."
           }
         }
       }
