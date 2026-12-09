@@ -1329,7 +1329,7 @@ class ChatViewModel: ObservableObject {
   /// meeting/workspace gates must follow that session — not whichever one is on screen.
   private func buildToolDeclarations(for target: ChatSession? = nil, model: PromptModel) -> [LLMToolDeclaration] {
     let s = target ?? session
-    // Offline Mode blocks Google and Trello at the network layer; same gating as DictatePromptAgent.availableTools().
+    // Offline Mode blocks Google and Trello at the network layer.
     let calendarConnected = !OfflineMode.isEnabled && GoogleAccountOAuthService.shared.isConnected
     let trelloConnected = !OfflineMode.isEnabled && TrelloOAuthService.shared.isConnected
     // Image generation renders via the Gemini image model regardless of the chat model,

@@ -9080,16 +9080,6 @@
         }
       }
     },
-    "Dictate Prompt can read your calendar, tasks, email, Trello and shared folders when an instruction needs a fact." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dictate Prompt kann Kalender, Aufgaben, E-Mail, Trello und freigegebene Ordner lesen, wenn eine Anweisung eine Information braucht."
-          }
-        }
-      }
-    },
     "Only Dictate Prompt uses it, so messages come out the way you write. Plain Dictate, Templates and Chat stay as they are. The app learns by itself from your sent Gmail and from what you dictate with Dictate into mail and chat apps such as Outlook, Mail, WhatsApp, Teams or Slack, not in the browser." : {
       "localizations" : {
         "de" : {
@@ -12489,16 +12479,6 @@
         }
       }
     },
-    "Let Dictate Prompt use read-only tools" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dictate Prompt Werkzeuge nur zum Lesen nutzen lassen"
-          }
-        }
-      }
-    },
     "Let the chat create and change files in these folders" : {
       "localizations" : {
         "de" : {
@@ -12991,16 +12971,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lange Aufnahme"
-          }
-        }
-      }
-    },
-    "Look Things Up" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nachschlagen"
           }
         }
       }
@@ -15293,16 +15263,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur Nutzungsverlauf und Kontext löschen, die Einstellungen bleiben"
-          }
-        }
-      }
-    },
-    "Only for Gemini models, and only for what you have connected in Settings → Accounts. Nothing is changed, created or sent. A lookup adds a few seconds to that one request." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur für Gemini-Modelle und nur für das, was Sie unter Einstellungen → Konten verbunden haben. Es wird nichts geändert, angelegt oder gesendet. Eine Abfrage verlängert diese eine Anfrage um ein paar Sekunden."
           }
         }
       }

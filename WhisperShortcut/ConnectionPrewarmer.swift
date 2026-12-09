@@ -68,26 +68,21 @@ enum ConnectionPrewarmer {
   /// rather than surfaced.
   private static func warmLocalModel() {
     Task { @MainActor in
-      // Decided like the real request: with tools available the Dictate Prompt runs on the agent
-      // path, whose prefix is the tool preamble + the prompt + the rendered tool definitions. A
-      // warm-up without them primed a prefix the real request never sent, so the first round paid
-      // the full prefill anyway.
-      let model = LocalLLMPreferences.modelID
-      let tools = DictatePromptAgent.localAgentTools(for: .localModel, requestModel: model)
-      sendLocalWarmUp(model: model, tools: tools)
+      // The real local Dictate Prompt request sends no tools and the plain system prompt.
+      // Priming anything else would miss the prefix cache.
+      sendLocalWarmUp(model: LocalLLMPreferences.modelID)
     }
   }
 
-  private static func sendLocalWarmUp(model: String, tools: [LLMToolDeclaration]) {
+  private static func sendLocalWarmUp(model: String) {
     let endpoint = LocalLLMPreferences.chatCompletionsURL
     guard let url = URL(string: endpoint) else { return }
 
     // `false` because this warms the *local* model, and a local text model always takes its
     // selection from the clipboard. Priming with the screenshot prompt would prime a prefix the
     // real request never sends.
-    let basePrompt = SpeechService.buildDictatePromptSystemPrompt(
+    let systemPrompt = SpeechService.buildDictatePromptSystemPrompt(
       logPrefix: "PREWARM", usesScreenshotSelection: false)
-    let systemPrompt = tools.isEmpty ? basePrompt : DictatePromptAgent.systemPrompt(for: basePrompt)
 
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
@@ -97,6 +92,7 @@ enum ConnectionPrewarmer {
     request.timeoutInterval = 120
     // Built by the provider, not here: priming a prompt cache only works if the server renders the
     // same prefix for the warm-up as for the real request, and two hand-written bodies drift.
+    // No tools, matching the classic local Dictate Prompt request.
     let body = LocalLLMChatProvider.requestBody(
       model: model,
       messages: [
@@ -104,8 +100,7 @@ enum ConnectionPrewarmer {
         ["role": "user", "content": "hi"],
       ],
       stream: false,
-      maxTokens: 1,
-      tools: tools)
+      maxTokens: 1)
     guard let httpBody = try? JSONSerialization.data(withJSONObject: body) else { return }
     request.httpBody = httpBody
 
@@ -114,7 +109,7 @@ enum ConnectionPrewarmer {
         _ = try await LLMHTTPSession.shared.data(for: request)
       } onSuccess: { elapsedMs in
         DebugLogger.log(
-          "PREWARM: local model \(model) ready in \(String(format: "%.0f", elapsedMs))ms (primed \(systemPrompt.count)-char system prompt, \(tools.count) tool(s))")
+          "PREWARM: local model \(model) ready in \(String(format: "%.0f", elapsedMs))ms (primed \(systemPrompt.count)-char system prompt)")
       } onFailure: { error in
         DebugLogger.logWarning("PREWARM: local model \(model) warm-up failed: \(error.logDescription)")
       }

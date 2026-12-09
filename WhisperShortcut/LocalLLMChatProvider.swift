@@ -68,8 +68,7 @@ final class LocalLLMChatProvider: LLMChatProvider {
   /// dictionary is exactly how that silently stops being true.
   ///
   /// `tools` belongs here for the same reason: the chat template renders tool definitions into the
-  /// prompt, ahead of the conversation, so a warm-up without them primes a different prefix than a
-  /// Dictate Prompt that looks things up.
+  /// prompt, ahead of the conversation. Dictate Prompt sends none, so its warm-up omits them too.
   static func requestBody(
     model: String, messages: [[String: Any]], stream: Bool, maxTokens: Int,
     tools: [LLMToolDeclaration] = [], temperature: Double? = nil

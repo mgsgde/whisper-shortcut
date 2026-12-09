@@ -1246,12 +1246,6 @@ class SpeechService {
     return !offlineMode
   }
 
-  /// Tools for this turn. A template turn gets none, including shared-folder tools.
-  static func agentTools<T>(_ tools: [T], for turnKind: PromptTurnKind) -> [T] {
-    if turnKind.isTemplate { return [] }
-    return tools
-  }
-
   /// Dash backstop. A template turn is returned unchanged, before any memory preference is applied.
   static func applyingDashBackstop(
     _ text: String, selection: String?, turnKind: PromptTurnKind, prefersShortDashes: Bool
@@ -1998,8 +1992,7 @@ class SpeechService {
     return parts
   }
 
-  /// Pasted Dictate Prompt text. One function for the classic response parts and for an agent
-  /// reply (`DictatePromptAgent.run`): drop a leaked planning block, then a leaked thought block.
+  /// Pasted Dictate Prompt text: drop a leaked planning block, then a leaked thought block.
   nonisolated static func cleanedDictatePromptText(parts: [String]) -> String {
     LeakedThoughtStrip.strip(LeakedPlanningStrip.strip(parts: parts))
   }
@@ -2263,46 +2256,16 @@ class SpeechService {
       }
     }
 
-    // With a connected integration, run on the chat's agent core so the instruction can look
-    // things up (read-only). Otherwise the single request below, unchanged.
-    let agentTools = Self.agentTools(await DictatePromptAgent.availableTools(), for: promptTurnKind)
-    var normalizedText: String
-    if !agentTools.isEmpty {
-      // Encoded here, off the main actor: the inline audio can be megabytes of base64.
-      let contents = try DictatePromptAgent.makeContents(
-        history: historyContents,
-        userParts: userParts)
-      let systemPrompt = envelope.systemPrompt
-      // Same 60 s budget as the classic request: the streaming path's own stall timers would let
-      // a stuck Dictate Prompt hang for minutes.
-      let raw = try await WallClockDeadline.run(seconds: NetworkDeadline.transcriptionRequestTimeout) {
-        try await DictatePromptAgent.run(
-          provider: LLMProviderFactory.provider(for: model),
-          requestModel: model.rawValue,
-          contents: contents,
-          systemPrompt: systemPrompt,
-          tools: agentTools,
-          logPrefix: "PROMPT-MODE-GEMINI")
-      }
-      noteRequestTrace(
-        rawOutput: raw,
-        audioDurationSeconds: getAudioDuration(url: audioURL),
-        prompt: systemPrompt)
-      normalizedText = applyingDashBackstop(
-        PromptReplyCleanup.normalize(Self.cleanedDictatePromptText(parts: [raw])), selection: clipboardContext)
-      try PromptReplyCleanup.validate(normalizedText, mode: "PROMPT-MODE-GEMINI")
-    } else {
-      normalizedText = try await performGeminiPromptRequest(
-        model: model,
-        history: historyContents,
-        userParts: userParts,
-        systemPrompt: envelope.systemPrompt,
-        credential: credential,
-        logPrefix: "PROMPT-MODE-GEMINI",
-        audioDurationSeconds: getAudioDuration(url: audioURL)
-      )
-      normalizedText = applyingDashBackstop(normalizedText, selection: clipboardContext)
-    }
+    var normalizedText = try await performGeminiPromptRequest(
+      model: model,
+      history: historyContents,
+      userParts: userParts,
+      systemPrompt: envelope.systemPrompt,
+      credential: credential,
+      logPrefix: "PROMPT-MODE-GEMINI",
+      audioDurationSeconds: getAudioDuration(url: audioURL)
+    )
+    normalizedText = applyingDashBackstop(normalizedText, selection: clipboardContext)
 
     let instructionSource: PromptInstructionSource
     if let textInstruction {
@@ -2422,9 +2385,6 @@ class SpeechService {
       ])
     }
 
-    // With a connected integration, run on the chat's agent core (read-only lookups). The same
-    // ingredients go in the Gemini-shaped contents `OpenAIChatProvider` converts to Chat Completions:
-    // `inline_data` audio becomes `input_audio`, the screenshot `image_url`.
     // GPT-Audio rejects any request whose input carries no audio ("This model requires that either
     // input content or output modality contain audio"), and a quick action sends none — its
     // instruction is already text. So a quick action runs on the cheap text model instead, same
@@ -2438,49 +2398,9 @@ class SpeechService {
         DebugLogger.log("PROMPT-MODE-OPENAI: Quick action — using \(requestModel.rawValue) (\(model.rawValue) needs audio)")
       }
     }
-    let rawText: String
-    let agentTools = Self.agentTools(await DictatePromptAgent.availableTools(), for: promptTurnKind)
-    if !agentTools.isEmpty {
-      var parts: [[String: Any]] = []
-      if let screenshot = envelope.screenshot {
-        parts.append(["text": envelope.screenshotLabel])
-        parts.append(["inline_data": ["mime_type": "image/jpeg", "data": screenshot.base64EncodedString()]])
-      }
-      if let fieldBlock = envelope.fieldBlock {
-        parts.append(["text": fieldBlock])
-      }
-      if let selectionBlock = envelope.selectionBlock {
-        parts.append(["text": selectionBlock])
-      }
-      if let textInstruction {
-        parts.append(["text": "\(AppConstants.voiceInstructionLabel)\n\(textInstruction)"])
-      } else if let audioPayload {
-        if Self.additionalDictationHeader(
-          turnKind: promptTurnKind, hasSelection: clipboardContext != nil) != nil {
-          parts.append(["text": Self.templateDictationHeader])
-        }
-        let mime = audioPayload.format == "mp3" ? "audio/mpeg" : "audio/wav"
-        parts.append(["inline_data": ["mime_type": mime, "data": audioPayload.base64]])
-      }
-      var contents: [[String: Any]] = envelope.history.map {
-        ["role": $0.isUser ? "user" : "model", "parts": [["text": $0.text]]]
-      }
-      contents.append(["role": "user", "parts": parts])
-      let systemPrompt = envelope.systemPrompt
-      rawText = try await WallClockDeadline.run(seconds: NetworkDeadline.transcriptionRequestTimeout) {
-        try await DictatePromptAgent.run(
-          provider: LLMProviderFactory.provider(for: requestModel),
-          requestModel: requestModel.rawValue,
-          contents: contents,
-          systemPrompt: systemPrompt,
-          tools: agentTools,
-          logPrefix: "PROMPT-MODE-OPENAI")
-      }
-    } else {
-      rawText = try await performOpenAIPromptRequest(
-        model: requestModel, systemPrompt: envelope.systemPrompt,
-        history: envelope.history, userContent: userContent, apiKey: apiKey)
-    }
+    let rawText = try await performOpenAIPromptRequest(
+      model: requestModel, systemPrompt: envelope.systemPrompt,
+      history: envelope.history, userContent: userContent, apiKey: apiKey)
 
     noteRequestTrace(
       rawOutput: rawText,
@@ -2792,66 +2712,8 @@ class SpeechService {
     let systemInstruction: [String: Any]? = envelope.systemPrompt.isEmpty
       ? nil : ["parts": [["text": envelope.systemPrompt]]]
 
-    // A local server with tool calling runs on the agent core when there is something to look up
-    // (in Offline Mode: the shared folders only). MLX has no tool-calling path — see
-    // `DictatePromptAgent.supportsAgent`.
     let offlineMode = OfflineMode.isEnabled
     let requestOptions = Self.localPromptOptions(offlineMode: offlineMode)
-    let agentTools = Self.agentTools(
-      await DictatePromptAgent.localAgentTools(for: model, requestModel: requestModel),
-      for: promptTurnKind)
-    var agentRaw: String?
-    let agentStart = CFAbsoluteTimeGetCurrent()
-    if !agentTools.isEmpty {
-      do {
-        agentRaw = try await DictatePromptAgent.run(
-          provider: LLMProviderFactory.provider(for: model),
-          requestModel: requestModel,
-          contents: contents,
-          systemPrompt: envelope.systemPrompt,
-          tools: agentTools,
-          baseOptions: requestOptions,
-          logPrefix: "PROMPT-MODE-LOCAL")
-      } catch where DictatePromptAgent.isToolsUnsupported(error) {
-        // Many local models have no tool template. Remember it and answer with the single request
-        // below, as before tools existed — a connected integration must not break Dictate Prompt.
-        DictatePromptAgent.localModelsWithoutTools.insert(requestModel)
-        DebugLogger.logWarning(
-          "PROMPT-MODE-LOCAL: \(requestModel) does not support tools — falling back to the single request")
-      }
-    }
-    if let raw = agentRaw {
-      noteRequestTrace(
-        rawOutput: raw,
-        audioDurationSeconds: getAudioDuration(url: audioURL),
-        prompt: envelope.systemPrompt)
-      let now = CFAbsoluteTimeGetCurrent()
-      DebugLogger.logSpeech(
-        "SPEED: [\(providerTag):\(modelLabel)] transcription \(String(format: "%.2f", transcriptionTime))s + agent \(String(format: "%.2f", now - agentStart))s = \(String(format: "%.2f", now - startTime))s total (\(raw.count) chars)")
-      let agentReply = LocalLLMChatProvider.strippingReasoningBlocks(raw)
-      let agentText = Self.applyingSpokenLayout(
-        PromptReplyCleanup.normalize(Self.cleanedDictatePromptText(parts: [agentReply])),
-        when: spokenOffline)
-      try PromptReplyCleanup.validate(agentText, mode: "PROMPT-MODE-LOCAL")
-      if offlineMode {
-        flagUnsupportedWords(in: agentText, instruction: instruction, selection: clipboardContext)
-      }
-      // Instruction text is already in hand (quick-action text or the transcription above),
-      // passed as `.known` — the bare-edit guard in `recordPromptTurn` sees it. MLX does not
-      // take this agent branch; `loadMs` stays nil for the local server.
-      try await recordPromptTurn(
-        normalizedText: agentText,
-        instruction: .known(instruction),
-        mode: mode,
-        clipboardContext: clipboardContext,
-        model: "\(providerTag):\(modelLabel)",
-        envelope: envelope,
-        logPrefix: "PROMPT-MODE-LOCAL",
-        promptStarted: promptStarted,
-        providerLabel: providerLabel,
-        loadMs: nil, audioURL: audioURL)
-      return agentText
-    }
 
     let requestTime = CFAbsoluteTimeGetCurrent()
     let stream = LLMProviderFactory.provider(for: model).sendChatStream(

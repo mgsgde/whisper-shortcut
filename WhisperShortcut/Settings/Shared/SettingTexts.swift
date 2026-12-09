@@ -47,12 +47,6 @@ enum SettingTexts {
     caption: LocalizedStringResource("Anthropic bills $10 per 1,000 searches on your API key, plus the tokens of the results. Claude searches at most 5 times per message, and only when a question needs current information."),
     inIndex: true)
 
-  static let dictatePromptTools = SettingText(
-    id: "dictate_prompt.tools_enabled",
-    title: LocalizedStringResource("Let Dictate Prompt use read-only tools"),
-    caption: LocalizedStringResource("Only for Gemini models, and only for what you have connected in Settings → Accounts. Nothing is changed, created or sent. A lookup adds a few seconds to that one request."),
-    inIndex: true)
-
   static let screenshotSave = SettingText(
     id: "screenshot.save_enabled",
     title: LocalizedStringResource("Save screenshots to a folder"),
@@ -265,7 +259,7 @@ enum SettingTexts {
 
   static let all: [SettingText] = [
     fieldHint, cleanup, settingsCloseOnFocusLoss, chatCloseOnFocusLoss, claudeWebSearch,
-    dictatePromptTools, screenshotSave, smartRewrite,
+    screenshotSave, smartRewrite,
     chatModel, autoPaste, restoreClipboard, clearClipboard, fieldTextContext, dictatePromptModel,
     screenshotContext, temperature, thinkingEffort, improvementModel, chunkInterval, meetingSafeguard,
     meetingSummaryModel, notificationsEnabled, saveUsageData, readAloudModel, readAloudSpeed,

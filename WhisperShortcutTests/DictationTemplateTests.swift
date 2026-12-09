@@ -492,14 +492,6 @@ struct DictationTemplateTests {
       mode: .togglePrompting, isComposeTurn: false, offlineMode: false, turnKind: turn).isEmpty)
   }
 
-  @Test("A template turn gets no tools")
-  func templateTurnGetsNoTools() {
-    let tools = ["list_directory", "gmail_search"]
-    #expect(SpeechService.agentTools(tools, for: praxisTurn()).isEmpty)
-    #expect(SpeechService.agentTools(tools, for: .edit) == tools)
-    #expect(SpeechService.agentTools(tools, for: .compose) == tools)
-  }
-
   @Test("A template turn is not refused for a bare edit command")
   func templateTurnSkipsEditRefusal() {
     #expect(!DictatePromptSelectionDecision.refusesEditWithoutSelection(

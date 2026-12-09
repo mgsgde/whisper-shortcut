@@ -258,7 +258,7 @@ struct MCPSettingsCatalogTests {
     .init(note: "launch at login", settingId: "general.launch_at_login", approvalIds: [], staysOff: "launchAtLogin"),
     .init(note: "proposal-only toggles", settingId: "writing_style.enabled",
           approvalIds: [
-            "writing_style.enabled", "dictate_prompt.tools_enabled", "chat.claude_web_search",
+            "writing_style.enabled", "chat.claude_web_search",
             "dictation.transcription_model", "meetings.transcription_model", "dictate_prompt.screenshot_context",
           ],
           staysOff: "writingStyle"),

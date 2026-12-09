@@ -25,7 +25,6 @@ enum SettingSectionID: String, CaseIterable {
   case dictatePromptLocalServer = "dictate_prompt.local_server"
   case dictatePromptScreenContext = "dictate_prompt.screen_context"
   case dictatePromptQuickPrompts = "dictate_prompt.quick_prompts"
-  case dictatePromptTools = "dictate_prompt.tools"
   case dictatePromptInstructions = "dictate_prompt.instructions"
   case writingStyle = "writing_style"
   case howtoDictatePrompt = "howto.dictate_prompt"
@@ -99,7 +98,7 @@ enum SettingSectionID: String, CaseIterable {
       .dictationMode, .dictationTuning, .dictationHallucinations, .dictationCleanup,
       .dictationFieldHint, .dictationOfflineModels, .dictationOpenRouter, .dictationInstructions,
       .dictationGlossary, .dictatePromptModel, .dictatePromptScreenContext,
-      .dictatePromptQuickPrompts, .dictatePromptTools, .dictatePromptInstructions, .writingStyle,
+      .dictatePromptQuickPrompts, .dictatePromptInstructions, .writingStyle,
       .screenshotSave, .readAloudModel, .readAloudVoice, .readAloudSpeed, .readAloudSmartRewrite,
       .readAloudRewritePrompt, .meetingsTranscriptionModel, .meetingsSummaryModel,
       .meetingsChunkInterval, .meetingsSafeguard, .chatModel, .chatAppearance, .chatOpenRouter,
@@ -147,8 +146,6 @@ enum SettingSectionID: String, CaseIterable {
       return ["dictate_prompt.field_text_context", "dictate_prompt.screenshot_context"]
     case .dictatePromptQuickPrompts:
       return ["dictate_prompt.quick_prompts", "dictate_prompt.learned_quick_prompts"]
-    case .dictatePromptTools:
-      return ["dictate_prompt.tools_enabled"]
     case .writingStyle:
       return ["writing_style.enabled", "improvement.model"]
     case .screenshotSave:
