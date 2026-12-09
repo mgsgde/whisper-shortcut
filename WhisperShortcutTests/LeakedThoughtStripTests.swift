@@ -210,6 +210,106 @@ struct LeakedThoughtStripTests {
       LeakedPlanningStrip.strip(parts: ["Plan: list 2025.Results follow"]) == "Results follow")
   }
 
+  private static let kathrinPlanning = """
+    - Selected text: A message from Kathrin asking Martin if he wants to rejoin the "Kulturgruppe".
+    - Voice instruction: "Formuliere mir eine Nachricht, dass ich mich für das Reinschnuppern bedanken möchte."
+    - Task: Respond to Kathrin based on the prompt. Keep tone appropriate (friendly, polite, addressed to Kathrin).
+    - Output: The message Martin writes back.
+
+    Drafting:
+    Hallo Kathrin,
+
+    vielen Dank für deine Nachricht und nochmals danke, dass ich damals reinschnuppern durfte.
+
+    Leider schaffe ich es zeitlich nicht mehr, wieder dazuzustoßen. Ich wünsche euch mit der Kulturgruppe aber weiterhin viel Erfolg und alles Gute!
+
+    Viele Grüße
+    MartinHallo Kathrin,
+
+    vielen Dank für deine Nachricht und nochmals danke, dass ich damals bei euch reinschnuppern durfte.
+
+    Leider kriege ich es zeitlich einfach nicht mehr unter und werde daher nicht wieder dazustoßen können. Ich wünsche euch mit der Kulturgruppe aber weiterhin viel Erfolg!
+
+    Herzliche Grüße
+    Martin
+    """
+
+  private static let kathrinLastLetter = """
+    Hallo Kathrin,
+
+    vielen Dank für deine Nachricht und nochmals danke, dass ich damals bei euch reinschnuppern durfte.
+
+    Leider kriege ich es zeitlich einfach nicht mehr unter und werde daher nicht wieder dazustoßen können. Ich wünsche euch mit der Kulturgruppe aber weiterhin viel Erfolg!
+
+    Herzliche Grüße
+    Martin
+    """
+
+  @Test("A bulleted plan with a glued second letter keeps the last letter")
+  func bulletedPlanGluedSecondLetterKeepsLast() {
+    #expect(LeakedPlanningStrip.strip(parts: [Self.kathrinPlanning]) == Self.kathrinLastLetter)
+  }
+
+  @Test("A bulleted plan whose second letter starts on its own line keeps the last letter")
+  func bulletedPlanSeparatedSecondLetterKeepsLast() {
+    let raw = Self.kathrinPlanning.replacingOccurrences(
+      of: "MartinHallo Kathrin,", with: "Martin\nHallo Kathrin,")
+    #expect(raw.contains("Martin\nHallo Kathrin,"))
+    #expect(LeakedPlanningStrip.strip(parts: [raw]) == Self.kathrinLastLetter)
+  }
+
+  @Test("Two bulleted planning labels are dropped and the answer is kept")
+  func twoBulletedLabelsDropPlanning() {
+    let raw = "- Task: Reply politely.\n- Output: the reply.\n\nHallo Anna,\n\ndanke dir!"
+    #expect(LeakedPlanningStrip.strip(parts: [raw]) == "Hallo Anna,\n\ndanke dir!")
+  }
+
+  @Test("A repeated opening line without planning is unchanged")
+  func repeatedOpeningWithoutPlanningUnchanged() {
+    let raw = "Hallo Team,\n\nPunkt eins.\n\nHallo Team,\n\nPunkt zwei."
+    #expect(LeakedPlanningStrip.strip(parts: [raw]) == raw)
+  }
+
+  @Test("A shopping list and a single Output bullet are unchanged")
+  func plainBulletsUnchanged() {
+    let shopping = "- Milch\n- Brot\n- Eier"
+    #expect(LeakedPlanningStrip.strip(parts: [shopping]) == shopping)
+    let oneOutput = "- Output: 5 Stück pro Tag"
+    #expect(LeakedPlanningStrip.strip(parts: [oneOutput]) == oneOutput)
+  }
+
+  @Test("One bulleted label in a list is not planning")
+  func singleBulletedLabelUnchanged() {
+    let raw = "- Task: Angebot schreiben\n- Montag anrufen\n\nNotizen zum Kunden"
+    #expect(LeakedPlanningStrip.strip(parts: [raw]) == raw)
+  }
+
+  @Test("Two variants without a draft header are both kept")
+  func twoVariantsWithoutDraftHeaderKept() {
+    let raw = """
+      - Task: two variants.
+      - Output: both.
+
+      Hallo Kathrin,
+
+      Variante eins.
+
+      Hallo Kathrin,
+
+      Variante zwei.
+      """
+    let kept = """
+      Hallo Kathrin,
+
+      Variante eins.
+
+      Hallo Kathrin,
+
+      Variante zwei.
+      """
+    #expect(LeakedPlanningStrip.strip(parts: [raw]) == kept)
+  }
+
   private static func decodeResponse(_ json: String) throws -> GeminiChatResponse {
     try JSONDecoder().decode(GeminiChatResponse.self, from: Data(json.utf8))
   }
