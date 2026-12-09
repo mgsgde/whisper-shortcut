@@ -51,6 +51,8 @@ class MenuBarController: NSObject {
     /// "Check for Updates…". Absent from the App Store build; the row is still named so
     /// dictation-only can show it with Settings and Quit.
     case updates = 138
+    /// "Microphone" submenu, same choice as Settings ▸ Dictate ▸ Microphone.
+    case microphone = 139
   }
 
   /// Rows that stay in the status menu until onboarding is finished. Everything else would only
@@ -574,6 +576,11 @@ class MenuBarController: NSObject {
     menu.addItem(
       createMenuItem(
         "Start Meeting Transcription", action: #selector(toggleLiveMeeting), tag: .liveMeeting))
+    // Which microphone the rows above record from. In the menu as well as in Settings, because
+    // that is where people look when the wrong mic is live. Filled on every menu open.
+    let microphoneItem = createMenuItem("Microphone", action: nil, tag: .microphone)
+    microphoneItem.submenu = NSMenu()
+    menu.addItem(microphoneItem)
     menu.addItem(NSMenuItem.separator())
 
     // Recovering a dictation result. Both rows hide themselves while the history is empty, so a
@@ -1543,6 +1550,7 @@ class MenuBarController: NSObject {
     }
 
     updateTranscriptionHistoryItems(menu)
+    updateMicrophoneSubmenu(menu)
 
     // The meeting row carries no shortcut, so it takes the plain title rather than the padded
     // shortcut column `StatusMenuTitle.render` produces.
@@ -1639,6 +1647,52 @@ class MenuBarController: NSObject {
     if let index = lastVisibleSeparatorIndex {
       items[index].isHidden = true
     }
+  }
+
+  /// Rebuilds the "Microphone" submenu: system default first, then every connected microphone,
+  /// a check mark on the active choice. A stored choice that is unplugged stays listed as
+  /// "(not connected)" with its check mark, like the Settings picker, so it can be seen and reset.
+  private func updateMicrophoneSubmenu(_ menu: NSMenu) {
+    guard let microphoneItem = menu.item(withTag: MenuTag.microphone.rawValue) else { return }
+    let submenu = microphoneItem.submenu ?? NSMenu()
+    submenu.removeAllItems()
+    let devices = AudioInputDeviceCatalog.availableDevices()
+      .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    let selectedUID = MicrophoneSelection.selectedUID
+
+    let defaultTitle = AudioInputDeviceCatalog.defaultInputDeviceName()
+      .map { String(localized: "System default (\($0))") } ?? String(localized: "System default")
+    let defaultItem = NSMenuItem(
+      title: defaultTitle, action: #selector(selectMicrophone(_:)), keyEquivalent: "")
+    defaultItem.target = self
+    defaultItem.representedObject = ""
+    defaultItem.state = selectedUID == nil ? .on : .off
+    submenu.addItem(defaultItem)
+    submenu.addItem(NSMenuItem.separator())
+
+    for device in devices {
+      let item = NSMenuItem(
+        title: device.name, action: #selector(selectMicrophone(_:)), keyEquivalent: "")
+      item.target = self
+      item.representedObject = device.uid
+      item.state = device.uid == selectedUID ? .on : .off
+      submenu.addItem(item)
+    }
+    if let selectedUID, !devices.contains(where: { $0.uid == selectedUID }) {
+      let storedName = UserDefaults.standard.string(forKey: UserDefaultsKeys.selectedMicrophoneName)
+      let name = (storedName?.isEmpty == false ? storedName : nil)
+        ?? String(localized: "Selected microphone")
+      let item = NSMenuItem(title: String(localized: "\(name) (not connected)"), action: nil, keyEquivalent: "")
+      item.state = .on
+      item.isEnabled = false
+      submenu.addItem(item)
+    }
+    microphoneItem.submenu = submenu
+  }
+
+  @objc private func selectMicrophone(_ sender: NSMenuItem) {
+    let uid = sender.representedObject as? String ?? ""
+    MicrophoneSelection.choose(uid.isEmpty ? nil : AudioInputDeviceCatalog.availableDevice(uid: uid))
   }
 
   /// Rebuilds the "Recent Transcriptions" submenu and hides both history rows while there is
