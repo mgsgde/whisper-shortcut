@@ -49,19 +49,38 @@ nonisolated enum LeakedPlanningStrip {
     "Content",
     "Plan",
     "Draft",
+    "Drafting",
     "Instruction",
+    "Voice instruction",
     "Selected text",
     "Task",
+    "Output",
+    "Final answer",
   ]
+
+  /// One leading list marker. A bulleted label counts only inside a paragraph that has two of them.
+  private static let listMarkers = ["- ", "* ", "• "]
+
+  /// Header whose following lines are the answer, not more planning. "Final" is not one of these.
+  private static let headerOnlyAnswerLabels = ["drafting", "draft", "output", "final answer"]
 
   private static let gluePunctuation: Set<Character> = [".", "!", "?", ":", ")"]
 
   /// True when the first non-empty line is an English planning header.
   /// "The user " is case-sensitive. Labels are case-insensitive and may have text after the colon.
+  /// A bulleted label counts only when its paragraph has at least two bulleted label lines.
   static func looksLikePlanning(_ text: String) -> Bool {
-    guard let line = firstNonEmptyTrimmedLine(in: text) else { return false }
-    if line.hasPrefix("The user ") { return true }
-    return isLabelLine(line)
+    var lineStart = text.startIndex
+    while true {
+      let lineEnd = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
+      let line = text[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
+      if !line.isEmpty {
+        if line.hasPrefix("The user ") { return true }
+        return isLabelLine(line, in: paragraph(containing: lineStart, in: text))
+      }
+      if lineEnd == text.endIndex { return false }
+      lineStart = text.index(after: lineEnd)
+    }
   }
 
   /// Drops a leaked planning block from non-thought text parts, in order.
@@ -93,25 +112,140 @@ nonisolated enum LeakedPlanningStrip {
     return joined
   }
 
-  /// Drops leading paragraphs whose first line is a planning header, once a later paragraph
-  /// is not. Nil when there is no such later paragraph.
+  /// Drops leading planning paragraphs once a later paragraph is not planning.
+  /// When the last planning paragraph is only a "Drafting:", "Draft:", "Output:" or
+  /// "Final answer:" header plus following lines, those lines start the answer.
+  /// "Drafting:" and "Draft:" then drop an earlier draft of similar length.
+  /// Nil when the text does not split into planning followed by an answer.
   private static func answerAfterBlankLine(in text: String) -> String? {
     let paragraphs = text
       .components(separatedBy: "\n\n")
       .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     guard paragraphs.count >= 2, looksLikePlanning(paragraphs[0]) else { return nil }
-    guard let start = paragraphs.indices.first(where: { !looksLikePlanning(paragraphs[$0]) }),
-      start > paragraphs.startIndex
-    else { return nil }
-    return paragraphs[start...].joined(separator: "\n\n")
+
+    let firstAnswer = paragraphs.indices.first { !looksLikePlanning(paragraphs[$0]) }
+    let lastPlanning: Int
+    if let firstAnswer, firstAnswer > paragraphs.startIndex {
+      lastPlanning = firstAnswer - 1
+    } else if firstAnswer == nil {
+      lastPlanning = paragraphs.count - 1
+    } else {
+      return nil
+    }
+
+    if let peeled = answerBelowHeaderOnlyLabel(in: paragraphs[lastPlanning]) {
+      var pieces = [peeled.body]
+      let rest = lastPlanning + 1
+      if rest < paragraphs.count {
+        pieces.append(contentsOf: paragraphs[rest...])
+      }
+      let answer = pieces.joined(separator: "\n\n")
+      if peeled.dropEarlierDraft {
+        return dropEarlierDraft(in: answer)
+      }
+      return answer
+    }
+
+    guard let firstAnswer, firstAnswer > paragraphs.startIndex else { return nil }
+    return paragraphs[firstAnswer...].joined(separator: "\n\n")
   }
 
-  private static func isLabelLine(_ trimmedLine: some StringProtocol) -> Bool {
-    let lower = trimmedLine.lowercased()
+  /// The last planning paragraph is a bare drafting/output header, and the answer is the lines under it.
+  /// Only "Drafting:" and "Draft:" ask the caller to drop an earlier draft.
+  private static func answerBelowHeaderOnlyLabel(in paragraph: String) -> (body: String, dropEarlierDraft: Bool)? {
+    var lineStart = paragraph.startIndex
+    while true {
+      let lineEnd = paragraph[lineStart...].firstIndex(of: "\n") ?? paragraph.endIndex
+      let firstLine = paragraph[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
+      if !firstLine.isEmpty {
+        let normalized = firstLine.lowercased()
+        guard let label = headerOnlyAnswerLabels.first(where: { normalized == $0 + ":" }) else { return nil }
+        guard lineEnd < paragraph.endIndex else { return nil }
+        let body = String(paragraph[paragraph.index(after: lineEnd)...])
+        guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let dropsDraft = label == "drafting" || label == "draft"
+        return (body, dropsDraft)
+      }
+      if lineEnd == paragraph.endIndex { return nil }
+      lineStart = paragraph.index(after: lineEnd)
+    }
+  }
+
+  /// When a "Drafting:" or "Draft:" header introduced the answer, a repeated opening line can mark
+  /// a second version glued to the first. Keep the last one when the two lengths are similar.
+  private static func dropEarlierDraft(in answer: String) -> String {
+    guard let opening = firstNonEmptyTrimmedLine(in: answer), opening.count >= 6 else { return answer }
+    guard let first = answer.range(of: opening) else { return answer }
+    var search = first.upperBound
+    var last: Range<String.Index>?
+    while search < answer.endIndex, let found = answer.range(of: opening, range: search..<answer.endIndex) {
+      last = found
+      search = found.upperBound
+    }
+    guard let last else { return answer }
+    let draft = answer[..<last.lowerBound]
+    let finalText = answer[last.lowerBound...]
+    let draftCount = draft.count
+    let finalCount = finalText.count
+    guard draftCount > 0, finalCount * 2 >= draftCount, finalCount <= draftCount * 2 else { return answer }
+    DebugLogger.logWarning("PROMPT-LEAK: dropped earlier draft (\(draftCount) chars)")
+    return String(finalText)
+  }
+
+  /// A planning label line. A leading "- ", "* " or "• " counts only when `paragraph` has at least
+  /// two bulleted label lines. A label with no marker always counts.
+  private static func isLabelLine(_ trimmedLine: some StringProtocol, in paragraph: String) -> Bool {
+    let line = String(trimmedLine)
+    if matchesLabelPrefix(line) { return true }
+    guard let rest = textAfterOneListMarker(line), matchesLabelPrefix(rest) else { return false }
+    return bulletedLabelLineCount(in: paragraph) >= 2
+  }
+
+  private static func matchesLabelPrefix(_ line: String) -> Bool {
+    let lower = line.lowercased()
     for label in labels where lower.hasPrefix(label.lowercased() + ":") {
       return true
     }
     return false
+  }
+
+  private static func textAfterOneListMarker(_ line: String) -> String? {
+    for marker in listMarkers where line.hasPrefix(marker) {
+      return String(line.dropFirst(marker.count))
+    }
+    return nil
+  }
+
+  private static func bulletedLabelLineCount(in paragraph: String) -> Int {
+    var count = 0
+    var lineStart = paragraph.startIndex
+    while true {
+      let lineEnd = paragraph[lineStart...].firstIndex(of: "\n") ?? paragraph.endIndex
+      let trimmed = paragraph[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
+      if let rest = textAfterOneListMarker(trimmed), matchesLabelPrefix(rest) {
+        count += 1
+      }
+      if lineEnd == paragraph.endIndex { break }
+      lineStart = paragraph.index(after: lineEnd)
+    }
+    return count
+  }
+
+  /// The paragraph that holds `index`, split on a blank line the same way `answerAfterBlankLine` does.
+  private static func paragraph(containing index: String.Index, in text: String) -> String {
+    let start: String.Index
+    if let separator = text[..<index].range(of: "\n\n", options: .backwards) {
+      start = separator.upperBound
+    } else {
+      start = text.startIndex
+    }
+    let end: String.Index
+    if let separator = text[index...].range(of: "\n\n") {
+      end = separator.lowerBound
+    } else {
+      end = text.endIndex
+    }
+    return String(text[start..<end])
   }
 
   private static func firstNonEmptyTrimmedLine(in text: String) -> String? {
@@ -135,7 +269,8 @@ nonisolated enum LeakedPlanningStrip {
       let lineEnd = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
       let trimmed = text[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
       if !trimmed.isEmpty {
-        if isLabelLine(trimmed) || (isFirstNonEmpty && trimmed.hasPrefix("The user ")) {
+        let paragraph = paragraph(containing: lineStart, in: text)
+        if isLabelLine(trimmed, in: paragraph) || (isFirstNonEmpty && trimmed.hasPrefix("The user ")) {
           anchor = lineStart
         }
         isFirstNonEmpty = false
