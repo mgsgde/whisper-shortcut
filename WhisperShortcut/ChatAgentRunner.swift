@@ -355,8 +355,8 @@ final class ChatAgentRunner {
     var imageMarkers: [String] = []
     let context = toolContext()
     // Gemini 3.x sometimes calls tools it was never offered. Only declared tools run: the caller's
-    // tool list is the policy (Dictate Prompt offers read-only tools only), and an undeclared call
-    // such as `copy_to_clipboard` must not slip past it just because it needs no approval.
+    // tool list is the policy, and an undeclared call such as `copy_to_clipboard` must not slip
+    // past it just because it needs no approval.
     let declaredNames = Set(tools.map(\.name))
     func appendResponse(name: String, response: [String: Any], callIndex: Int) {
       var body: [String: Any] = ["name": name, "response": response]

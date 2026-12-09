@@ -4,7 +4,7 @@ import ScreenCaptureKit
 import AppKit
 import SwiftUI
 
-/// Dictate Prompt Settings Tab — model, screen context, tools and prompt. The shortcut is set in General.
+/// Dictate Prompt Settings Tab — model, screen context and prompt. The shortcut is set in General.
 struct SpeechToPromptSettingsTab: View {
   @ObservedObject var viewModel: SettingsViewModel
   @FocusState.Binding var focusedField: SettingsFocusField?
@@ -36,10 +36,6 @@ struct SpeechToPromptSettingsTab: View {
       SpacedSectionDivider()
 
       QuickPromptsSection()
-
-      SpacedSectionDivider()
-
-      DictatePromptToolsSection()
 
       SpacedSectionDivider()
 

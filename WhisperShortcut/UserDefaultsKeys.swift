@@ -317,10 +317,6 @@ enum UserDefaultsKeys {
   /// Whether Claude models get Anthropic's server-side web search (billed per search on the
   /// user's key). Unset → on. Settings → Chat → "Web Search for Claude".
   static let claudeWebSearchEnabled = "claudeWebSearchEnabled"
-  /// Dictate Prompt may call read-only tools (calendar, mail, Trello, shared files) when an
-  /// integration is connected. Unset → off (since 2026-12-08). Read by
-  /// `DictatePromptAgent.isEnabledInSettings`.
-  static let dictatePromptToolsEnabled = "dictatePromptToolsEnabled"
   /// The user's own Dictate Prompt quick prompts, in display order. `[String]`. May contain
   /// blank entries while editing; readers drop them.
   static let dictatePromptCustomQuickActions = "dictatePromptCustomQuickActions"

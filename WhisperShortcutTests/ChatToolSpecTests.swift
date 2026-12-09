@@ -133,16 +133,13 @@ struct ChatToolSpecTests {
   @Test func cacheDictateAndLabelsMatchTheOldTables() {
     let names = Set(Self.declaredNames)
     #expect(Self.legacyCacheable.isSubset(of: names))
-    #expect(Self.legacyDictateEligible.isSubset(of: names))
     for name in names {
       #expect(ChatToolTurnMemo.isCacheableTool(name) == Self.legacyCacheable.contains(name), "cache \(name)")
       #expect(ChatToolAlwaysAllow.displayName(for: name) == Self.legacyDisplayName(for: name), "label \(name)")
     }
-    #expect(DictatePromptAgent.readOnlyToolNames == Self.legacyDictateEligible)
     // Read-only IMAP tools are cacheable. They were missing from an earlier table; the spec keeps them.
     for name in ["mail_search", "mail_read", "mail_list_accounts"] {
       #expect(ChatToolSpec.named(name)?.cacheable == true, "\(name) cacheable")
-      #expect(ChatToolSpec.named(name)?.dictateEligible == false, "\(name) dictate")
     }
   }
 
@@ -201,13 +198,6 @@ struct ChatToolSpecTests {
     "trello_list_boards",
     "trello_list_lists",
     "trello_list_cards",
-  ]
-
-  private static let legacyDictateEligible: Set<String> = [
-    "google_calendar_list_events", "google_tasks_list_tasklists", "google_tasks_list",
-    "gmail_search", "gmail_read",
-    "trello_list_boards", "trello_list_lists", "trello_list_cards",
-    "list_workspace_folders", "list_directory", "read_text_file", "search_files",
   ]
 
   private static func legacyDisplayName(for toolName: String) -> String {

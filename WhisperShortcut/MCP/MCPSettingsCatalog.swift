@@ -332,7 +332,6 @@ enum MCPSettingsCatalog {
     case "Save usage data": return String(localized: "Save usage data")
     case "Launch at login": return String(localized: "Launch at login")
     case "Use my writing style in Dictate Prompt": return String(localized: "Use my writing style in Dictate Prompt")
-    case "Let Dictate Prompt use read-only tools": return String(localized: "Let Dictate Prompt use read-only tools")
     case "Let Claude search the web": return String(localized: "Let Claude search the web")
     case "Quick prompts": return String(localized: "Quick prompts")
     case "Also show often-used prompts": return String(localized: "Also show often-used prompts")
@@ -1405,12 +1404,6 @@ enum MCPSettingsCatalog {
         guard let b = value as? Bool else { throw MCPConfigError(message: "Save usage data needs true or false.") }
         defaults.set(b, forKey: UserDefaultsKeys.contextLoggingEnabled)
       }))
-
-    // MARK: dictate_prompt.tools_enabled — always a proposal: lookups are sent to the model.
-    settings.append(boolSetting(
-      id: "dictate_prompt.tools_enabled", title: "Let Dictate Prompt use read-only tools",
-      category: "dictate_prompt", key: UserDefaultsKeys.dictatePromptToolsEnabled, defaultValue: false,
-      proposalOnly: true))
 
     // MARK: chat.claude_web_search — always a proposal: Anthropic bills each search.
     settings.append(boolSetting(
