@@ -127,7 +127,7 @@ struct DictationOnlyModeTests {
     #expect(StatusMenuRow.liveMeeting.tags == [.liveMeeting])
     #expect(StatusMenuRow.meetingBacklog.tags == [.retryMeetingTranscription, .showMeetingAudio])
     #expect(StatusMenuRow.meetingBacklog.ownsVisibility)
-    #expect(StatusMenuRow.chat.tags == [.chat, .chatSeparator])
+    #expect(StatusMenuRow.chat.tags == [.chat, .improveSetup, .chatSeparator])
     #expect(StatusMenuRow.aiAppProposals.tags == [.aiAppProposals, .aiAppProposalsSeparator])
     #expect(StatusMenuRow.aiAppProposals.ownsVisibility)
     #expect(StatusMenuRow.settings.tags == [.settings])

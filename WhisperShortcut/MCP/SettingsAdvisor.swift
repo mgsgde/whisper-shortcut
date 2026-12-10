@@ -411,6 +411,18 @@ enum SettingsAdvisor {
     review(catalog: catalog, deps: deps, suppressions: suppressions).findings
   }
 
+  /// Same list as `findings`, without `review`'s writes. `review` suppresses nag-once model
+  /// findings the moment it shows them and expires permission dismissals. The menu nudge reads
+  /// this so a refresh does not spend those nags.
+  static func findingsWithoutSideEffects(
+    catalog: [MCPSetting], deps: MCPSettingsCatalog.Dependencies, suppressions: ImproveSuppressions
+  ) -> [SettingsFinding] {
+    let all = candidates(catalog: catalog, deps: deps)
+    return sorted(all.filter {
+      !suppressions.isSuppressed(id: $0.id, currentValue: suppressionValue(for: $0))
+    })
+  }
+
   /// What a dismissal is stored against. Model nags use `current→recommended`, so a new
   /// recommendation raises them again even when the current label has not moved.
   private static func suppressionValue(for finding: SettingsFinding) -> String {

@@ -118,8 +118,7 @@ enum UsageReport {
     // Restarts are only meaningful where auto-paste exists to prove the opposite case. See the
     // App Store caveat in `ContextLogger.noteDictationStart`.
     let restarts = signals.filter { entry in
-      guard OutcomeSignal(rawValue: entry.kind) == .dictationRestart, isInWindow(entry, since: start) else { return false }
-      return detail(entry, "autoPasteAvailable") == "true"
+      isCountedDictationRestart(entry) && isInWindow(entry, since: start)
     }
     let pasted = signals.filter { entry in
       guard OutcomeSignal(rawValue: entry.kind) == .pasted, entry.interactionMode == .transcription else { return false }
@@ -278,6 +277,13 @@ enum UsageReport {
   }
 
   // MARK: - Helpers
+
+  /// A dictation restart that counts: auto-paste was available, so the missing paste is a verdict.
+  /// The menu-bar Improve nudge uses the same check.
+  static func isCountedDictationRestart(_ entry: SignalLogEntry) -> Bool {
+    OutcomeSignal(rawValue: entry.kind) == .dictationRestart
+      && detail(entry, "autoPasteAvailable") == "true"
+  }
 
   private static func detail(_ entry: SignalLogEntry, _ key: String) -> String? {
     guard allowedDetailKeys.contains(key) else { return nil }

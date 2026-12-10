@@ -31325,6 +31325,26 @@
           }
         }
       }
+    },
+    "Improve Setup…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtung verbessern …"
+          }
+        }
+      }
+    },
+    "Suggestions for your setup are ready" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge für Ihre Einrichtung liegen bereit"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

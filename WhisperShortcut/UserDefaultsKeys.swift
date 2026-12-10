@@ -131,6 +131,12 @@ enum UserDefaultsKeys {
   // MARK: - Chat
   /// `PromptModel` raw value last picked for an `/improve` review. Absent → no remembered choice.
   static let improveReviewModel = "improveReviewModel"
+  /// When `/improve` last took the online path. Absent → never.
+  static let improveLastRunAt = "improveLastRunAt"
+  /// When the menu-bar Improve nudge was last counted. Absent → never.
+  static let improveNudgeShownAt = "improveNudgeShownAt"
+  /// How many 30-day windows have counted the Improve nudge. Absent → 0.
+  static let improveNudgeCount = "improveNudgeCount"
 
   // MARK: - Chat Appearance
   /// Prose typeface of the chat transcript (`ChatFontDesign` raw value). Absent → `.sans`.
