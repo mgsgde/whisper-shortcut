@@ -81,7 +81,11 @@ enum SystemPromptSectionGuide {
         "Redefines the task. Additions cannot change the task; keep only context, vocabulary and style.")
     }
     if section == .dictationAdditions {
-      let editPhrases = ["selected text", "markierten text", "ausgewählten text", "markierte text"]
+      let editPhrases = [
+        "selected text", "markierten text", "ausgewählten text", "markierte text",
+        "markiere", "markier ", "markiert", "auswahl", "ausgewählt", "selektier",
+        "when i select", "highlighted text",
+      ]
       if editPhrases.contains(where: { folded.contains($0) }) {
         result.append(
           "Describes editing selected text, which is Dictate Prompt; move it to dictate_prompt.")

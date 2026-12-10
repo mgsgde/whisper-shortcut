@@ -238,6 +238,17 @@ struct FixedPromptCoreTests {
     #expect(editing == [
       "Describes editing selected text, which is Dictate Prompt; move it to dictate_prompt.",
     ])
+    let germanEdit = SystemPromptSectionGuide.warnings(
+      for: .dictationAdditions,
+      text: "Wenn ich Text markiere und 'Befund' sage, gliedere ihn in Anamnese, Befund, Therapie.",
+      legacyActive: false)
+    #expect(germanEdit == [
+      "Describes editing selected text, which is Dictate Prompt; move it to dictate_prompt.",
+    ])
+    #expect(
+      SystemPromptSectionGuide.warnings(
+        for: .dictationAdditions, text: "The speaker is a German software developer.", legacyActive: false
+      ).isEmpty)
     let long = String(repeating: "a", count: 2_001)
     let lengthy = SystemPromptSectionGuide.warnings(for: .promptModeAdditions, text: long, legacyActive: false)
     #expect(lengthy == [
