@@ -52,7 +52,7 @@ enum StatusMenuRow: CaseIterable {
     case .liveMeeting: return [.liveMeeting]
     case .microphone: return [.microphone]
     case .meetingBacklog: return [.retryMeetingTranscription, .showMeetingAudio]
-    case .chat: return [.chat, .chatSeparator]
+    case .chat: return [.chat, .improveSetup, .chatSeparator]
     case .aiAppProposals: return [.aiAppProposals, .aiAppProposalsSeparator]
     case .settings: return [.settings]
     case .updates: return [.updates]

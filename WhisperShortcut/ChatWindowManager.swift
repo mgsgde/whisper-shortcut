@@ -1,6 +1,11 @@
 import Cocoa
 import ScreenCaptureKit
 
+extension Notification.Name {
+  /// Menu bar "Improve Setup…" asked Chat to open a new chat and run `/improve`.
+  static let chatRunImprove = Notification.Name("chatRunImprove")
+}
+
 class ChatWindowManager {
   static let shared = ChatWindowManager()
   private var windowController: ChatWindowController?
@@ -17,6 +22,24 @@ class ChatWindowManager {
     } else {
       show()
     }
+  }
+
+  /// Set by `showAndRunImprove` until Chat takes it. The window may not be on screen yet, so
+  /// Chat also checks this from `onAppear`.
+  private var improveRequestPending = false
+
+  /// Opens Chat, starts a new session, and runs `/improve` the way the empty-chat Improve chip does.
+  func showAndRunImprove() {
+    improveRequestPending = true
+    show()
+    NotificationCenter.default.post(name: .chatRunImprove, object: nil)
+  }
+
+  /// True once, for the Chat window that should run the pending Improve.
+  func takeImproveRequest() -> Bool {
+    guard improveRequestPending else { return false }
+    improveRequestPending = false
+    return true
   }
 
   func show(suppressFocusLossClose: Bool = false) {

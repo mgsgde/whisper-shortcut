@@ -225,6 +225,7 @@ class ChatViewModel: ObservableObject {
   private var meetingCancellable: AnyCancellable?
   private var meetingFinishingCancellable: AnyCancellable?
   private var titleChangedCancellable: AnyCancellable?
+  private var improveRequestCancellable: AnyCancellable?
   /// Meeting stems we've already attempted to backfill a title for this app run, so a missing or
   /// failed summary doesn't trigger a fresh API call every time the meeting is viewed.
   private var attemptedMeetingTitleStems: Set<String> = []
@@ -581,6 +582,20 @@ class ChatViewModel: ObservableObject {
     if let notice = store.consumeCorruptionNotice() {
       errorMessage = notice
     }
+    improveRequestCancellable = NotificationCenter.default.publisher(for: .chatRunImprove)
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in
+        self?.consumeImproveRequestIfPending()
+      }
+    consumeImproveRequestIfPending()
+  }
+
+  /// Menu bar Improve: a new chat, then the same `/improve` dispatch as the empty-chat chip.
+  /// The meeting window does not take it.
+  private func consumeImproveRequestIfPending() {
+    guard !singleChatOnly, ChatWindowManager.shared.takeImproveRequest() else { return }
+    createNewSession()
+    Task { await sendMessage(userInput: "/improve") }
   }
 
   deinit {
@@ -1954,6 +1969,9 @@ class ChatViewModel: ObservableObject {
       }
       // `sendMessage` only dispatches slash commands; plain text goes out through `sendComposed`.
       guard validateCredential(for: currentChatModel) else { return }
+      ImproveNudge.noteRan()
+      DebugLogger.log("CHAT: /improve ran")
+      NotificationCenter.default.post(name: .improveDidRun, object: nil)
       lastImproveRequestText = request
       await sendComposed(finalContent: request, attachedParts: [])
     case .offline:

@@ -53,6 +53,8 @@ class MenuBarController: NSObject {
     case updates = 138
     /// "Microphone" submenu, same choice as Settings ▸ Dictate ▸ Microphone.
     case microphone = 139
+    /// "Improve Setup…". No shortcut. Hidden with the Chat row.
+    case improveSetup = 140
   }
 
   /// Rows that stay in the status menu until onboarding is finished. Everything else would only
@@ -116,6 +118,9 @@ class MenuBarController: NSObject {
   private var menuRefreshScheduled = false
   /// Rows the unfinished-setup gate hid, so it puts back exactly those once (and no others).
   private var hiddenBySetupGate: [NSMenuItem] = []
+  /// Cached eligibility for the Improve Setup dot. Menu refresh only reads this.
+  private var improveNudgeVisible = false
+  private var improveNudgeTask: Task<Void, Never>?
   private var blinkTimer: Timer?
   private var feedbackResetTask: Task<Void, Never>?
 
@@ -505,6 +510,7 @@ class MenuBarController: NSObject {
       guard !DictationOnlyMode.isEnabled else { return }
       ChatWindowManager.shared.preWarm()
     }
+    scheduleImproveNudgeRefresh(after: ImproveNudge.launchDelay)
   }
 
   // MARK: - Setup
@@ -621,8 +627,11 @@ class MenuBarController: NSObject {
 
     menu.addItem(NSMenuItem.separator())
 
-    // Chat window
+    // Chat window, then Improve. Improve has no shortcut: it opens Chat and runs /improve.
     menu.addItem(makeItem(Self.chatRow))
+    menu.addItem(
+      createMenuItem(
+        "Improve Setup…", action: #selector(openImproveSetup), tag: .improveSetup))
 
     let chatSeparator = NSMenuItem.separator()
     chatSeparator.tag = MenuTag.chatSeparator.rawValue
@@ -1100,6 +1109,16 @@ class MenuBarController: NSObject {
         meetingActive: self.isLiveMeetingActive, recording: self.appState.isRecording)
     }
 
+    NotificationCenter.default.addObserver(
+      forName: .improveDidRun, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.improveNudgeVisible = false
+        if let menu = self.statusItem?.menu { self.refreshMenu(menu) }
+      }
+    }
+
     // "Dictation only" switched: show and hide the status-menu rows without rebuilding the menu.
     NotificationCenter.default.addObserver(
       forName: .dictationOnlyModeChanged, object: nil, queue: .main
@@ -1559,11 +1578,62 @@ class MenuBarController: NSObject {
         isActive: isLiveMeetingActive,
         canResume: !LiveMeetingTranscriptStore.shared.chunks.isEmpty))
 
+    updateImproveSetupItem(menu)
+
     applyDictationOnlyVisibility(menu)
     // Last, so an unfinished tour wins over Stop, Dictation only, history and the proposals row.
     applyUnfinishedSetupVisibility(menu)
     // After every other visibility rule: it only looks at what is left on screen.
     StatusMenuSeparators.hideRedundant(in: menu.items)
+  }
+
+  /// The Improve row. The dot and subtitle come from the cached eligibility; this does not recompute it.
+  private func updateImproveSetupItem(_ menu: NSMenu) {
+    guard let item = menu.item(withTag: MenuTag.improveSetup.rawValue) else { return }
+    let title = String(localized: "Improve Setup…")
+    item.title = title
+    if improveNudgeVisible {
+      item.attributedTitle = Self.suggestionRowTitle(title)
+      item.subtitle = String(localized: "Suggestions for your setup are ready")
+    } else {
+      item.attributedTitle = nil
+      item.subtitle = nil
+    }
+  }
+
+  /// Counts the nudge once per 30-day window, only while the row is actually on screen.
+  private func recordImproveNudgeImpression(_ menu: NSMenu) {
+    guard improveNudgeVisible else { return }
+    guard let item = menu.item(withTag: MenuTag.improveSetup.rawValue), !item.isHidden else { return }
+    guard ImproveNudge.recordImpression() else { return }
+    let count = UserDefaults.standard.integer(forKey: UserDefaultsKeys.improveNudgeCount)
+    DebugLogger.log("CHAT: improve nudge shown count=\(count)")
+  }
+
+  /// Off the main thread, at launch and then every six hours. Skipped while recording or in a meeting.
+  private func scheduleImproveNudgeRefresh(after delay: TimeInterval) {
+    improveNudgeTask?.cancel()
+    improveNudgeTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(delay))
+      guard !Task.isCancelled, let self else { return }
+      let busy = await MainActor.run { self.appState.isRecording || self.isLiveMeetingActive }
+      if busy {
+        await MainActor.run { self.scheduleImproveNudgeRefresh(after: ImproveNudge.busyRetryDelay) }
+        return
+      }
+      let show = await Task.detached(priority: .utility) {
+        ImproveNudge.shouldShow(ImproveNudge.loadSnapshot())
+      }.value
+      await MainActor.run {
+        guard !self.appState.isRecording, !self.isLiveMeetingActive else {
+          self.scheduleImproveNudgeRefresh(after: ImproveNudge.busyRetryDelay)
+          return
+        }
+        self.improveNudgeVisible = show
+        if let menu = self.statusItem?.menu { self.refreshMenu(menu) }
+        self.scheduleImproveNudgeRefresh(after: ImproveNudge.refreshInterval)
+      }
+    }
   }
 
   /// Hides the rows "Dictation only" removes, by `isHidden` on the existing items: the menu is
@@ -2539,6 +2609,15 @@ class MenuBarController: NSObject {
   @objc func openChatWindow() {
     if DictationOnlyMode.blocks("Chat") { return }
     ChatWindowManager.shared.toggle()
+  }
+
+  /// Opens Chat on a new session and runs `/improve`, the same path as the empty-chat Improve chip.
+  @objc private func openImproveSetup() {
+    if DictationOnlyMode.blocks("Improve") { return }
+    let nudge = improveNudgeVisible
+    DebugLogger.log("CHAT: improve setup clicked nudge=\(nudge)")
+    if nudge { improveNudgeVisible = false }
+    ChatWindowManager.shared.showAndRunImprove()
   }
 
   /// Opens the chat window from the global shortcut. If the window is already open, closes it (same toggle behavior as the menu).
@@ -6097,6 +6176,7 @@ extension MenuBarController: NSMenuDelegate {
     // Titles, Stop row, onboarding and history rows are otherwise only refreshed on an `appState`
     // change, which leaves them stale right after launch.
     refreshMenu(menu)
+    recordImproveNudgeImpression(menu)
     updateMeetingBacklogItems(menu)
   }
 
