@@ -506,6 +506,9 @@ struct MCPConfigTools {
         row["legacy_full_prompt"] = legacy
         row["replaces_built_in"] = true
       }
+      for (key, value) in SystemPromptSectionGuide.builtInPayload(for: section) {
+        row[key] = value
+      }
       info[name] = row
     }
     return info
@@ -1204,6 +1207,14 @@ struct MCPConfigTools {
     return list
   }
 
+  /// Section body, with the fixed built-in instructions appended for the two additions sections.
+  /// Other sections stay the body alone, so a Chat read does not grow a second prompt.
+  static func systemPromptResourceText(section: SystemPromptSection, body: String) -> String {
+    guard let builtIn = SystemPromptSectionGuide.builtInInstructions(for: section) else { return body }
+    return body + "\n\n---\nbuilt_in_note: " + SystemPromptSectionGuide.builtInNote
+      + "\n\nbuilt_in_instructions:\n" + builtIn
+  }
+
   /// nil = unknown resource.
   func resourceRead(uri: String) -> String? {
     guard uri.hasPrefix(Self.resourcePrefix) else { return nil }
@@ -1211,7 +1222,8 @@ struct MCPConfigTools {
     if path.hasPrefix("system-prompt/") {
       let name = String(path.dropFirst("system-prompt/".count))
       guard let section = Self.sections.first(where: { $0.name == name })?.section else { return nil }
-      return env.targets.systemPrompts.loadSection(section) ?? ""
+      let body = env.targets.systemPrompts.loadSection(section) ?? ""
+      return Self.systemPromptResourceText(section: section, body: body)
     }
     if path == "writing-style/profile" { return env.targets.writingStyle.loadProfile() }
     if path.hasPrefix("commands/") {

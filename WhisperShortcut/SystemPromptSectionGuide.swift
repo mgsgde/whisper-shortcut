@@ -25,9 +25,36 @@ enum SystemPromptSectionGuide {
     }
   }
 
+  /// Note stored next to `built_in_instructions` on a read of an additions section.
+  static let builtInNote =
+    "Fixed instructions the additions are appended to. A rule that repeats one of these is redundant; a rule that contradicts one causes inconsistent results."
+
+  /// The fixed instructions an additions section is appended to. Nil for every other section,
+  /// including Chat: those sections are the whole prompt.
+  static func builtInInstructions(for section: SystemPromptSection) -> String? {
+    switch section {
+    case .dictationAdditions: return AppConstants.defaultTranscriptionSystemPrompt
+    case .promptModeAdditions: return AppConstants.defaultPromptModeSystemPrompt
+    default: return nil
+    }
+  }
+
+  /// `built_in_instructions` and `built_in_note` for an additions section, empty otherwise.
+  static func builtInPayload(for section: SystemPromptSection) -> [String: String] {
+    guard let text = builtInInstructions(for: section) else { return [:] }
+    return ["built_in_instructions": text, "built_in_note": builtInNote]
+  }
+
+  /// A whole line (trimmed, case-insensitive) that means the additions were written as a prompt.
+  private static let promptStructureHeadings: Set<String> = [
+    "task:", "persona:", "role:", "behavioral rules:", "rules:", "guardrails:",
+    "output:", "output format:", "input:", "aufgabe:", "regeln:", "ausgabe:",
+  ]
+
   /// Warnings for `text`, at most one of each kind, in a fixed order.
-  /// `legacyActive` adds the full-replacement warning. The role, task, selected-text and length
-  /// checks apply to additions text (the Dictation and Dictate Prompt additions sections).
+  /// `legacyActive` adds the full-replacement warning. The role, task, selected-text, structure,
+  /// output-rule and length checks apply to additions text (the Dictation and Dictate Prompt
+  /// additions sections).
   static func warnings(for section: SystemPromptSection, text: String, legacyActive: Bool) -> [String] {
     var result: [String] = []
     if legacyActive {
@@ -54,13 +81,28 @@ enum SystemPromptSectionGuide {
         "Redefines the task. Additions cannot change the task; keep only context, vocabulary and style.")
     }
     if section == .dictationAdditions {
-      let editPhrases = ["selected text", "markierten text", "ausgewählten text", "markierte text"]
+      let editPhrases = [
+        "selected text", "markierten text", "ausgewählten text", "markierte text",
+        "markiere", "markier ", "markiert", "auswahl", "ausgewählt", "selektier",
+        "when i select", "highlighted text",
+      ]
       if editPhrases.contains(where: { folded.contains($0) }) {
         result.append(
           "Describes editing selected text, which is Dictate Prompt; move it to dictate_prompt.")
       }
     }
-    if trimmed.count > 2_000 {
+    let headingLines = trimmed.components(separatedBy: .newlines).filter { line in
+      promptStructureHeadings.contains(line.trimmingCharacters(in: .whitespaces).lowercased())
+    }
+    if headingLines.count >= 2 {
+      result.append(
+        "Written like a whole prompt (Task/Rules/Output headings). The built-in instructions already cover the task and output; keep only the user's own context and preferences.")
+    }
+    let outputPhrases = ["return only", "gib nur", "output only"]
+    if outputPhrases.contains(where: { folded.contains($0) }) {
+      result.append("Repeats the built-in output rule; remove it.")
+    }
+    if trimmed.count > 1_200 {
       result.append(
         "Long additions water down the built-in rules; keep only the few rules the user needs.")
     }

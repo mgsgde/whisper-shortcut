@@ -109,7 +109,7 @@ enum AppSettingsChatTool {
     case "set":
       return set(args: args, catalog: catalog, applier: applier)
     case "dismiss":
-      return dismiss(args: args, catalog: catalog, suppressions: suppressions)
+      return dismiss(args: args, catalog: catalog, deps: deps, suppressions: suppressions)
     default:
       return ["error": "action must be review, set or dismiss."]
     }
@@ -180,13 +180,16 @@ enum AppSettingsChatTool {
   }
 
   private static func dismiss(
-    args: [String: Any], catalog: [MCPSetting], suppressions: ImproveSuppressions
+    args: [String: Any], catalog: [MCPSetting], deps: MCPSettingsCatalog.Dependencies,
+    suppressions: ImproveSuppressions
   ) -> [String: Any] {
     let ids = (args["ids"] as? [Any])?.compactMap { $0 as? String } ?? []
     guard !ids.isEmpty else { return ["error": "ids must list at least one finding id."] }
     var dismissed: [String] = []
     for id in ids {
-      guard let current = SettingsAdvisor.currentLabel(forFindingID: id, catalog: catalog) else { continue }
+      guard let current = SettingsAdvisor.currentLabel(
+        forFindingID: id, catalog: catalog, promptSection: deps.promptSectionSnapshot)
+      else { continue }
       suppressions.suppress(id: id, currentValue: current)
       dismissed.append(id)
     }

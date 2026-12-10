@@ -892,7 +892,12 @@ struct MCPConfigToolsTests {
       d.dispatch(["jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": ["uri": uri]], access: .read)
     }
     let c = (read("whisper-shortcut://system-prompt/dictate_prompt")?["result"] as? [String: Any])?["contents"] as? [[String: Any]]
-    #expect(c?.first?["text"] as? String == "Be brief.")
+    let dictateText = c?.first?["text"] as? String ?? ""
+    #expect(dictateText.hasPrefix("Be brief."))
+    #expect(dictateText.contains("built_in_instructions"))
+    #expect(dictateText.contains(AppConstants.defaultPromptModeSystemPrompt))
+    let chat = (read("whisper-shortcut://system-prompt/chat")?["result"] as? [String: Any])?["contents"] as? [[String: Any]]
+    #expect((chat?.first?["text"] as? String)?.contains("built_in_instructions") != true)
     #expect(c?.first?["mimeType"] as? String == "text/markdown")
     let w = (read("whisper-shortcut://writing-style/profile")?["result"] as? [String: Any])?["contents"] as? [[String: Any]]
     #expect(w?.first?["text"] as? String == "Direct.")

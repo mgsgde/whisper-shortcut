@@ -238,6 +238,17 @@ struct FixedPromptCoreTests {
     #expect(editing == [
       "Describes editing selected text, which is Dictate Prompt; move it to dictate_prompt.",
     ])
+    let germanEdit = SystemPromptSectionGuide.warnings(
+      for: .dictationAdditions,
+      text: "Wenn ich Text markiere und 'Befund' sage, gliedere ihn in Anamnese, Befund, Therapie.",
+      legacyActive: false)
+    #expect(germanEdit == [
+      "Describes editing selected text, which is Dictate Prompt; move it to dictate_prompt.",
+    ])
+    #expect(
+      SystemPromptSectionGuide.warnings(
+        for: .dictationAdditions, text: "The speaker is a German software developer.", legacyActive: false
+      ).isEmpty)
     let long = String(repeating: "a", count: 2_001)
     let lengthy = SystemPromptSectionGuide.warnings(for: .promptModeAdditions, text: long, legacyActive: false)
     #expect(lengthy == [
@@ -245,6 +256,42 @@ struct FixedPromptCoreTests {
     ])
     #expect(!SystemPromptSectionGuide.purpose(for: .dictationAdditions).isEmpty)
     #expect(!SystemPromptSectionGuide.purpose(for: .promptMode).isEmpty)
+  }
+
+  @Test("Two prompt headings, a repeated output rule, and more than 1,200 characters warn")
+  func structureHeadingsOutputRuleAndShorterLength() {
+    let headings = "Task:\nDo the thing.\n\nOutput:\nPlain text."
+    let warned = SystemPromptSectionGuide.warnings(
+      for: .promptModeAdditions, text: headings, legacyActive: false)
+    #expect(warned == [
+      "Written like a whole prompt (Task/Rules/Output headings). The built-in instructions already cover the task and output; keep only the user's own context and preferences.",
+    ])
+    let oneHeading = "Task:\nJust the user's context."
+    #expect(
+      SystemPromptSectionGuide.warnings(for: .dictationAdditions, text: oneHeading, legacyActive: false).isEmpty)
+    let output = "Please return only the name."
+    #expect(
+      SystemPromptSectionGuide.warnings(for: .dictationAdditions, text: output, legacyActive: false) == [
+        "Repeats the built-in output rule; remove it.",
+      ])
+    let german = "Gib nur den Namen zurück."
+    #expect(
+      SystemPromptSectionGuide.warnings(for: .promptModeAdditions, text: german, legacyActive: false) == [
+        "Repeats the built-in output rule; remove it.",
+      ])
+    let outputOnly = "Output only the cleaned sentence."
+    #expect(
+      SystemPromptSectionGuide.warnings(for: .promptModeAdditions, text: outputOnly, legacyActive: false) == [
+        "Repeats the built-in output rule; remove it.",
+      ])
+    let atLimit = String(repeating: "a", count: 1_200)
+    #expect(
+      SystemPromptSectionGuide.warnings(for: .dictationAdditions, text: atLimit, legacyActive: false).isEmpty)
+    let over = String(repeating: "b", count: 1_201)
+    #expect(
+      SystemPromptSectionGuide.warnings(for: .promptModeAdditions, text: over, legacyActive: false) == [
+        "Long additions water down the built-in rules; keep only the few rules the user needs.",
+      ])
   }
 
   @Test("get_configuration reports purpose, warnings and a legacy full prompt")
@@ -263,6 +310,9 @@ struct FixedPromptCoreTests {
     #expect(warnings?.isEmpty == false)
     #expect((prompts?["chat"] as? [String: Any])?["purpose"] as? String != nil)
     #expect((prompts?["chat"] as? [String: Any])?["legacy_full_prompt"] == nil)
+    #expect(dictate?["built_in_instructions"] as? String == AppConstants.defaultPromptModeSystemPrompt)
+    #expect(dictate?["built_in_note"] as? String == SystemPromptSectionGuide.builtInNote)
+    #expect((prompts?["chat"] as? [String: Any])?["built_in_instructions"] == nil)
     #expect((prompts?["dictation"] as? [String: Any])?["default_length"] as? Int == 0)
   }
 
