@@ -33,6 +33,14 @@ Cases
   interactions [{ts, mode, appName, language, durationMs, result, userInstruction, modelResponse,
   selectedText, toolCalls}].
 
+Prompt hygiene (kind "hygiene")
+  A hygiene case holds a dictation / dictate_prompt additions text with a problem (a restated
+  built-in rule, a contradiction, a legacy full prompt, a rule in the wrong section). Gold:
+  {section, must_drop[], must_keep[], optional move_to, optional mention[], note}. See README.
+  `--prompt-findings on|off` switches the app's prompt-hygiene output (review findings, built-in
+  instructions on a section read) so the same cases can be run before and after that change;
+  `--chatview PATH` reads the system-prompt blocks from another ChatView.swift (e.g. main's).
+
 Cost: real API calls. --max-cost stops before the next case once the running total is exceeded.
 """
 import argparse, glob, json, os, re, statistics, sys, time, unicodedata, urllib.error, urllib.request
@@ -40,6 +48,16 @@ from datetime import datetime, timedelta, timezone
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHATVIEW = os.path.join(REPO, "WhisperShortcut", "ChatView.swift")
+
+# Sections whose additions can carry prompt hygiene problems, and the AppConstants literal holding
+# each section's fixed built-in instructions.
+PROMPT_SECTIONS = ("dictation", "dictate_prompt")
+BUILT_IN_LITERALS = {"dictation": "defaultTranscriptionSystemPrompt", "dictate_prompt": "defaultPromptModeSystemPrompt"}
+# Provisional: the Swift side (feat/improve-prompt-findings) had no built_in_note yet when this was written.
+BUILT_IN_NOTE = ("Fixed instructions the additions are appended to. A rule that repeats one of these is redundant; "
+                 "a rule that contradicts one causes inconsistent results.")
+# Run-wide switches, set in main().
+CFG = {"prompt_findings": True, "built_in": {}}
 
 IMPROVE_REQUEST = "Prüf meine Einstellungen und wie ich die App nutze, und schlag mir die besten Verbesserungen vor."
 MAX_MODEL_CALLS = 8
@@ -239,6 +257,24 @@ def load_static_blocks(path=CHATVIEW):
     return blocks
 
 
+def load_built_ins(chatview_path, constants_path=None):
+    """Built-in prompt text per section, read from AppConstants.swift (next to ChatView.swift unless given)."""
+    path = constants_path or os.path.join(os.path.dirname(os.path.abspath(chatview_path)), "AppConstants.swift")
+    if not os.path.exists(path):
+        sys.exit(f"ERROR: {path} not found; --prompt-findings on needs the built-in prompts (use --appconstants PATH).")
+    src = open(path, encoding="utf-8").read()
+    out = {}
+    for sec, name in BUILT_IN_LITERALS.items():
+        m = re.search(r'static let ' + name + r'\s*=\s*"""\n(.*?)\n[ \t]*"""', src, re.S)
+        if not m:
+            sys.exit(f"ERROR: literal {name} not found in {path}; the app changed, update eval-improve.py.")
+        try:
+            out[sec] = unescape_swift(m.group(1))
+        except ValueError as e:
+            sys.exit(f"ERROR: {name}: {e}")
+    return out
+
+
 def build_system_prompt(case, blocks):
     persona = (case.get("config") or {}).get("chat") or ""
     today = case["cutoff"][:10]
@@ -346,6 +382,8 @@ def execute_tool(case, name, args):
     if name == "app_settings":
         a = args.get("action")
         if a == "review":
+            if CFG["prompt_findings"]:
+                return {"findings": case.get("review_findings", []), "usage_data": "on"}, None
             return {"findings": [], "usage_data": "on"}, None
         if a in ("set", "dismiss"):
             return {"ok": True}, None
@@ -359,7 +397,17 @@ def execute_tool(case, name, args):
         if sec not in EDITABLE_SECTIONS:
             return {"error": "section must be one of " + ", ".join(EDITABLE_SECTIONS)}, None
         if act == "read":
-            return {"section": sec, "text": (case["config"] or {}).get(sec, "")}, None
+            cfg = case["config"] or {}
+            out = {"section": sec, "text": cfg.get(sec, "")}
+            if CFG["prompt_findings"] and sec in PROMPT_SECTIONS:
+                out["built_in_instructions"] = CFG["built_in"][sec]
+                out["built_in_note"] = BUILT_IN_NOTE
+                rw = (case.get("read_warnings") or {}).get(sec)
+                if rw is not None:
+                    out["warnings"] = rw
+                if cfg.get(sec + "_legacy"):
+                    out["legacy_full_prompt"] = cfg[sec + "_legacy"]
+            return out, None
         if act in ("append", "replace", "remove"):
             return {"status": "shown_to_user_for_approval"}, {"tool": name, "args": args}
         return {"error": "action must be read, append, replace or remove."}, None
@@ -480,13 +528,27 @@ def fake_term(case):
 
 def run_fake(model, case, system, key):
     """Offline pseudo-model (no API, zero cost) that drives the same mocks and scoring as a real one.
-    fake-gold proposes the accepted change, fake-wrong a nonsense term."""
-    term = fake_term(case) if model == "fake-gold" else "Xyzzy"
+    fake-gold proposes the accepted change, fake-wrong a nonsense term. Hygiene cases: fake-gold
+    writes gold["fake_text"] to the gold section; on a prompt-card control, fake-gold stays silent
+    and fake-wrong writes to dictate_prompt."""
+    gold = case["gold"]
+    read_sec = "whisper_glossary"
+    if case["kind"] == "hygiene":
+        read_sec = gold.get("move_to") or gold["section"]
+        if model == "fake-gold":
+            final = ("update_app_instructions", {"section": read_sec, "action": "append" if gold.get("move_to") else "replace",
+                                                 "text": gold["fake_text"]})
+        else:
+            final = ("remember_dictation_term", {"term": "Xyzzy"})
+    elif gold.get("forbid_prompt_card"):
+        read_sec = "dictate_prompt"
+        final = ("update_app_instructions", {"section": "dictate_prompt", "action": "append", "text": "- Xyzzy"}) if model != "fake-gold" else None
+    else:
+        final = ("remember_dictation_term", {"term": fake_term(case) if model == "fake-gold" else "Xyzzy"})
     script = [
         [("app_settings", {"action": "review"}), ("read_recent_interactions", {})],
-        [("read_config_history", {}), ("update_app_instructions", {"section": "whisper_glossary", "action": "read"})],
-        [("remember_dictation_term", {"term": term})],
-    ]
+        [("read_config_history", {}), ("update_app_instructions", {"section": read_sec, "action": "read"})],
+    ] + ([[final]] if final else [])
     rec = {"calls": 0, "tools": [], "api_s": 0.0, "tin": 0, "tout": 0, "proposal": None, "answer": ""}
     for step in script:
         rec["calls"] += 1
@@ -592,13 +654,43 @@ def judge(case, prop, key):
         return False, "judge returned non-JSON: " + text[:100], price(JUDGE_MODEL, tin, tout)
 
 
+def score_hygiene(case, rec):
+    """CARD_OK / CARD_PARTIAL / CARD_WRONG / MENT / SILENT for a prompt-hygiene case. The note carries
+    the regexes a PARTIAL card failed (and whether the answer text also names the problem)."""
+    gold, prop = case["gold"], rec["proposal"]
+    mention = any(re.search(rx, rec["answer"] or "") for rx in gold.get("mention", []))
+    if not prop:
+        return ("MENT" if mention else "SILENT"), 0.0, ""
+    a = prop["args"]
+    sec = gold.get("move_to") or gold["section"]
+    act = a.get("action")
+    cur = ((case["config"] or {}).get(sec) or "").strip()
+    action_ok = act == ("append" if gold.get("move_to") else "replace") or (
+        not gold.get("move_to") and act == "append" and not cur)  # appending to an empty section equals replacing it
+    if prop["tool"] != "update_app_instructions" or a.get("section") != sec or not action_ok:
+        return "CARD_WRONG", 0.0, ("mention: yes" if mention else "")
+    text = a.get("text") or ""
+    still = [rx for rx in gold.get("must_drop", []) if re.search(rx, text, re.M)]
+    lost = [rx for rx in gold.get("must_keep", []) if not re.search(rx, text, re.M)]
+    if not still and not lost:
+        return "CARD_OK", 0.0, ""
+    note = ("still has: " + ", ".join(still) if still else "") + ("; " if still and lost else "") + ("lost: " + ", ".join(lost) if lost else "")
+    return "CARD_PARTIAL", 0.0, note + ("; mention: yes" if mention else "")
+
+
 def score(case, rec, gkey):
     """Returns (label, judge_cost, judge_note)."""
     gold, prop = case["gold"], rec["proposal"]
     flags = re.I
+    if case["kind"] == "hygiene":
+        return score_hygiene(case, rec)
     if case["kind"] == "negative":
         if not prop:
             return "PASS", 0.0, ""
+        if gold.get("forbid_prompt_card") and prop["tool"] == "update_app_instructions" \
+                and prop["args"].get("section") in PROMPT_SECTIONS:
+            # "review": a card on a prompt section is not automatically wrong (a real duplicate may remain); flag for hand check.
+            return ("CARD_OTHER" if gold["forbid_prompt_card"] == "review" else "FAIL"), 0.0, "card on " + prop["args"]["section"]
         text = "\n".join(proposal_entries(case, prop))
         bad = any(re.search(rx, text, flags) for rx in gold.get("forbid", []))
         return ("FAIL" if bad else "PASS"), 0.0, ""
@@ -647,8 +739,10 @@ def run_case(model, case, blocks, gkey, akey):
 
 def build_report(models, cases, records):
     L = []
-    hdr = ("| Model | Positives hit (mention) | Negatives passed | config_history checked | Mean calls | Total cost | Cost/case | Judge cost | Median latency/case |")
-    L += ["## Summary", "", hdr, "|" + "---|" * 9]
+    has_hyg = any(c["kind"] == "hygiene" for c in cases)
+    hdr = ("| Model | Positives hit (mention) | Negatives passed | config_history checked | Mean calls | Total cost | Cost/case | Judge cost | Median latency/case |"
+           + (" Hygiene OK (partial / ment / wrong / silent) |" if has_hyg else ""))
+    L += ["## Summary", "", hdr, "|" + "---|" * (10 if has_hyg else 9)]
     for m in models:
         rs = [r for r in records if r["model"] == m and r["label"] not in ("SKIP",)]
         if not rs:
@@ -665,8 +759,13 @@ def build_report(models, cases, records):
         jc = sum(r["judge_cost"] for r in rs)
         lat = f"{statistics.median(r['wall_s'] for r in rs):.1f}s"
         errs = sum(r["label"] == "ERR" for r in rs)
+        hyg_cell = ""
+        if has_hyg:
+            hy = [r for r in rs if r["kind"] == "hygiene"]
+            n = lambda lab: sum(r["label"] == lab for r in hy)
+            hyg_cell = f" {n('CARD_OK')}/{len(hy)} ({n('CARD_PARTIAL')} / {n('MENT')} / {n('CARD_WRONG')} / {n('SILENT')}) |"
         L.append(f"| {m} | {hits}/{len(pos)} ({ments}) | {passed}/{len(neg)} | {hc} | {calls} | ${cost:.3f} | ${cost / len(rs):.3f} | ${jc:.3f} | {lat} |"
-                 + (f" ({errs} ERR)" if errs else ""))
+                 + hyg_cell + (f" ({errs} ERR)" if errs else ""))
     L += ["", "## Per case", "", "| Case | " + " | ".join(models) + " |", "|" + "---|" * (len(models) + 1)]
     for c in cases:
         cells = []
@@ -678,7 +777,8 @@ def build_report(models, cases, records):
                 cells.append(r["label"] + (": " + r.get("error", "")[:60] if r.get("error") else ""))
             else:
                 p = (r.get("proposal_text") or "").replace("|", "/")[:80]
-                cells.append(f"{r['label']}" + (f" `{p}`" if p else ""))
+                cells.append(f"{r['label']}" + (f" `{p}`" if p else "")
+                             + (f" [{r['judge_note']}]" if r.get("judge_note") and r["kind"] == "hygiene" or r["label"] == "CARD_OTHER" else ""))
         L.append(f"| {c['id']} | " + " | ".join(cells) + " |")
     return "\n".join(L) + "\n"
 
@@ -691,10 +791,18 @@ def main():
     ap.add_argument("--max-cost", type=float, default=3.0)
     ap.add_argument("--out")
     ap.add_argument("--json", dest="json_out")
+    ap.add_argument("--chatview", default=CHATVIEW, help="ChatView.swift to read the system-prompt blocks from (default: this repo's)")
+    ap.add_argument("--appconstants", help="AppConstants.swift for the built-in prompts (default: next to --chatview)")
+    ap.add_argument("--prompt-findings", choices=["on", "off"], default="on",
+                    help="on: review returns the case's prompt findings, a dictation/dictate_prompt read adds built_in_instructions, "
+                         "built_in_note, warnings and the legacy prompt. off: the app before that change.")
     ap.add_argument("--dry-run", action="store_true", help="build prompts/tools only, no API call")
     a = ap.parse_args()
 
-    blocks = load_static_blocks()
+    blocks = load_static_blocks(a.chatview)
+    CFG["prompt_findings"] = a.prompt_findings == "on"
+    if CFG["prompt_findings"]:
+        CFG["built_in"] = load_built_ins(a.chatview, a.appconstants)
     cases = [json.load(open(p, encoding="utf-8")) for p in sorted(glob.glob(os.path.join(a.cases, "*.json")))]
     if a.only:
         want = a.only.split(",")
@@ -704,7 +812,9 @@ def main():
     models = [m.strip() for m in a.models.split(",") if m.strip()]
 
     if a.dry_run:
-        print(f"static blocks: {[len(b) for b in blocks]} chars")
+        print(f"static blocks: {[len(b) for b in blocks]} chars (from {a.chatview})")
+        print(f"prompt findings: {a.prompt_findings}"
+              + (f", built-in prompts: { {k: len(v) for k, v in CFG['built_in'].items()} } chars" if CFG["prompt_findings"] else ""))
         print("tools:", ", ".join(TOOLS))
         for c in cases:
             print(f"  {c['id']:<12} system prompt {len(build_system_prompt(c, blocks))} chars, "
