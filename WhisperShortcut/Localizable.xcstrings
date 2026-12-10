@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "What do I say?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was sage ich jetzt?"
+          }
+        }
+      }
+    },
+    "Something to say right now, one question, and what is still open. Shortcut: type ? and press Return." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwas, das Sie jetzt sagen können, eine Frage und was noch offen ist. Kurzbefehl: ? eingeben und Return drücken."
+          }
+        }
+      }
+    },
     "Plug in a headset or dictation microphone and it appears here." : {
       "localizations" : {
         "de" : {
