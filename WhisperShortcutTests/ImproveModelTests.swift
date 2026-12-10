@@ -68,6 +68,16 @@ struct ImproveModelTests {
     #expect(options == [.gemini31Pro, .openaiGPT6Sol, .grok47, .claudeOpus55])
   }
 
+  @Test func improvePreferredIsTheCapableSetMinusTheKnownHoldouts() {
+    let preferred = Set(ChatViewModel.improvePreferred)
+    #expect(preferred.isSubset(of: ChatViewModel.improveCapable))
+    // A new strong model must be added to improvePreferred or knowingly to this list.
+    let knownNotPreferred: Set<PromptModel> = [
+      .gemini4Neon, .gemini4Hydrogen, .claudeOpus55, .openaiGPT61Terra, .grok47,
+    ]
+    #expect(ChatViewModel.improveCapable == preferred.union(knownNotPreferred))
+  }
+
   @Test func noneAvailableMessageNamesThePreferredModels() {
     let message = ChatViewModel.improveNoneAvailableMessage()
     for model in ChatViewModel.improvePreferred {

@@ -82,6 +82,8 @@ enum SettingsAdvisor {
   static let accessibilityID = "permission.accessibility"
   static let screenRecordingID = "permission.screen_recording"
   static let usageDataID = "privacy.save_usage_data"
+  static let dictationPromptFindingID = "prompt.dictation"
+  static let dictatePromptFindingID = "prompt.dictate_prompt"
   static let modelIDs = ["dictation.transcription_model", "chat.model", "dictate_prompt.model"]
 
   /// Model-deviation findings are nag-once: `review` suppresses them as soon as it has shown them.
@@ -312,6 +314,10 @@ enum SettingsAdvisor {
         fix: .userAction(where: String(localized: "Settings → Permissions"))))
     }
 
+    // Prompt-section problems, before feature recommendations. A dismissal is stored against
+    // `current`, so it returns only when the additions text or the legacy flag changes.
+    out.append(contentsOf: promptFindings(deps: deps))
+
     // Recommended: features that are off. Skipped when turning them on would be refused right
     // now (e.g. no Accessibility permission yet: the blocker above covers that case).
     // Settings with consent text are optional: an AI app must not recommend them the way it
@@ -348,6 +354,53 @@ enum SettingsAdvisor {
         priority: .optional, current: "Off", recommended: "On", fix: .set(id: s.id, value: .bool(true))))
     }
     return out
+  }
+
+  /// One finding per additions section whose guide warnings are non-empty.
+  private static func promptFindings(deps: MCPSettingsCatalog.Dependencies) -> [SettingsFinding] {
+    let specs: [(SystemPromptSection, String, String, String)] = [
+      (
+        .dictationAdditions, dictationPromptFindingID,
+        String(localized: "Dictation instructions"), "dictation"
+      ),
+      (
+        .promptModeAdditions, dictatePromptFindingID,
+        String(localized: "Dictate Prompt instructions"), "dictate_prompt"
+      ),
+    ]
+    var found: [SettingsFinding] = []
+    for (section, id, title, toolSection) in specs {
+      let snap = deps.promptSectionSnapshot(section)
+      let warnings = SystemPromptSectionGuide.warnings(
+        for: section, text: snap.text, legacyActive: snap.legacyActive)
+      guard !warnings.isEmpty else { continue }
+      found.append(SettingsFinding(
+        id: id, title: title, benefit: warnings.joined(separator: " "),
+        priority: .recommended,
+        current: promptStateLabel(text: snap.text, legacyActive: snap.legacyActive),
+        recommended: "Cleaned additions",
+        fix: .userAction(
+          where:
+            "update_app_instructions section=\(toolSection): read it, compare with built_in_instructions, propose a cleaned version"
+        )))
+    }
+    return found
+  }
+
+  /// What a prompt-finding dismissal is stored against. FNV-1a, not `hashValue`: the latter is
+  /// randomized per launch, so a dismissal would never match the next review.
+  static func promptStateLabel(text: String, legacyActive: Bool) -> String {
+    "len=\(text.count) h=\(fnv1a64Hex(text)) legacy=\(legacyActive ? "1" : "0")"
+  }
+
+  /// FNV-1a 64-bit, lowercase hex, 16 digits.
+  private static func fnv1a64Hex(_ text: String) -> String {
+    var hash: UInt64 = 0xcbf29ce484222325
+    for byte in text.utf8 {
+      hash ^= UInt64(byte)
+      hash = hash &* 0x100000001b3
+    }
+    return String(format: "%016llx", hash)
   }
 
   /// The pure review: unsuppressed findings, ordered blocker → recommended → optional (stable
@@ -395,24 +448,42 @@ enum SettingsAdvisor {
   }
 
   /// English label of what a finding id is currently set to, i.e. the value a suppression is
-  /// stored against. Nil for an id that is neither a permission nor a catalog setting.
+  /// stored against. Nil for an id that is neither a permission, a prompt section nor a catalog
+  /// setting.
   ///
   /// Accessibility and Screen Recording used to answer "Missing" always, so a dismissal stored
   /// against that word matched again after the permission was granted and then revoked. The live
   /// check (injected in tests) is what a later review compares.
+  ///
+  /// Prompt findings answer with `promptStateLabel`. `promptSection` nil reads the live store,
+  /// the same snapshot `candidates` uses, so a dismissal matches the review that raised it.
   static func currentLabel(
     forFindingID id: String, catalog: [MCPSetting],
-    permissionStatus: (PermissionKind) -> PermissionStatus = { PermissionStatusChecker.status(for: $0) }
+    permissionStatus: (PermissionKind) -> PermissionStatus = { PermissionStatusChecker.status(for: $0) },
+    promptSection: ((SystemPromptSection) -> (text: String, legacyActive: Bool))? = nil
   ) -> String? {
     switch id {
     case accessibilityID:
       return permissionLabel(granted: permissionStatus(.accessibility) == .granted)
     case screenRecordingID:
       return permissionLabel(granted: permissionStatus(.screenRecording) == .granted)
+    case dictationPromptFindingID:
+      return promptStateLabel(section: .dictationAdditions, promptSection: promptSection)
+    case dictatePromptFindingID:
+      return promptStateLabel(section: .promptModeAdditions, promptSection: promptSection)
     default:
       guard let s = catalog.first(where: { $0.id == id }) else { return nil }
       return MCPSettingsCatalog.label(for: s.read(), kind: s.kind)
     }
+  }
+
+  private static func promptStateLabel(
+    section: SystemPromptSection,
+    promptSection: ((SystemPromptSection) -> (text: String, legacyActive: Bool))?
+  ) -> String {
+    let source = promptSection ?? MCPSettingsCatalog.Dependencies.live.promptSectionSnapshot
+    let snap = source(section)
+    return promptStateLabel(text: snap.text, legacyActive: snap.legacyActive)
   }
 
   /// The two words a permission finding and its dismissal share. Anything but granted is
@@ -453,10 +524,10 @@ enum SettingsAdvisor {
   static func settingsTab(forFindingID id: String) -> SettingsTab? {
     if let tab = featureSpecs().first(where: { $0.id == id })?.settingsTab { return tab }
     switch id {
-    case "dictation.transcription_model": return .speechToText
+    case "dictation.transcription_model", dictationPromptFindingID: return .speechToText
     case usageDataID, accessibilityID, screenRecordingID: return .permissions
     case "chat.model": return .chat
-    case "dictate_prompt.model", "writing_style.enabled": return .speechToPrompt
+    case "dictate_prompt.model", "writing_style.enabled", dictatePromptFindingID: return .speechToPrompt
     default: return nil
     }
   }

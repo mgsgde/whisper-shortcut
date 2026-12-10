@@ -9145,7 +9145,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anweisungen für Dictate Prompt"
+            "value" : "Dictate-Prompt-Anweisungen"
           }
         }
       }
@@ -9331,7 +9331,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anweisungen fürs Diktat"
+            "value" : "Diktier-Anweisungen"
           }
         }
       }

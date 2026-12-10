@@ -229,6 +229,16 @@ enum MCPSettingsCatalog {
     /// Gmail import and profile derive, which shows a review panel on the user's screen.
     var writingStyleToggled: (Bool) -> Void = { WritingStyleSettingsSection.handleToggle(enabled: $0) }
 
+    /// Additions text and whether a legacy full prompt replaces the built-in, for
+    /// `.dictationAdditions` and `.promptModeAdditions`. Same sources as
+    /// `ChatToolRegistry.instructionsReadResult`: the store's current section text and
+    /// `legacyFullPrompt(for:)`. Tests replace this so a review never reads the user's file.
+    var promptSectionSnapshot: (SystemPromptSection) -> (text: String, legacyActive: Bool) = { section in
+      let text = SystemPromptsStore.shared.loadSection(section) ?? ""
+      let legacyActive = SystemPromptsStore.shared.legacyFullPrompt(for: section) != nil
+      return (text, legacyActive)
+    }
+
     static let live = Dependencies()
   }
 

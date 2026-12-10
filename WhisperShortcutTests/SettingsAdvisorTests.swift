@@ -11,6 +11,9 @@ struct SettingsAdvisorTests {
     var hasAccessibility = true
     var hasScreenRecording = true
     var launchAtLogin = false
+    /// Additions text and legacy-full-prompt flag per section. Empty means clean additions,
+    /// so the suite never reads the user's real prompt file.
+    var promptSections: [SystemPromptSection: (text: String, legacyActive: Bool)] = [:]
     lazy var deps = MCPSettingsCatalog.Dependencies(
       defaults: defaults,
       hasAccessibilityPermission: { [unowned self] in hasAccessibility },
@@ -19,7 +22,10 @@ struct SettingsAdvisorTests {
       setLaunchAtLogin: { [unowned self] in launchAtLogin = $0 },
       postNotification: { _, _ in },
       postSelectionsChanged: {},
-      writingStyleToggled: { _ in })
+      writingStyleToggled: { _ in },
+      promptSectionSnapshot: { [unowned self] section in
+        self.promptSections[section] ?? ("", false)
+      })
     var suppressions: ImproveSuppressions { ImproveSuppressions(defaults: defaults) }
 
     /// A model picker whose options are always available (real ones depend on the Keychain).
@@ -342,8 +348,8 @@ struct SettingsAdvisorTests {
   }
 
   /// Every id `SettingsAdvisor.candidates` can append. There is no static list on the type:
-  /// blockers (`privacy.save_usage_data`, the two permissions), the five feature rows
-  /// (`mcpFeatureOrder`), the three `modelIDs`, and `writing_style.enabled`.
+  /// blockers (`privacy.save_usage_data`, the two permissions), the two prompt sections,
+  /// the five feature rows (`mcpFeatureOrder`), the three `modelIDs`, and `writing_style.enabled`.
   /// `recent_interactions` is MCP `not_yet_enabled` only and names two controls, so it stays nil.
   @Test("Every finding the advisor can emit points at the tab that shows that setting")
   func findingSettingsTabs() {
@@ -357,13 +363,110 @@ struct SettingsAdvisorTests {
       "dictate_prompt.screenshot_context": .speechToPrompt,
       "general.launch_at_login": .general,
       "dictation.transcription_model": .speechToText,
+      "prompt.dictation": .speechToText,
       "chat.model": .chat,
       "dictate_prompt.model": .speechToPrompt,
+      "prompt.dictate_prompt": .speechToPrompt,
       "writing_style.enabled": .speechToPrompt,
     ]
     for (id, tab) in tabs {
       #expect(SettingsAdvisor.settingsTab(forFindingID: id) == tab, "\(id)")
     }
     #expect(SettingsAdvisor.settingsTab(forFindingID: "recent_interactions") == nil)
+  }
+
+  // MARK: - Prompt-section findings
+
+  private let legacyLookingAdditions = """
+  You are a text editing assistant.
+
+  Task:
+  Rewrite the selected text.
+
+  Behavioral rules:
+  Be brief.
+  """
+
+  @Test("Additions written as a whole prompt are a recommended dictate_prompt finding")
+  func promptFindingForLegacyLookingAdditions() {
+    let f = Fixture()
+    f.setAllGood()
+    f.defaults.set(false, forKey: UserDefaultsKeys.autoPasteAfterDictation)
+    f.promptSections[.promptModeAdditions] = (legacyLookingAdditions, false)
+    let found = f.findings()
+    let prompt = found.first { $0.id == "prompt.dictate_prompt" }
+    #expect(prompt?.priority == .recommended)
+    #expect(prompt?.recommended == "Cleaned additions")
+    #expect(prompt?.benefit.contains("Written like a whole prompt") == true)
+    #expect(prompt?.current == SettingsAdvisor.promptStateLabel(text: legacyLookingAdditions, legacyActive: false))
+    #expect(prompt?.current == SettingsAdvisor.currentLabel(
+      forFindingID: "prompt.dictate_prompt", catalog: [], promptSection: f.deps.promptSectionSnapshot))
+    #expect(prompt?.fix == .userAction(
+      where: "update_app_instructions section=dictate_prompt: read it, compare with built_in_instructions, propose a cleaned version"))
+    let promptAt = found.firstIndex { $0.id == "prompt.dictate_prompt" }
+    let pasteAt = found.firstIndex { $0.id == "clipboard.auto_paste" }
+    #expect(promptAt != nil && pasteAt != nil && promptAt! < pasteAt!)
+    #expect(!found.contains { $0.id == "prompt.dictation" })
+  }
+
+  @Test("Short additions that are only the user's own preference raise no prompt finding")
+  func cleanAdditionsRaiseNoPromptFinding() {
+    let f = Fixture()
+    f.setAllGood()
+    let clean = "- Use dashes for lists."
+    f.promptSections[.dictationAdditions] = (clean, false)
+    f.promptSections[.promptModeAdditions] = (clean, false)
+    #expect(!f.ids().contains("prompt.dictation"))
+    #expect(!f.ids().contains("prompt.dictate_prompt"))
+  }
+
+  @Test("An active legacy full prompt for dictation is a prompt.dictation finding")
+  func legacyFullPromptFinding() {
+    let f = Fixture()
+    f.setAllGood()
+    f.promptSections[.dictationAdditions] = ("- Use dashes for lists.", true)
+    let prompt = f.findings().first { $0.id == "prompt.dictation" }
+    #expect(prompt?.priority == .recommended)
+    #expect(prompt?.benefit.contains("full custom prompt") == true)
+    #expect(prompt?.current.hasSuffix(" legacy=1") == true)
+    #expect(prompt?.fix == .userAction(
+      where: "update_app_instructions section=dictation: read it, compare with built_in_instructions, propose a cleaned version"))
+  }
+
+  @Test("Dismissing a prompt finding hides it until the additions text changes")
+  func promptFindingDismissalFollowsText() {
+    let f = Fixture()
+    f.setAllGood()
+    f.promptSections[.promptModeAdditions] = (legacyLookingAdditions, false)
+    #expect(f.ids().contains("prompt.dictate_prompt"))
+    let label = SettingsAdvisor.currentLabel(
+      forFindingID: "prompt.dictate_prompt", catalog: f.catalog,
+      promptSection: f.deps.promptSectionSnapshot)
+    let expected = SettingsAdvisor.promptStateLabel(text: legacyLookingAdditions, legacyActive: false)
+    #expect(label == expected)
+    #expect(expected.hasPrefix("len=\(legacyLookingAdditions.count) h="))
+    #expect(expected.hasSuffix(" legacy=0"))
+    #expect(SettingsAdvisor.promptStateLabel(text: "", legacyActive: false) == "len=0 h=cbf29ce484222325 legacy=0")
+    #expect(SettingsAdvisor.promptStateLabel(text: "a", legacyActive: false) == "len=1 h=af63dc4c8601ec8c legacy=0")
+    let dismissed = AppSettingsChatTool.execute(
+      args: ["action": "dismiss", "ids": ["prompt.dictate_prompt"]],
+      catalog: f.catalog, deps: f.deps, suppressions: f.suppressions)
+    #expect(dismissed["status"] as? String == "dismissed")
+    #expect((dismissed["ids"] as? [String]) == ["prompt.dictate_prompt"])
+    #expect(!f.ids().contains("prompt.dictate_prompt"))
+    f.promptSections[.promptModeAdditions] = (legacyLookingAdditions + "\nPrefer short sentences.", false)
+    #expect(f.ids().contains("prompt.dictate_prompt"))
+  }
+
+  @Test("A read of dictate_prompt includes the built-in instructions; a chat read does not")
+  func readResultBuiltInInstructions() {
+    let dictate = ChatToolRegistry.instructionsReadResult(
+      section: .promptModeAdditions, sectionKey: "dictate_prompt", current: "- Use dashes for lists.")
+    #expect(dictate["built_in_instructions"] as? String == AppConstants.defaultPromptModeSystemPrompt)
+    #expect(dictate["built_in_note"] as? String == SystemPromptSectionGuide.builtInNote)
+    let chat = ChatToolRegistry.instructionsReadResult(
+      section: .chat, sectionKey: "chat", current: "Be helpful.")
+    #expect(chat["built_in_instructions"] == nil)
+    #expect(chat["built_in_note"] == nil)
   }
 }

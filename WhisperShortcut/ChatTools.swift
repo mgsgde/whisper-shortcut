@@ -364,6 +364,9 @@ enum ChatToolRegistry {
       "ok": true, "section": sectionKey, "instructions": current,
       "purpose": SystemPromptSectionGuide.purpose(for: section),
     ]
+    for (key, value) in SystemPromptSectionGuide.builtInPayload(for: section) {
+      result[key] = value
+    }
     if let legacy = SystemPromptsStore.shared.legacyFullPrompt(for: section) {
       result["legacy_full_prompt"] = legacy
     }
