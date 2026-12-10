@@ -1,16 +1,16 @@
-## Microphone
-- The microphone choice is now always shown in Settings > Dictate > Microphone, even with only one input. A line explains that a headset or dictation microphone appears there once you plug it in.
-- New "Microphone" submenu in the menu bar menu (Dictation only): the system default comes first, then your connected microphones, with a check mark on the active one. A choice that is currently unplugged is listed as "(not connected)".
+## Meeting Chat
+- New "What do I say?" button first in the meeting strip while this chat's meeting is recording. A bare "?" in the composer does the same. You get at most 5 lines in the meeting's language: something to say now, one question, and what is still open (or the next step with a date). The answer is quick because no tools are used.
 
-## Dictate Prompt
-- Dictate Prompt no longer shows bulleted planning notes or an earlier draft in its reply when Gemini answers with both. Only the final text is kept.
-- The read-only tools for Dictate Prompt have been removed. Every request now takes the standard single-request path.
+## Menu Bar
+- New "Improve Setup…" row in the menu bar menu opens /improve. A dot appears when there is something concrete to improve.
 
-## Settings and Welcome Tour
-- The Mode caption in the Dictate tab now explains what each mode does instead of repeating the shortcuts.
-- The last step of the welcome tour points to "Add Selection to Glossary" in the menu bar menu (direct-download version). The App Store version keeps the path through Settings.
+## /improve
+- The settings review now flags problems in the prompt sections itself, such as a duplicated legacy prompt in the Dictate Prompt additions or an active legacy full prompt in Dictation. Before, they only showed up if the model happened to read the section.
+- Reading either additions section now includes the built-in instructions to compare against.
+- Findings about prompts now get their own card, and existing German titles are kept.
+- Non-empty additions that are read without a finding are handled correctly, and German edit phrases read more naturally.
 
 ## Installation
 Download the DMG from the [releases page](https://github.com/mgsgde/whisper-shortcut/releases), open it, and drag WhisperShortcut to your Applications folder.
 
-**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.18...v9.19
+**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.19...v9.20

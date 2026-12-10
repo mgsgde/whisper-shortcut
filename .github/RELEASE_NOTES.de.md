@@ -1,16 +1,16 @@
-## Mikrofon
-- Die Mikrofonauswahl wird in Einstellungen > Dictate > Mikrofon jetzt immer angezeigt, auch wenn nur ein Eingang vorhanden ist. Ein Hinweis erklärt, dass ein Headset oder Diktiermikrofon dort erscheint, sobald Sie es anschließen.
-- Neues Untermenü „Mikrofon“ im Menüleistenmenü (nur beim Diktieren): Zuerst steht der Systemstandard, danach Ihre angeschlossenen Mikrofone, das aktive mit einem Häkchen. Eine Auswahl, die gerade nicht angeschlossen ist, steht als „(nicht verbunden)“ in der Liste.
+## Meeting-Chat
+- Neue Schaltfläche „Was sage ich?“ ganz vorn in der Meeting-Leiste, solange das Meeting dieses Chats aufgenommen wird. Ein einzelnes „?“ im Eingabefeld bewirkt dasselbe. Sie erhalten höchstens 5 Zeilen in der Sprache des Meetings: etwas, das Sie jetzt sagen können, eine Frage und was noch offen ist (oder den nächsten Schritt mit Datum). Die Antwort kommt schnell, weil keine Werkzeuge verwendet werden.
 
-## Dictate Prompt
-- Dictate Prompt zeigt in der Antwort keine Planungsstichpunkte und keinen früheren Entwurf mehr an, wenn Gemini beides liefert. Nur der letzte Text bleibt erhalten.
-- Die Nur-Lese-Werkzeuge von Dictate Prompt wurden entfernt. Jede Anfrage läuft jetzt über den normalen Einzelanfrage-Weg.
+## Menüleiste
+- Neue Zeile „Setup verbessern …“ im Menüleistenmenü öffnet /improve. Ein Punkt erscheint, wenn es etwas Konkretes zu verbessern gibt.
 
-## Einstellungen und Einführungstour
-- Die Beschreibung des Modus im Dictate-Tab erklärt jetzt, was jeder Modus bewirkt, statt die Tastenkürzel zu wiederholen.
-- Der letzte Schritt der Einführungstour verweist auf „Auswahl zum Glossar hinzufügen“ im Menüleistenmenü (Version zum direkten Download). Die App-Store-Version behält den Weg über die Einstellungen.
+## /improve
+- Die Einstellungsprüfung meldet Probleme in den Prompt-Abschnitten jetzt selbst, etwa einen doppelten alten Prompt in den Ergänzungen von Dictate Prompt oder einen aktiven alten Gesamtprompt beim Diktieren. Zuvor tauchten sie nur auf, wenn das Modell den Abschnitt zufällig las.
+- Beim Lesen eines der beiden Ergänzungsabschnitte werden jetzt auch die eingebauten Anweisungen zum Vergleich mitgeliefert.
+- Befunde zu Prompts erhalten eine eigene Karte, und vorhandene deutsche Titel bleiben erhalten.
+- Nicht leere Ergänzungen, die ohne Befund gelesen werden, werden korrekt behandelt, und deutsche Änderungsformulierungen klingen natürlicher.
 
 ## Installation
 Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner „Programme".
 
-**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.18...v9.19
+**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.19...v9.20
