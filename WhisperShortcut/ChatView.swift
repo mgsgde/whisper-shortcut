@@ -2054,6 +2054,35 @@ class ChatViewModel: ObservableObject {
     return (String(content[..<range.lowerBound]), String(content[range.upperBound...]))
   }
 
+  /// Built-in live-meeting help: what to say next, one question, and what is still open. The one
+  /// thing worth asking in the middle of a conversation, so it gets a button and the bare "?"
+  /// shortcut instead of a typed request (Magnus's own meeting habit, 25 uses vs. near zero for
+  /// every other live command, 2026-12-10).
+  static let whatToSayCommandName = "what-to-say"
+  static let whatToSayPrompt = """
+    Help me respond right now in this live meeting. Base it on the latest part of the transcript \
+    and the meeting notes only. Do not call any tools: every second counts. If nothing has been \
+    said yet, say so in one line. Otherwise reply in at most 5 short lines, no introduction, in the language the meeting is held in \
+    (line labels too):
+    Say: 1 to 2 sentences I can say right away in response to the other person's last question or \
+    statement. If it was an objection or a doubt, answer it calmly.
+    Ask: one good question for this moment.
+    Next: what is still open. If time is running short or everything is settled, one sentence \
+    that fixes the next step with a concrete date instead.
+    Leave out a line when it adds nothing.
+    """
+
+  /// Only during the live meeting this chat belongs to: after it ends there is nothing to say.
+  var canAskWhatToSay: Bool { isCurrentSessionTheActiveMeeting }
+
+  func askWhatToSay(via: String) {
+    guard canAskWhatToSay, !isSending else { return }
+    DebugLogger.log("MEETING-CHAT: what-to-say (via \(via))")
+    Task {
+      await sendComposed(finalContent: Self.whatToSayPrompt, attachedParts: [], commandName: Self.whatToSayCommandName)
+    }
+  }
+
   /// Sends a user command's text as a normal user turn. `meeting`-scoped commands need a meeting chat.
   func runUserCommand(_ command: UserCommand, arguments: String = "", via: String) {
     if command.scope == .meeting && !isCurrentSessionMeeting {
@@ -5418,6 +5447,15 @@ struct ChatInputAreaView: View {
     let output = composer.serialize()
     let typed = output.typedText
     let lower = typed.lowercased()
+    // A bare "?" in the live meeting is the "What do I say?" button: no time to phrase a question.
+    if viewModel.canAskWhatToSay, output.attachedParts.isEmpty,
+      typed.trimmingCharacters(in: .whitespacesAndNewlines) == "?"
+    {
+      guard viewModel.validateCredential(for: viewModel.currentChatModel) else { return }
+      composer.clearAll()
+      viewModel.askWhatToSay(via: "question-mark")
+      return
+    }
     // A user command takes free text after its name ("/report focus on the back pain"), so like
     // an argument command the whole line is the command.
     let firstWord = lower.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? lower
@@ -5559,9 +5597,29 @@ struct ChatInputAreaView: View {
     if viewModel.isCurrentSessionMeeting {
       VStack(alignment: .leading, spacing: 6) {
         let commands = viewModel.meetingUserCommands
-        if !commands.isEmpty {
+        if !commands.isEmpty || viewModel.canAskWhatToSay {
           ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+              if viewModel.canAskWhatToSay {
+                Button(action: { viewModel.askWhatToSay(via: "button") }) {
+                  HStack(spacing: 4) {
+                    Image(systemName: "text.bubble")
+                      .font(.system(size: 10, weight: .semibold))
+                    Text("What do I say?")
+                      .font(.system(size: 11, weight: .semibold))
+                  }
+                  .foregroundColor(.white)
+                  .padding(.horizontal, 10)
+                  .padding(.vertical, 4)
+                  .background(Capsule().fill(Color.accentColor))
+                  .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Something to say right now, one question, and what is still open. Shortcut: type ? and press Return."))
+                .disabled(viewModel.isSending)
+                .opacity(viewModel.isSending ? 0.5 : 1)
+                .pointerCursorOnHover()
+              }
               ForEach(commands) { command in
                 Button(action: { viewModel.runUserCommand(command, via: "button") }) {
                   Text(command.label)
@@ -6989,17 +7047,24 @@ private struct MessageBubbleView: View {
     let parts = ChatViewModel.splitUserCommandContent(message.content)
     let label = UserCommandStore.shared.command(named: name)?.label
     return VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        Image(systemName: "command")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundColor(.accentColor)
-        Text("/" + name)
-          .font(.system(size: 13, weight: .medium, design: .monospaced))
+      if name == ChatViewModel.whatToSayCommandName {
+        // Built-in, not a typeable slash command: show what was asked, not "/what-to-say".
+        Label("What do I say?", systemImage: "text.bubble")
+          .font(.system(size: 13, weight: .medium))
           .foregroundColor(ChatTheme.primaryText)
-        if let label {
-          Text(label)
-            .font(.system(size: 12))
-            .foregroundColor(ChatTheme.secondaryText)
+      } else {
+        HStack(spacing: 6) {
+          Image(systemName: "command")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(.accentColor)
+          Text("/" + name)
+            .font(.system(size: 13, weight: .medium, design: .monospaced))
+            .foregroundColor(ChatTheme.primaryText)
+          if let label {
+            Text(label)
+              .font(.system(size: 12))
+              .foregroundColor(ChatTheme.secondaryText)
+          }
         }
       }
       if let arguments = parts.arguments, !arguments.isEmpty {
