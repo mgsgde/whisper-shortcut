@@ -130,6 +130,7 @@ struct SettingsSlotRoundTripTests {
     data.chatFontDesign = .serif
     data.chatFollowNewContent = !SettingsDefaults.chatFollowNewContent
     data.liveMeetingChunkInterval = .thirtySeconds
+    data.liveMeetingRecognizeSpeakers = false
     data.liveMeetingSafeguardDuration = .twoHours
     data.selectedTranscriptionModelForMeetings = .gemini35Transcribe
     data.selectedMeetingSummaryModel = .grok43
