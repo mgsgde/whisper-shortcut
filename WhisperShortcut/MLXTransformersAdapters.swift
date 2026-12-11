@@ -3,7 +3,7 @@ import Hub
 import MLXLMCommon
 import Tokenizers
 
-/// Adapts Hugging Face `HubApi` (swift-transformers 1.1.9) to mlx-swift-lm's `Downloader`.
+/// Adapts Hugging Face `HubApi` (swift-transformers 1.4.0) to mlx-swift-lm's `Downloader`.
 ///
 /// mlx-swift-lm 3.x no longer depends on swift-transformers; the mapping is the documented
 /// "few properties and methods" path, written against the version WhisperKit already resolved.

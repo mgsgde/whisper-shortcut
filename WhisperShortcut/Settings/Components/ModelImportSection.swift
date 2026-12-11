@@ -251,6 +251,7 @@ struct ModelImportSection: View {
     case .whisper(let type): ModelManager.shared.setImporting(type, importing)
     case .mlx(let type): LocalLLMModelManager.shared.setImporting(type, importing)
     case .qwen3(let type): Qwen3ModelManager.shared.setImporting(type, importing)
+    case .cohere(let type): CohereModelManager.shared.setImporting(type, importing)
     }
   }
 }

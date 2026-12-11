@@ -37,11 +37,12 @@ struct ModelImportPlan: Identifiable {
     case whisper(OfflineModelType)
     case mlx(LocalLLMModelType)
     case qwen3(Qwen3ModelType)
+    case cohere(CohereModelType)
 
     /// Which call site may offer this plan — each Settings section only imports its own family.
     var group: ModelImportGroup {
       switch self {
-      case .whisper: return .speechToText
+      case .whisper, .cohere: return .speechToText
       case .mlx: return .chat
       case .qwen3(let type): return type == .asr ? .speechToText : .readAloud
       }
@@ -85,8 +86,9 @@ struct ModelImportPlan: Identifiable {
   }
 }
 
-/// Which Settings section may offer a plan — Speech to Text imports Whisper and Qwen3-ASR, the
-/// chat/offline-LLM sections import MLX chat models, Read Aloud imports Qwen3 TTS.
+/// Which Settings section may offer a plan — Speech to Text imports Whisper, Qwen3-ASR and
+/// Cohere Transcribe, the chat/offline-LLM sections import MLX chat models, Read Aloud imports
+/// Qwen3 TTS.
 enum ModelImportGroup {
   case speechToText
   case chat
@@ -101,12 +103,14 @@ struct ModelImportRoots {
   let whisper: URL
   let mlxHub: URL
   let qwen3: URL
+  let cohere: URL
 
   static var live: ModelImportRoots {
     ModelImportRoots(
       whisper: ModelManager.shared.rootDirectory,
       mlxHub: MLXModelPaths.hubDirectory,
-      qwen3: Qwen3ModelManager.shared.rootDirectory)
+      qwen3: Qwen3ModelManager.shared.rootDirectory,
+      cohere: CohereModelManager.shared.rootDirectory)
   }
 }
 
@@ -169,6 +173,10 @@ struct ModelImportPreconditions {
       return ModelImportPreconditions(
         isDownloading: Qwen3ModelManager.shared.downloadingModels.contains(type),
         isModelAvailable: Qwen3ModelManager.shared.isModelAvailable(type))
+    case .cohere(let type):
+      return ModelImportPreconditions(
+        isDownloading: CohereModelManager.shared.downloadingModels.contains(type),
+        isModelAvailable: CohereModelManager.shared.isModelAvailable(type))
     }
   }
 }
@@ -295,6 +303,11 @@ enum ModelImporter {
         for: type.huggingFaceID, under: live.qwen3)
       guard !isComplete(at: destination, family: .qwen3(type)) else { return nil }
       return withMoveOption(qwen3Plan(for: type, in: roots, destination: destination))
+    case let type as CohereModelType:
+      let destination = HubSnapshotLayout.importDestination(
+        for: type.huggingFaceID, under: live.cohere)
+      guard !isComplete(at: destination, family: .cohere(type)) else { return nil }
+      return withMoveOption(coherePlan(for: type, in: roots, destination: destination))
     default:
       return nil
     }
@@ -469,6 +482,14 @@ enum ModelImporter {
         plans.append(plan)
       }
     }
+    for type in CohereModelType.allCases where type.isOfferable {
+      let destination = HubSnapshotLayout.importDestination(
+        for: type.huggingFaceID, under: importRoots.cohere)
+      guard !isComplete(at: destination, family: .cohere(type)) else { continue }
+      if let plan = coherePlan(for: type, in: searchedRoots, destination: destination) {
+        plans.append(plan)
+      }
+    }
     return plans
   }
 
@@ -507,6 +528,8 @@ enum ModelImporter {
       return MLXModelPaths.layout.hasRequiredFiles(at: directory)
     case .qwen3:
       return Qwen3ModelManager.shared.layout.hasRequiredFiles(at: directory)
+    case .cohere:
+      return CohereModelManager.shared.layout.hasRequiredFiles(at: directory)
     }
   }
 
@@ -598,6 +621,18 @@ enum ModelImporter {
     else { return nil }
     return plan(
       family: .qwen3(type), displayName: type.displayName, source: source, destination: destination)
+  }
+
+  /// A Cohere checkpoint in the user's folder, or nil. Only offered models are searched.
+  private static func coherePlan(
+    for type: CohereModelType, in roots: [URL], destination: URL
+  ) -> ModelImportPlan? {
+    guard let source = hubSource(
+      for: type.huggingFaceID, in: roots,
+      hasRequiredFiles: CohereModelManager.shared.layout.hasRequiredFiles)
+    else { return nil }
+    return plan(
+      family: .cohere(type), displayName: type.displayName, source: source, destination: destination)
   }
 
   /// The folder holding a Hub repo's files: a cache snapshot, or a plain `<org>/<repo>` checkout.

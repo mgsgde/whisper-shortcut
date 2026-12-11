@@ -1723,6 +1723,28 @@ enum WhisperLanguage: String, CaseIterable {
     case .nl, .pl, .tr, .sv, .da, .no, .fi, .cs, .hu, .ro, .el, .ar, .hi: return nil
     }
   }
+
+  /// Cohere Transcribe 2's language code. The model accepts `ar de el en es fr it ja ko nl pl
+  /// pt vi zh`, or `auto`. Anything this app can set that is not in that list (Russian, Turkish,
+  /// the Nordic languages, …) and "auto" itself become `auto`.
+  var cohereLanguageCode: String {
+    switch self {
+    case .ar: return "ar"
+    case .de: return "de"
+    case .el: return "el"
+    case .en: return "en"
+    case .es: return "es"
+    case .fr: return "fr"
+    case .it: return "it"
+    case .ja: return "ja"
+    case .ko: return "ko"
+    case .nl: return "nl"
+    case .pl: return "pl"
+    case .pt: return "pt"
+    case .zh: return "zh"
+    case .auto, .ru, .tr, .sv, .da, .no, .fi, .cs, .hu, .ro, .hi: return "auto"
+    }
+  }
 }
 
 // MARK: - Settings Scroll Anchors

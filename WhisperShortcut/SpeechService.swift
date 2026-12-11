@@ -908,6 +908,43 @@ class SpeechService {
         return result
       }
 
+      // Cohere Transcribe 2 is on-device but not a WhisperKit/Parakeet engine. Same contract
+      // as Qwen3-ASR above: download and load on demand, then return the raw transcript.
+      // Spoken punctuation, the glossary-echo strip and rejected-spelling correction run on
+      // the shared path in `transcribe` and `OfflineTranscriptFinisher`, because this model
+      // is `isOffline`.
+      if let cohereType = model.cohereModelType {
+        try validateAudioFileFormat(at: audioURL)
+        try Task.checkCancellation()
+
+        let showsLoadingUI = reportsProgress
+        defer {
+          if showsLoadingUI {
+            Task { @MainActor in PopupNotificationWindow.dismissProcessing() }
+          }
+        }
+        if !CohereModelManager.shared.isModelAvailable(cohereType) {
+          try await CohereModelManager.shared.ensureReady(cohereType) { status in
+            guard showsLoadingUI else { return }
+            PopupNotificationWindow.showOrUpdateProcessing(verbatim: status, title: "Offline Dictation")
+          }
+        }
+        try Task.checkCancellation()
+
+        let savedLanguageString = UserDefaults.standard.string(forKey: UserDefaultsKeys.whisperLanguage)
+        let savedLanguage = WhisperLanguage(rawValue: savedLanguageString ?? WhisperLanguage.auto.rawValue) ?? WhisperLanguage.auto
+        let result = try await CohereTranscribeService.shared.transcribe(
+          audioURL: audioURL, type: cohereType, language: savedLanguage.cohereLanguageCode)
+        noteRequestTrace(
+          rawOutput: result,
+          audioDurationSeconds: getAudioDuration(url: audioURL),
+          prompt: nil)
+        let elapsedTime = CFAbsoluteTimeGetCurrent() - startTime
+        DebugLogger.logSpeech(
+          "SPEED: Cohere transcription (\(cohereType.rawValue)) completed in \(String(format: "%.3f", elapsedTime))s (\(String(format: "%.0f", elapsedTime * 1000))ms)")
+        return result
+      }
+
       // For offline models, use LocalSpeechService
       guard let offlineModelType = model.offlineModelType else {
         throw TranscriptionError.networkError(String(localized: "Invalid offline model type"))
