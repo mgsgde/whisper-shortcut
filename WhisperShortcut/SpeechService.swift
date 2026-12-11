@@ -48,10 +48,11 @@ class SpeechService {
   private var recentEchoStrips: [(date: Date, tail: String)] = []
   private let echoStripsLock = NSLock()
 
-  /// False for offline Parakeet and Gemini 3.5 Transcribe: neither is sent a prompt it could echo.
+  /// False for offline Parakeet, Gemini 3.5 Transcribe, and Cohere: none is sent a prompt it could echo.
   static func canEchoGlossary(_ model: TranscriptionModel) -> Bool {
     model != .gemini35Transcribe
       && !(model.isOffline && model.offlineModelType?.engine == .parakeet)
+      && model.cohereModelType == nil
   }
 
   /// The strip only ever removes a suffix, so the removed tail is what `original` has beyond

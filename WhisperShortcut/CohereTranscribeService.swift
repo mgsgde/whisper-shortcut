@@ -95,8 +95,8 @@ actor CohereTranscribeModelLoader {
     guard audio.size > 0 else { throw CohereTranscribeError.emptyAudio }
 
     let seconds = Double(audio.size) / Double(max(sampleRate, 1))
-    // `maxTokens` caps each chunk. A long dictation needs a cap that grows with the audio,
-    // or the decode stops early.
+    // The library cuts audio into pieces of at most 35 s and applies `maxTokens` to each
+    // piece. The cap is a per-piece safety margin, not something long audio needs in order to finish.
     let maxTokens = max(1024, Int((seconds * 12).rounded(.up)))
     let parameters = STTGenerateParameters(maxTokens: maxTokens, temperature: 0, language: language)
     let options = CohereTranscribe2Options(transcriptMode: .clean, wordTimestamps: false)

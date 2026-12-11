@@ -366,7 +366,7 @@ enum TranscriptionModel: String, CaseIterable {
     case .qwen3ASR:
       return String(localized: "Alibaba's Qwen3 ASR 1.7B • 11 languages incl. German, Chinese, Japanese, Korean • ~2.5GB • Offline")
     case .cohereTranscribe2:
-      return String(localized: "Cohere Transcribe 2 • 14 languages incl. German • Strong on medical terms • ~2.3GB • Offline")
+      return String(localized: "Cohere Transcribe 2 • 14 languages incl. German • Strong on medical terms • ~2.6GB • Offline")
     case .cohereTranscribe2Nano:
       return String(localized: "Cohere Transcribe 2 Nano • 14 languages incl. German • Strong on medical terms, faster • Offline")
     case .openAIGPTTranscribe:

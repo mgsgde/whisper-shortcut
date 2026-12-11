@@ -33,10 +33,10 @@ enum CohereModelType: String, CaseIterable, DownloadableModel {
     }
   }
 
-  /// 8-bit weights: the 2B checkpoint is about 2.3 GB; Nano (450M) is about 0.5 GB.
+  /// 8-bit weights: the 2B checkpoint is about 2.6 GB; Nano (450M) is about 0.5 GB.
   var estimatedSizeMB: Int {
     switch self {
-    case .transcribe2: return 2300
+    case .transcribe2: return 2570
     case .nano: return 500
     }
   }
@@ -139,7 +139,7 @@ final class CohereModelManager: ModelStore<CohereModelType> {
   override func fetch(
     _ type: CohereModelType, onProgress: @escaping (Double) -> Void
   ) async throws {
-    let downloader = TransformersHubDownloader(api: HubApi(downloadBase: rootDirectory))
+    let downloader = TransformersHubDownloader(api: HubApi(downloadBase: rootDirectory, cache: nil))
     let filePatterns = ["*.safetensors", "*.json", "*.txt", "*.jinja", "*.model"]
     _ = try await downloader.download(
       id: type.huggingFaceID,

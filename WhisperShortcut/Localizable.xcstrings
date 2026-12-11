@@ -25651,12 +25651,12 @@
         }
       }
     },
-    "Cohere Transcribe 2 • 14 languages incl. German • Strong on medical terms • ~2.3GB • Offline" : {
+    "Cohere Transcribe 2 • 14 languages incl. German • Strong on medical terms • ~2.6GB • Offline" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cohere Transcribe 2 • 14 Sprachen, u. a. Deutsch • Stark bei medizinischen Fachbegriffen • ~2,3 GB • Offline"
+            "value" : "Cohere Transcribe 2 • 14 Sprachen, u. a. Deutsch • Stark bei medizinischen Fachbegriffen • ~2,6 GB • Offline"
           }
         }
       }
