@@ -53,6 +53,20 @@ struct MeetingsSettingsTab: View {
       .buttonStyle(.bordered)
       .help("Open transcripts folder in Finder")
       .pointerCursorOnHover()
+
+      Toggle(isOn: $viewModel.data.meetingCallDetectionEnabled) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Offer to transcribe when a call starts")
+            .font(.callout)
+          Text("When Zoom, Teams, Webex, FaceTime, Slack, Discord or a browser starts using the microphone, a small hint offers to start Live Meeting.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .toggleStyle(.switch)
+      .onChange(of: viewModel.data.meetingCallDetectionEnabled) { _ in
+        Task { await viewModel.saveSettings() }
+      }
     }
   }
 

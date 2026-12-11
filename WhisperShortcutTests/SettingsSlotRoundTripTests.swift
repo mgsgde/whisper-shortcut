@@ -61,6 +61,7 @@ struct SettingsSlotRoundTripTests {
     UserDefaultsKeys.liveMeetingSafeguardDurationSeconds,
     UserDefaultsKeys.selectedTranscriptionModelForMeetings,
     UserDefaultsKeys.selectedMeetingSummaryModel,
+    UserDefaultsKeys.meetingCallDetectionEnabled,
   ]
 
   /// Runs `body` with the real UserDefaults restored afterwards — these tests write to
@@ -131,6 +132,7 @@ struct SettingsSlotRoundTripTests {
     data.liveMeetingSafeguardDuration = .twoHours
     data.selectedTranscriptionModelForMeetings = .gemini35Transcribe
     data.selectedMeetingSummaryModel = .grok43
+    data.meetingCallDetectionEnabled = !SettingsDefaults.meetingCallDetectionEnabled
     return data
   }
 

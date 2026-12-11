@@ -217,6 +217,8 @@ enum UserDefaultsKeys {
   static let liveMeetingSafeguardDurationSeconds = "liveMeetingSafeguardDurationSeconds"
   static let selectedTranscriptionModelForMeetings = "selectedTranscriptionModelForMeetings"
   static let selectedMeetingSummaryModel = "selectedMeetingSummaryModel"
+  /// Offer to start Live Meeting when a call app uses the microphone. On unless the user turns it off.
+  static let meetingCallDetectionEnabled = "meetingCallDetectionEnabled"
 
   // MARK: - Offline Mode
   /// Device-local-only operation: on-device models only, no cloud request, no usage log on

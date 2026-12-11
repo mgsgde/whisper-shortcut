@@ -1907,6 +1907,16 @@ enum DictationPreferences {
   }
 }
 
+// MARK: - Meeting Preferences (UserDefaults Accessors)
+enum MeetingPreferences {
+  /// Whether a call app using the microphone offers to start Live Meeting. On by default.
+  static var meetingCallDetectionEnabled: Bool {
+    UserDefaults.standard.bool(
+      forKey: UserDefaultsKeys.meetingCallDetectionEnabled,
+      default: SettingsDefaults.meetingCallDetectionEnabled)
+  }
+}
+
 // MARK: - Read Aloud Preferences (UserDefaults Accessors)
 /// Centralized read accessors for Read Aloud preferences so MenuBarController, SpeechService,
 /// and SettingsViewModel don't each have to coalesce-with-default the same UserDefaults keys.
@@ -2597,6 +2607,8 @@ struct SettingsDefaults {
   static let liveMeetingChunkInterval = LiveMeetingChunkInterval.sixtySeconds
   static let liveMeetingSafeguardDuration = MeetingSafeguardDuration.ninetyMinutes
   static let selectedMeetingSummaryModel = PromptModel.gemini35FlashLite
+  /// On by default: the hint only appears after a call has used the mic, and dismissing it is enough.
+  static let meetingCallDetectionEnabled = true
 
   /// The Writing Style model (the key is named after Smart Improvement, which used it until
   /// 2026-11-02). It drafts a profile every ~20 new messages, so its per-run cost barely
@@ -2806,6 +2818,8 @@ struct SettingsData: Equatable {
   var liveMeetingSafeguardDuration: MeetingSafeguardDuration = SettingsDefaults.liveMeetingSafeguardDuration
   var selectedTranscriptionModelForMeetings: TranscriptionModel = SettingsDefaults.selectedTranscriptionModel
   var selectedMeetingSummaryModel: PromptModel = SettingsDefaults.selectedMeetingSummaryModel
+  /// Offer Live Meeting when a call app starts using the microphone.
+  var meetingCallDetectionEnabled: Bool = SettingsDefaults.meetingCallDetectionEnabled
 
   // MARK: - UI State
   var errorMessage: String = SettingsDefaults.errorMessage
