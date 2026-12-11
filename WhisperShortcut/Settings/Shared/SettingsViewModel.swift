@@ -291,6 +291,9 @@ class SettingsViewModel: ObservableObject {
             load: { PromptModel.loadChatSlotModel(forKey: UserDefaultsKeys.selectedMeetingSummaryModel,
                                                   default: SettingsDefaults.selectedMeetingSummaryModel) },
             save: { UserDefaults.standard.set($0.rawValue, forKey: UserDefaultsKeys.selectedMeetingSummaryModel) }),
+    .bool(\.meetingCallDetectionEnabled,
+          key: UserDefaultsKeys.meetingCallDetectionEnabled,
+          default: SettingsDefaults.meetingCallDetectionEnabled),
   ]
 
   // MARK: - Data Loading

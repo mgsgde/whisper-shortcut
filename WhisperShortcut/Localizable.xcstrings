@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Anruf"
+          }
+        }
+      }
+    },
+    "%@ call detected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Anruf erkannt"
+          }
+        }
+      }
+    },
+    "Transcribe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitschreiben"
+          }
+        }
+      }
+    },
+    "Start Live Meeting transcription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Meeting-Mitschrift starten"
+          }
+        }
+      }
+    },
+    "Not for this call" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht für diesen Anruf"
+          }
+        }
+      }
+    },
+    "Offer to transcribe when a call starts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitschreiben anbieten, wenn ein Anruf beginnt"
+          }
+        }
+      }
+    },
+    "When Zoom, Teams, Webex, FaceTime, Slack, Discord or a browser starts using the microphone, a small hint offers to start Live Meeting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Zoom, Teams, Webex, FaceTime, Slack, Discord oder ein Browser das Mikrofon nutzt, bietet ein kleiner Hinweis an, Live Meeting zu starten."
+          }
+        }
+      }
+    },
     "What do I say?" : {
       "localizations" : {
         "de" : {

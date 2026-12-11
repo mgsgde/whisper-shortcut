@@ -390,6 +390,23 @@ class MenuBarController: NSObject {
     appState.recordingMode == .liveMeeting || liveMeeting.isRecording
   }
 
+  /// Offers Live Meeting when a call app holds the microphone. A sidecar detects too, so the
+  /// hint can be tried without touching the user's instance. The controller is not itself on the
+  /// main actor; the monitor is, and it is only created from the main thread.
+  private lazy var meetingCallMonitor: MeetingCallMonitor = MainActor.assumeIsolated {
+    MeetingCallMonitor(
+      isSuppressed: { [weak self] in
+        guard let self else { return true }
+        // `isEnabled`, not `blocks`: that logs, and this runs every tick.
+        return self.isLiveMeetingActive || self.appState != .idle || DictationOnlyMode.isEnabled
+      },
+      onDetect: { @MainActor [weak self] name in
+        MeetingCallHint.show(appName: name) { [weak self] in
+          self?.startNewLiveMeeting()
+        }
+      })
+  }
+
   /// True between the stop request and the session actually finishing: the recorder has stopped but
   /// the last chunk is still being transcribed. `appState` is still `.recording(.liveMeeting)` in that
   /// window (the session owns when the meeting is over), so this is what keeps the menu bar honest.
@@ -1274,6 +1291,8 @@ class MenuBarController: NSObject {
     LiveMeetingTranscriptStore.shared.pendingAudioFlush = { [weak self] in
       await self?.liveMeeting.flushPendingAudio()
     }
+
+    MainActor.assumeIsolated { meetingCallMonitor.start() }
   }
 
   @objc private func onboardingStatusDidChange() {
@@ -2690,6 +2709,7 @@ class MenuBarController: NSObject {
 
     guard liveMeeting.start(resuming: resuming) else { return }
     appState = .recording(.liveMeeting)
+    MainActor.assumeIsolated { MeetingCallHint.dismiss() }
 
     ChatWindowManager.shared.show(suppressFocusLossClose: true)
     // `show()` posts the visibility change, but the session had no recorder yet when it fired.
