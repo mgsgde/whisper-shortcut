@@ -1,16 +1,15 @@
-## Meeting Chat
-- New "What do I say?" button first in the meeting strip while this chat's meeting is recording. A bare "?" in the composer does the same. You get at most 5 lines in the meeting's language: something to say now, one question, and what is still open (or the next step with a date). The answer is quick because no tools are used.
+## Offline Dictation
+- New offline dictation models: Cohere Transcribe 2 and Cohere Transcribe Nano run fully on your Mac, with no internet connection and no API key.
+- The German disability-degree spelling is now handled correctly: "1 GdB 30" is written as "Einzel-GdB 30".
 
-## Menu Bar
-- New "Improve Setup…" row in the menu bar menu opens /improve. A dot appears when there is something concrete to improve.
+## Live Meeting
+- WhisperShortcut now offers to start a Live Meeting when a call app starts using the microphone. This also works when the call app records from a headset that is not your Mac's default input device.
+- A warning appears when audio has been coming in for 3 minutes but no text has been produced, so a stalled transcription no longer goes unnoticed.
 
-## /improve
-- The settings review now flags problems in the prompt sections itself, such as a duplicated legacy prompt in the Dictate Prompt additions or an active legacy full prompt in Dictation. Before, they only showed up if the model happened to read the section.
-- Reading either additions section now includes the built-in instructions to compare against.
-- Findings about prompts now get their own card, and existing German titles are kept.
-- Non-empty additions that are read without a finding are handled correctly, and German edit phrases read more naturally.
+## Transcribe Audio File
+- New "Transcribe Audio File" function: pick a recording and a model, and the transcript is copied to the clipboard and saved to Meetings.
 
 ## Installation
 Download the DMG from the [releases page](https://github.com/mgsgde/whisper-shortcut/releases), open it, and drag WhisperShortcut to your Applications folder.
 
-**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.19...v9.20
+**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.20...v9.21

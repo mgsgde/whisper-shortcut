@@ -1,16 +1,15 @@
-## Meeting-Chat
-- Neue Schaltfläche „Was sage ich?“ ganz vorn in der Meeting-Leiste, solange das Meeting dieses Chats aufgenommen wird. Ein einzelnes „?“ im Eingabefeld bewirkt dasselbe. Sie erhalten höchstens 5 Zeilen in der Sprache des Meetings: etwas, das Sie jetzt sagen können, eine Frage und was noch offen ist (oder den nächsten Schritt mit Datum). Die Antwort kommt schnell, weil keine Werkzeuge verwendet werden.
+## Offline-Diktat
+- Neue Offline-Diktiermodelle: Cohere Transcribe 2 und Cohere Transcribe Nano laufen vollständig auf Ihrem Mac, ohne Internetverbindung und ohne API-Schlüssel.
+- Die Schreibweise des Grades der Behinderung wird jetzt korrekt behandelt: Aus „1 GdB 30“ wird „Einzel-GdB 30“.
 
-## Menüleiste
-- Neue Zeile „Setup verbessern …“ im Menüleistenmenü öffnet /improve. Ein Punkt erscheint, wenn es etwas Konkretes zu verbessern gibt.
+## Live-Meeting
+- WhisperShortcut bietet jetzt an, ein Live-Meeting zu starten, sobald eine Anruf-App das Mikrofon verwendet. Das funktioniert auch, wenn die Anruf-App über ein Headset aufnimmt, das nicht das Standard-Eingabegerät Ihres Macs ist.
+- Eine Warnung erscheint, wenn seit 3 Minuten Ton eingeht, aber kein Text entsteht, sodass eine hängende Transkription nicht mehr unbemerkt bleibt.
 
-## /improve
-- Die Einstellungsprüfung meldet Probleme in den Prompt-Abschnitten jetzt selbst, etwa einen doppelten alten Prompt in den Ergänzungen von Dictate Prompt oder einen aktiven alten Gesamtprompt beim Diktieren. Zuvor tauchten sie nur auf, wenn das Modell den Abschnitt zufällig las.
-- Beim Lesen eines der beiden Ergänzungsabschnitte werden jetzt auch die eingebauten Anweisungen zum Vergleich mitgeliefert.
-- Befunde zu Prompts erhalten eine eigene Karte, und vorhandene deutsche Titel bleiben erhalten.
-- Nicht leere Ergänzungen, die ohne Befund gelesen werden, werden korrekt behandelt, und deutsche Änderungsformulierungen klingen natürlicher.
+## Audiodatei transkribieren
+- Neue Funktion „Audiodatei transkribieren“: Wählen Sie eine Aufnahme und ein Modell aus, und das Transkript wird in die Zwischenablage kopiert und unter Meetings gespeichert.
 
 ## Installation
 Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner „Programme".
 
-**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.19...v9.20
+**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.20...v9.21
