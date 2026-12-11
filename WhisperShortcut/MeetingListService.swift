@@ -361,7 +361,7 @@ final class MeetingListService: ObservableObject {
 
   // MARK: - Private
 
-  private static func parseMeetingFilename(_ url: URL) -> MeetingFileInfo? {
+  static func parseMeetingFilename(_ url: URL) -> MeetingFileInfo? {
     let filename = url.lastPathComponent
     let range = NSRange(filename.startIndex..., in: filename)
     guard let match = filenameRegex.firstMatch(in: filename, range: range) else { return nil }

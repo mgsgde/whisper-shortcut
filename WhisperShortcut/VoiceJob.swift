@@ -14,11 +14,15 @@ import Foundation
 final class VoiceJob {
   let mode: AppState.RecordingMode
   let audioURL: URL
+  /// "Transcribe Audio File…": `audioURL` is a throwaway copy of a file the user picked, not a
+  /// dictation. A cancel deletes it instead of keeping it for "Transcribe Cancelled Recording".
+  let isAudioFileImport: Bool
   private var task: Task<Void, Never>?
 
-  init(mode: AppState.RecordingMode, audioURL: URL) {
+  init(mode: AppState.RecordingMode, audioURL: URL, isAudioFileImport: Bool = false) {
     self.mode = mode
     self.audioURL = audioURL
+    self.isAudioFileImport = isAudioFileImport
   }
 
   /// Starts the job's work on the main actor. The pipelines touch `appState`, the clipboard and

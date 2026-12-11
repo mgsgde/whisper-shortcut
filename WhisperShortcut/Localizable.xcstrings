@@ -21,6 +21,86 @@
         }
       }
     },
+    "Transcribe Audio File…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audiodatei transkribieren…"
+          }
+        }
+      }
+    },
+    "Choose a recording to transcribe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme zum Transkribieren auswählen"
+          }
+        }
+      }
+    },
+    "Transcribe File" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkribieren"
+          }
+        }
+      }
+    },
+    "Transcript copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript kopiert"
+          }
+        }
+      }
+    },
+    "Transcript copied · saved to Meetings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript kopiert · in Meetings gespeichert"
+          }
+        }
+      }
+    },
+    "No speech was found in this recording." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Aufnahme wurde keine Sprache gefunden."
+          }
+        }
+      }
+    },
+    "No transcription model is ready. Add an API key or download an offline model in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Transkriptionsmodell ist bereit. Hinterlege einen API-Schlüssel oder lade in den Einstellungen ein Offline-Modell herunter."
+          }
+        }
+      }
+    },
+    "The audio file could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Audiodatei konnte nicht gelesen werden."
+          }
+        }
+      }
+    },
     "Transcribe" : {
       "localizations" : {
         "de" : {
