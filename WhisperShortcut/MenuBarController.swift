@@ -2757,14 +2757,17 @@ class MenuBarController: NSObject {
     return canResume ? "Resume Meeting Transcription" : "Start Meeting Transcription"
   }
 
-  /// One meeting chunk. `diarizationPrompt` is the cloud "Speaker A:" instruction, used only
-  /// when local speaker recognition is off.
+  /// One meeting chunk. `diarizationPrompt` selects the cloud "Speaker A:" instruction.
+  /// The local path still sends a meeting prompt (`liveMeetingTranscriptionPrompt`), never the
+  /// user's dictation prompt.
   private func transcribeMeetingChunk(_ url: URL, diarizationPrompt: Bool) async throws -> String {
     try await NoSpeechContext.run(.liveMeetingChunk, audioURL: url) {
       try await self.speechService.transcribe(
         audioURL: url,
         preferredModel: TranscriptionModel.loadSelectedForMeeting(),
-        promptOverride: diarizationPrompt ? AppConstants.liveMeetingDiarizationPrompt : nil,
+        promptOverride: diarizationPrompt
+          ? AppConstants.liveMeetingDiarizationPrompt
+          : AppConstants.liveMeetingTranscriptionPrompt,
         cancellable: false,
         // A meeting chunk is background bookkeeping, so it must not drive the foreground chunk
         // pipeline — the same rule streaming dictate chunks already follow. It was doing both

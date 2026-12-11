@@ -62,6 +62,19 @@ struct MeetingSpeakerRegistry: Equatable, Sendable {
     }
   }
 
+  /// Assigns on a copy. The copy replaces this registry only when `cloudText` contains speech.
+  /// A failed transcription or `noSpeechDetected` (empty text) leaves speakers and centroids alone.
+  mutating func commit(
+    _ segments: [LocalSpeakerSegment], cloudText: String
+  ) -> [MeetingSpeakerSegment] {
+    let trimmed = cloudText.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return [] }
+    var trial = self
+    let mapped = trial.assign(segments)
+    self = trial
+    return mapped
+  }
+
   private mutating func matchOrCreate(_ group: Group) -> String {
     if let index = bestMatchIndex(for: group.centroid),
       Self.cosine(speakers[index].centroid, group.centroid) >= Self.matchThreshold

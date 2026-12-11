@@ -100,6 +100,15 @@ struct SpeakerWordAlignerTests {
     }
     #expect(MeetingListService.distinctSpeakerCount(in: labeled.text) == 2)
   }
+
+  @Test("Prose that mentions a speaker is not a speaker label")
+  func speakerOfTheHouseIsNotALabel() {
+    #expect(MeetingListService.distinctSpeakerCount(in: "Speaker of the House") == 0)
+    #expect(MeetingListService.distinctSpeakerCount(in: "The Speaker of the House: the bill") == 0)
+    #expect(MeetingListService.distinctSpeakerCount(in: "Speaker A said hello") == 0)
+    #expect(MeetingListService.distinctSpeakerCount(in: "Speaker A: one\nSpeaker 2: two") == 2)
+    #expect(MeetingListService.distinctSpeakerCount(in: "Speaker 1: one\nSpeaker 1: two") == 1)
+  }
 }
 
 private func word(

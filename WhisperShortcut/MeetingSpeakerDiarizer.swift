@@ -7,6 +7,7 @@ import FluidAudio
 actor MeetingSpeakerDiarizer {
   private var manager: OfflineDiarizerManager?
   private var loading: Task<OfflineDiarizerManager, Error>?
+  private var downloading = false
   private var busy = false
   private var waiters: [CheckedContinuation<Void, Never>] = []
 
@@ -18,13 +19,28 @@ actor MeetingSpeakerDiarizer {
     }
   }
 
-  /// Downloads on first use when the models are missing. A test profile with downloads
-  /// blocked, and Offline Mode, both refuse the download.
-  func prepare() async throws {
-    _ = try await loadManager()
+  /// Starts a download when the models are missing and returns without waiting for it.
+  /// The chunk path must not await a download. A later meeting loads whatever landed.
+  func downloadInBackgroundIfMissing() {
+    guard !Self.modelsAreInstalled() else { return }
+    guard manager == nil, !downloading else { return }
+    downloading = true
+    Task {
+      do {
+        _ = try await self.loadManager()
+      } catch {
+        DebugLogger.log(
+          "MEETING-SPEAKERS: speaker-diarization download failed: \(error.logDescription)")
+        await self.markDownloadFailed()
+      }
+    }
   }
 
   func segments(of audioURL: URL) async throws -> [LocalSpeakerSegment] {
+    // Never a download. The background helper owns that, and it is not awaited here.
+    guard Self.modelsAreInstalled() || manager != nil else {
+      throw MeetingSpeakerModelError.notInstalled
+    }
     await acquire()
     do {
       let loaded = try await loadManager()
@@ -59,10 +75,17 @@ actor MeetingSpeakerDiarizer {
     }
   }
 
+  private func markDownloadFailed() {
+    downloading = false
+    loading = nil
+    manager = nil
+  }
+
   private func loadOnce() async throws -> OfflineDiarizerManager {
     let created = Self.makeManager()
     if Self.modelsAreInstalled() {
-      ModelHub.offlineMode = true
+      // Do not touch FluidAudio's network switch. A write here can abort a Parakeet download
+      // that currently holds it open. `prepareModels` only reads files that are already present.
       try await created.prepareModels()
       return created
     }
@@ -73,14 +96,8 @@ actor MeetingSpeakerDiarizer {
       throw MeetingSpeakerModelError.unavailableOffline
     }
     DebugLogger.log("MEETING-SPEAKERS: Downloading speaker-diarization models")
-    // Parakeet keeps FluidAudio's network switch shut. Open it only for this download.
-    ModelHub.offlineMode = false
-    do {
+    try await ParakeetBackend.withModelDownload {
       try await created.prepareModels()
-      ModelHub.offlineMode = true
-    } catch {
-      ModelHub.offlineMode = true
-      throw error
     }
     return created
   }
@@ -128,4 +145,5 @@ actor MeetingSpeakerDiarizer {
 
 enum MeetingSpeakerModelError: Error {
   case unavailableOffline
+  case notInstalled
 }

@@ -1,5 +1,49 @@
 import Foundation
 
+/// Whether a resumed meeting keeps the local path. The setting is read again on resume.
+/// A local meeting stays local when the setting is still on, including when a chunk had no label.
+enum MeetingSpeakerModeDecision {
+  struct Resume: Equatable {
+    var useLocal: Bool
+    var fullyLocal: Bool
+  }
+
+  static func resume(fullyLocal: Bool, settingOn: Bool) -> Resume {
+    if !settingOn { return Resume(useLocal: false, fullyLocal: false) }
+    return Resume(useLocal: fullyLocal, fullyLocal: fullyLocal)
+  }
+
+  /// Cloud consolidation is skipped only for a fully local transcript that never picked up
+  /// a letter label (`Speaker A:`). Digit labels (`Speaker 1:`) are the local path's own.
+  static func skipsConsolidation(fullyLocal: Bool, transcript: String) -> Bool {
+    fullyLocal && !hasCloudLetterLabel(in: transcript)
+  }
+
+  static func hasCloudLetterLabel(in transcript: String) -> Bool {
+    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+[A-Z]\s*:"#) else {
+      return false
+    }
+    let range = NSRange(transcript.startIndex..., in: transcript)
+    return regex.firstMatch(in: transcript, range: range) != nil
+  }
+}
+
+/// One label for a chunk the diarizer could not split. The previous chunk's last speaker,
+/// or "Speaker 1" when the meeting has none yet.
+enum MeetingChunkLabel {
+  static let defaultSpeaker = "Speaker 1"
+
+  static func speaker(previous: String?) -> String {
+    previous ?? defaultSpeaker
+  }
+
+  static func text(cloud: String, previousSpeaker: String?) -> String {
+    let label = speaker(previous: previousSpeaker)
+    let collapsed = cloud.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return "\(label): \(collapsed)"
+  }
+}
+
 /// One meeting's speaker labels. The session owns one instance for the life of the app
 /// and hands it every chunk (live and retry). Cloud transcription stays the caller's closure;
 /// this type runs diarization and, when a chunk has two voices, Parakeet word times beside it.
@@ -7,8 +51,10 @@ actor MeetingSpeakerLabeler {
   private let diarizer = MeetingSpeakerDiarizer()
   private var meetings: [String: Meeting] = [:]
   private var parakeet: ParakeetBackend?
+  private var ownsParakeet = false
   private var parakeetBusy = false
   private var parakeetWaiters: [CheckedContinuation<Void, Never>] = []
+  private let lifetime = ModelLifetimeGuards()
 
   /// Transcribes `audioURL` and, when local speaker recognition is on for `stem`, returns
   /// `Speaker n:` lines. Otherwise returns today's prompted transcript.
@@ -23,6 +69,13 @@ actor MeetingSpeakerLabeler {
     guard await useLocalLabels(meeting) else {
       return try await prompted(audioURL)
     }
+    if !MeetingSpeakerDiarizer.modelsAreInstalled() {
+      await diarizer.downloadInBackgroundIfMissing()
+      logChunkFallback(meeting, reason: "speaker-diarization models are not installed")
+      let cloud = try await plain(audioURL)
+      return await labeledText(
+        cloud: cloud, mapped: [], audioURL: audioURL, chunkStart: chunkStart, meeting: meeting)
+    }
 
     let ticket = enqueue(meeting, start: chunkStart)
     async let cloudTask = plain(audioURL)
@@ -30,74 +83,153 @@ actor MeetingSpeakerLabeler {
     do {
       local = try await diarizer.segments(of: audioURL)
     } catch {
+      // One chunk's failure does not switch the meeting. Later chunks stay on the local path.
       release(ticket, in: meeting)
-      // One failure drops the rest of this meeting back to the prompted path.
-      // This chunk's cloud request is already in flight without that prompt.
-      meeting.mode = .legacy
-      logFallback(meeting, reason: "diarization failed: \(error.logDescription)")
-      return try await cloudTask
+      logChunkFallback(meeting, reason: "diarization failed: \(error.logDescription)")
+      let cloud = try await cloudTask
+      return await labeledText(
+        cloud: cloud, mapped: [], audioURL: audioURL, chunkStart: chunkStart, meeting: meeting)
     }
     await waitForTurn(ticket, in: meeting)
-    let mapped = meeting.registry.assign(local)
+    let cloud: String
+    do {
+      cloud = try await cloudTask
+    } catch {
+      release(ticket, in: meeting)
+      throw error
+    }
+    let trimmed = cloud.trimmingCharacters(in: .whitespacesAndNewlines)
+    // Failed and empty (noSpeechDetected) chunks do not move the registry.
+    let mapped = trimmed.isEmpty ? [] : meeting.registry.commit(local, cloudText: trimmed)
     release(ticket, in: meeting)
-    let cloud = try await cloudTask
+    guard !trimmed.isEmpty else { return cloud }
     return await labeledText(
       cloud: cloud, mapped: mapped, audioURL: audioURL,
       chunkStart: chunkStart, meeting: meeting)
   }
 
-  func renamed(from oldStem: String, to newStem: String) {
-    guard oldStem != newStem else { return }
-    if let meeting = meetings[oldStem] {
-      meeting.fileStem = newStem
-      meetings[newStem] = meeting
+  /// Moves the transcript and the sidecar together, then the in-memory meeting.
+  /// No await between the two file moves, so a chunk cannot save against a stem whose file is gone.
+  func rename(from oldStem: String, to newStem: String) -> Bool {
+    guard oldStem != newStem else { return true }
+    let oldURL = MeetingListService.transcriptURL(forStem: oldStem)
+    let newURL = MeetingListService.transcriptURL(forStem: newStem)
+    do {
+      if FileManager.default.fileExists(atPath: newURL.path) {
+        try FileManager.default.removeItem(at: newURL)
+      }
+      try FileManager.default.moveItem(at: oldURL, to: newURL)
+      MeetingSpeakerSidecar.move(from: oldURL, to: newURL)
+    } catch {
+      DebugLogger.logError(
+        "MEETING-SPEAKERS: Could not rename meeting files: \(error.logDescription)")
+      return false
     }
+    rekey(from: oldStem, to: newStem)
+    return true
   }
 
-  func discarded(stem: String) {
-    meetings[stem]?.discarded = true
-    if let fileStem = meetings[stem]?.fileStem {
-      meetings[fileStem]?.discarded = true
+  /// Drops the meeting and deletes its sidecar. In-flight chunks see `discarded` and do not write.
+  func discard(stem: String) {
+    let keys = meetings.keys.filter { key in
+      key == stem || meetings[key]?.fileStem == stem
+    }
+    for key in keys {
+      meetings[key]?.discarded = true
+    }
+    for key in keys {
+      meetings[key] = nil
+    }
+    MeetingSpeakerSidecar.remove(stem: stem)
+    if meetings.isEmpty { releaseOwnedParakeet() }
+  }
+
+  /// Post-processing is done. The next chunk, if the meeting is resumed, reloads from the sidecar
+  /// and reads the setting again.
+  func finished(stem: String) {
+    let keys = meetings.keys.filter { key in
+      key == stem || meetings[key]?.fileStem == stem
+    }
+    for key in keys {
+      meetings[key] = nil
+    }
+    if meetings.isEmpty { releaseOwnedParakeet() }
+  }
+
+  /// A resume while this meeting is still in memory. The setting is read again: turning it off
+  /// sends new chunks down the legacy path and clears `fullyLocal`.
+  func noteResume(stem: String) {
+    guard let meeting = meetings[stem] ?? meetings.values.first(where: { $0.fileStem == stem })
+    else { return }
+    guard meeting.mode != .pending else { return }
+    let decision = MeetingSpeakerModeDecision.resume(
+      fullyLocal: meeting.fullyLocal, settingOn: Self.settingIsOn)
+    let wasLocal = meeting.mode == .local
+    meeting.fullyLocal = decision.fullyLocal
+    meeting.document.fullyLocal = decision.fullyLocal
+    meeting.mode = decision.useLocal ? .local : .legacy
+    if wasLocal && !decision.useLocal {
+      logFallback(meeting, reason: "setting is off")
+      persistDocument(meeting)
     }
   }
 
   // MARK: - Activation
 
-  /// Decided once per meeting, before the cloud request, so a missing model still sends
-  /// today's diarization prompt.
+  /// Decided once per meeting. A later chunk does not flip the mode. Resume reads the sidecar
+  /// and the setting, not whether some earlier chunk lacked a label.
   private func useLocalLabels(_ meeting: Meeting) async -> Bool {
     switch meeting.mode {
     case .local: return true
     case .legacy: return false
     case .pending: break
     }
+    if meeting.resumedFromSidecar {
+      let decision = MeetingSpeakerModeDecision.resume(
+        fullyLocal: meeting.document.fullyLocal, settingOn: Self.settingIsOn)
+      meeting.fullyLocal = decision.fullyLocal
+      meeting.document.fullyLocal = decision.fullyLocal
+      if decision.useLocal {
+        meeting.mode = .local
+        return true
+      }
+      meeting.mode = .legacy
+      if !Self.settingIsOn {
+        logFallback(meeting, reason: "setting is off")
+        persistDocument(meeting)
+      }
+      return false
+    }
     if !MeetingSpeakerSidecar.exists(stem: meeting.fileStem),
       Self.transcriptHasText(stem: meeting.fileStem)
     {
-      // A meeting that already has text and no sidecar was recorded without local labels.
-      // Starting them now would mix the two formats in one file.
       meeting.mode = .legacy
+      meeting.fullyLocal = false
       logFallback(meeting, reason: "meeting already has an unlabeled transcript")
       return false
     }
     if !Self.settingIsOn {
       meeting.mode = .legacy
+      meeting.fullyLocal = false
       logFallback(meeting, reason: "setting is off")
       return false
     }
     if !ParakeetBackend.isDownloaded {
       meeting.mode = .legacy
+      meeting.fullyLocal = false
       logFallback(meeting, reason: "Parakeet Ultra is not installed")
       return false
     }
-    do {
-      try await diarizer.prepare()
-    } catch {
+    if !MeetingSpeakerDiarizer.modelsAreInstalled() {
       meeting.mode = .legacy
-      logFallback(meeting, reason: "diarization models unavailable: \(error.logDescription)")
+      meeting.fullyLocal = false
+      logFallback(meeting, reason: "speaker-diarization models are not installed")
+      await diarizer.downloadInBackgroundIfMissing()
       return false
     }
     meeting.mode = .local
+    meeting.fullyLocal = true
+    meeting.document.fullyLocal = true
     return true
   }
 
@@ -121,6 +253,12 @@ actor MeetingSpeakerLabeler {
     DebugLogger.log("MEETING-SPEAKERS: Falling back to cloud speaker labels (\(reason))")
   }
 
+  private func logChunkFallback(_ meeting: Meeting, reason: String) {
+    guard !meeting.loggedChunkFallback else { return }
+    meeting.loggedChunkFallback = true
+    DebugLogger.log("MEETING-SPEAKERS: Keeping the previous speaker for a chunk (\(reason))")
+  }
+
   // MARK: - Label
 
   private func labeledText(
@@ -132,7 +270,17 @@ actor MeetingSpeakerLabeler {
   ) async -> String {
     let trimmed = cloud.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return cloud }
-    guard !mapped.isEmpty else { return cloud }
+    if mapped.isEmpty {
+      let previous = previousSpeaker(in: meeting)
+      let label = MeetingChunkLabel.speaker(previous: previous)
+      let text = MeetingChunkLabel.text(cloud: trimmed, previousSpeaker: previous)
+      appendChunk(
+        meeting: meeting, chunkStart: chunkStart,
+        segments: [MeetingSpeakerSegment(start: 0, end: 0, label: label)], words: nil)
+      DebugLogger.log(
+        "MEETING-SPEAKERS: Labeled chunk at \(Int(chunkStart))s (kept \(label))")
+      return text
+    }
 
     let distinct = Set(mapped.map(\.label))
     let parakeetWords: [(text: String, start: TimeInterval, end: TimeInterval)]
@@ -140,7 +288,7 @@ actor MeetingSpeakerLabeler {
       do {
         parakeetWords = try await wordTimings(audioURL: audioURL)
       } catch {
-        logFallback(meeting, reason: "Parakeet word timings failed: \(error.logDescription)")
+        logChunkFallback(meeting, reason: "Parakeet word timings failed: \(error.logDescription)")
         parakeetWords = []
       }
     } else {
@@ -157,6 +305,10 @@ actor MeetingSpeakerLabeler {
     return labeled.text
   }
 
+  private func previousSpeaker(in meeting: Meeting) -> String? {
+    meeting.document.chunks.last?.segments.last?.label
+  }
+
   private func appendChunk(
     meeting: Meeting,
     chunkStart: TimeInterval,
@@ -164,6 +316,12 @@ actor MeetingSpeakerLabeler {
     words: [AlignedWord]?
   ) {
     guard !meeting.discarded else { return }
+    let transcript = MeetingListService.transcriptURL(forStem: meeting.fileStem)
+    guard FileManager.default.fileExists(atPath: transcript.path) else {
+      DebugLogger.log("MEETING-SPEAKERS: Dropping speaker state because the transcript is gone")
+      drop(meeting)
+      return
+    }
     let chunk = MeetingSpeakerSidecar.Document.Chunk(
       startTime: chunkStart,
       segments: segments.map {
@@ -174,6 +332,7 @@ actor MeetingSpeakerLabeler {
         MeetingSpeakerSidecar.Document.Word(
           text: $0.text, start: chunkStart + $0.start, end: chunkStart + $0.end, label: $0.label)
       })
+    meeting.document.fullyLocal = meeting.fullyLocal
     meeting.document.speakers = MeetingSpeakerSidecar.speakers(from: meeting.registry)
     meeting.document.chunks.append(chunk)
     do {
@@ -182,6 +341,26 @@ actor MeetingSpeakerLabeler {
       DebugLogger.logError(
         "MEETING-SPEAKERS: Could not write speaker sidecar: \(error.logDescription)")
     }
+  }
+
+  private func persistDocument(_ meeting: Meeting) {
+    guard MeetingSpeakerSidecar.exists(stem: meeting.fileStem) || !meeting.document.chunks.isEmpty
+    else { return }
+    guard FileManager.default.fileExists(
+      atPath: MeetingListService.transcriptURL(forStem: meeting.fileStem).path)
+    else { return }
+    meeting.document.fullyLocal = meeting.fullyLocal
+    do {
+      try MeetingSpeakerSidecar.save(meeting.document, stem: meeting.fileStem)
+    } catch {
+      DebugLogger.logError(
+        "MEETING-SPEAKERS: Could not write speaker sidecar: \(error.logDescription)")
+    }
+  }
+
+  private func drop(_ meeting: Meeting) {
+    meeting.discarded = true
+    meetings = meetings.filter { $0.value !== meeting }
   }
 
   // MARK: - Commit order
@@ -225,15 +404,23 @@ actor MeetingSpeakerLabeler {
   private func wordTimings(
     audioURL: URL
   ) async throws -> [(text: String, start: TimeInterval, end: TimeInterval)] {
+    if let tokens = try await LocalSpeechService.shared.tokenTimingsFromResidentParakeet(
+      audioURL: audioURL, language: Self.parakeetLanguage)
+    {
+      releaseOwnedParakeet()
+      return SpeakerWordAligner.words(fromTokens: tokens)
+    }
     await acquireParakeet()
     do {
       if parakeet == nil {
         parakeet = try await ParakeetBackend.load()
+        ownsParakeet = true
       }
       guard let parakeet else {
         releaseParakeet()
         return []
       }
+      scheduleIdleUnload()
       let timings = try await parakeet.rawTokenTimings(
         audioURL: audioURL, language: Self.parakeetLanguage)
       releaseParakeet()
@@ -266,6 +453,38 @@ actor MeetingSpeakerLabeler {
     }
   }
 
+  private func scheduleIdleUnload() {
+    lifetime.scheduleIdleUnload(after: LocalSpeechService.idleUnloadAfter) {
+      await self.releaseOwnedParakeet()
+    }
+  }
+
+  /// Drops the labeler's own Parakeet. A decode still inside `wordTimings` keeps the object
+  /// alive until it returns. The resident model in `LocalSpeechService` is not this copy.
+  private func releaseOwnedParakeet() {
+    guard ownsParakeet else { return }
+    guard !parakeetBusy, parakeetWaiters.isEmpty else {
+      scheduleIdleUnload()
+      return
+    }
+    parakeet = nil
+    ownsParakeet = false
+    lifetime.cancelIdleUnload()
+  }
+
+  private func rekey(from oldStem: String, to newStem: String) {
+    if let meeting = meetings.removeValue(forKey: oldStem) {
+      meeting.fileStem = newStem
+      meetings[newStem] = meeting
+    }
+    let aliases = meetings.filter { $0.key != newStem && $0.value.fileStem == oldStem }.map(\.key)
+    for key in aliases {
+      guard let meeting = meetings.removeValue(forKey: key) else { continue }
+      meeting.fileStem = newStem
+      meetings[newStem] = meeting
+    }
+  }
+
   // MARK: - Per meeting
 
   private func meeting(_ stem: String) -> Meeting {
@@ -274,6 +493,8 @@ actor MeetingSpeakerLabeler {
     if let document = MeetingSpeakerSidecar.load(stem: stem) {
       created.document = document
       created.registry = MeetingSpeakerSidecar.registry(from: document)
+      created.fullyLocal = document.fullyLocal
+      created.resumedFromSidecar = true
     }
     meetings[stem] = created
     return created
@@ -297,7 +518,10 @@ private final class Meeting {
   var registry = MeetingSpeakerRegistry()
   var document = MeetingSpeakerSidecar.Document()
   var mode: SpeakerLabelMode = .pending
+  var fullyLocal = false
+  var resumedFromSidecar = false
   var loggedFallback = false
+  var loggedChunkFallback = false
   var discarded = false
   var tickets: [Ticket] = []
   var turnWaiters: [CheckedContinuation<Void, Never>] = []

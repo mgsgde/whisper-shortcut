@@ -61,9 +61,12 @@ final class ParakeetBackend: @unchecked Sendable {
   /// Downloads Ultra (~600 MB), then the CTC model (~100 MB) the Glossary needs. Progress is one
   /// 0…1 fraction across both, weighted by size, so Settings shows a single bar.
   static func download(onProgress: @escaping @Sendable (Double) -> Void) async throws {
-    _ = networkShutByDefault
-    ModelHub.offlineMode = false
-    defer { ModelHub.offlineMode = true }
+    try await withModelDownload {
+      try await downloadModels(onProgress: onProgress)
+    }
+  }
+
+  private static func downloadModels(onProgress: @escaping @Sendable (Double) -> Void) async throws {
     let ultraShare = 0.86
     try await AsrModels.download(version: version) { progress in
       onProgress(progress.fractionCompleted * ultraShare)
@@ -95,7 +98,7 @@ final class ParakeetBackend: @unchecked Sendable {
   /// does not match, and on a load failure it *deletes the whole model folder* and fetches it again.
   /// None of that may happen at dictation time — not in Offline Mode, not in a practice without
   /// internet, and not as a silent 600 MB download. A load failure is surfaced instead, and
-  /// Settings' Delete + Download is the repair. The switch opens only inside `download`.
+  /// Settings' Delete + Download is the repair. The switch opens only inside `withModelDownload`.
   static func load() async throws -> ParakeetBackend {
     guard isDownloaded else {
       throw ParakeetBackendError.notDownloaded
@@ -115,9 +118,31 @@ final class ParakeetBackend: @unchecked Sendable {
 
   /// FluidAudio's network switch, shut once per process before its first use. Loads only read
   /// it — writing it from every load could flip it back on under a running Settings download,
-  /// which FluidAudio checks per request and would abort. Only `download` opens it, and puts it
-  /// back when done.
+  /// which FluidAudio checks per request and would abort. Only `withModelDownload` opens it,
+  /// and puts it back when the last overlapping download finishes.
   fileprivate static let networkShutByDefault: Void = { ModelHub.offlineMode = true }()
+
+  private static let modelDownloadLock = NSLock()
+  private static var modelDownloadsInFlight = 0
+
+  /// Opens FluidAudio's network switch for one download and shuts it when the last overlapping
+  /// download returns. The diarizer's model download uses this same gate. A load must not.
+  static func withModelDownload<T>(_ body: () async throws -> T) async throws -> T {
+    _ = networkShutByDefault
+    modelDownloadLock.lock()
+    modelDownloadsInFlight += 1
+    ModelHub.offlineMode = false
+    modelDownloadLock.unlock()
+    defer {
+      modelDownloadLock.lock()
+      modelDownloadsInFlight -= 1
+      if modelDownloadsInFlight == 0 {
+        ModelHub.offlineMode = true
+      }
+      modelDownloadLock.unlock()
+    }
+    return try await body()
+  }
 
   // No `unload()`: `AsrManager.cleanup()` nils the models a decode in flight is still reading
   // across its suspension points, which failed dictations as "not initialized" when memory

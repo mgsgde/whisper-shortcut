@@ -74,6 +74,21 @@ struct MeetingSpeakerRegistryTests {
     #expect(labeled.map(\.label) == ["Speaker 2", "Speaker 1"])
     #expect(registry.speakers.map(\.label) == ["Speaker 1", "Speaker 2"])
   }
+
+  @Test("The registry changes only after the cloud transcript succeeds")
+  func commitWaitsForCloudText() {
+    var registry = MeetingSpeakerRegistry()
+    _ = registry.commit([span("a", 0, 2, unit(1, 0))], cloudText: "hello there")
+    let committed = registry
+
+    let ignored = registry.commit([span("b", 0, 2, unit(0, 1))], cloudText: "   ")
+    #expect(ignored.isEmpty)
+    #expect(registry == committed)
+
+    let added = registry.commit([span("b", 0, 2, unit(0, 1))], cloudText: "a second voice")
+    #expect(added.map(\.label) == ["Speaker 2"])
+    #expect(registry.speakers.map(\.label) == ["Speaker 1", "Speaker 2"])
+  }
 }
 
 private func unit(_ x: Float, _ y: Float) -> [Float] {

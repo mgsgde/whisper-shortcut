@@ -76,6 +76,8 @@ final class MeetingListService: ObservableObject {
       return
     }
 
+    Self.removeOrphanSpeakerSidecars(in: files)
+
     var result: [MeetingFileInfo] = []
     for fileURL in files {
       guard let info = Self.parseMeetingFilename(fileURL) else { continue }
@@ -84,6 +86,26 @@ final class MeetingListService: ObservableObject {
 
     result.sort { $0.date > $1.date }
     meetings = result
+  }
+
+  /// `Meeting-<stem>.speakers.json` left behind after the transcript was deleted.
+  private static func removeOrphanSpeakerSidecars(in files: [URL]) {
+    let suffix = ".speakers.json"
+    for fileURL in files {
+      let name = fileURL.lastPathComponent
+      guard name.hasSuffix(suffix) else { continue }
+      let stem = String(name.dropLast(suffix.count))
+      guard !stem.isEmpty else { continue }
+      let transcript = fileURL.deletingLastPathComponent().appendingPathComponent("\(stem).txt")
+      guard !FileManager.default.fileExists(atPath: transcript.path) else { continue }
+      do {
+        try FileManager.default.removeItem(at: fileURL)
+        DebugLogger.log("MEETING-LIBRARY: Removed orphan speaker sidecar \(name)")
+      } catch {
+        DebugLogger.logError(
+          "MEETING-LIBRARY: Could not remove orphan speaker sidecar \(name): \(error.logDescription)")
+      }
+    }
   }
 
   // MARK: - Parse
@@ -293,7 +315,12 @@ final class MeetingListService: ObservableObject {
   /// Consolidation only reconciles labels across chunks, so with 0–1 distinct speakers there's
   /// nothing to reconcile and the (paid, full-transcript-output) consolidation pass can be skipped.
   static func distinctSpeakerCount(in transcript: String) -> Int {
-    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+([A-Za-z0-9]{1,3})\b"#) else { return 0 }
+    // The colon is required so prose like "Speaker of the House" is not a label.
+    // One letter (Speaker A:) or up to three digits (Speaker 12:). The previous pattern
+    // matched "Speaker" only, not "Sprecher".
+    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+([A-Z]|\d{1,3})\s*:"#) else {
+      return 0
+    }
     let range = NSRange(transcript.startIndex..., in: transcript)
     var labels = Set<String>()
     regex.enumerateMatches(in: transcript, range: range) { match, _, _ in

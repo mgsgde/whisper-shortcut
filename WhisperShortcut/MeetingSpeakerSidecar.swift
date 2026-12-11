@@ -12,6 +12,47 @@ enum MeetingSpeakerSidecar {
     var embeddingModel: String = MeetingSpeakerSidecar.embeddingModel
     var speakers: [Speaker] = []
     var chunks: [Chunk] = []
+    /// True while every chunk so far came from the local path. Files written before this field
+    /// existed are local-path sidecars, so a missing key decodes as true.
+    var fullyLocal: Bool = false
+
+    init(
+      schemaVersion: Int = MeetingSpeakerSidecar.schemaVersion,
+      embeddingModel: String = MeetingSpeakerSidecar.embeddingModel,
+      speakers: [Speaker] = [],
+      chunks: [Chunk] = [],
+      fullyLocal: Bool = false
+    ) {
+      self.schemaVersion = schemaVersion
+      self.embeddingModel = embeddingModel
+      self.speakers = speakers
+      self.chunks = chunks
+      self.fullyLocal = fullyLocal
+    }
+
+    private enum CodingKeys: String, CodingKey {
+      case schemaVersion, embeddingModel, speakers, chunks, fullyLocal
+    }
+
+    init(from decoder: Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion)
+        ?? MeetingSpeakerSidecar.schemaVersion
+      embeddingModel = try container.decodeIfPresent(String.self, forKey: .embeddingModel)
+        ?? MeetingSpeakerSidecar.embeddingModel
+      speakers = try container.decodeIfPresent([Speaker].self, forKey: .speakers) ?? []
+      chunks = try container.decodeIfPresent([Chunk].self, forKey: .chunks) ?? []
+      fullyLocal = try container.decodeIfPresent(Bool.self, forKey: .fullyLocal) ?? true
+    }
+
+    func encode(to encoder: Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(schemaVersion, forKey: .schemaVersion)
+      try container.encode(embeddingModel, forKey: .embeddingModel)
+      try container.encode(speakers, forKey: .speakers)
+      try container.encode(chunks, forKey: .chunks)
+      try container.encode(fullyLocal, forKey: .fullyLocal)
+    }
 
     struct Speaker: Codable, Equatable, Sendable {
       var label: String
@@ -52,8 +93,27 @@ enum MeetingSpeakerSidecar {
   }
 
   static func load(stem: String) -> Document? {
-    guard let data = try? Data(contentsOf: url(stem: stem)) else { return nil }
-    return try? JSONDecoder().decode(Document.self, from: data)
+    let file = url(stem: stem)
+    guard let data = try? Data(contentsOf: file) else { return nil }
+    do {
+      return normalized(try JSONDecoder().decode(Document.self, from: data))
+    } catch {
+      DebugLogger.logError(
+        "MEETING-SPEAKERS: Could not read speaker sidecar: \(error.logDescription)")
+      return nil
+    }
+  }
+
+  /// A different schema or embedding model cannot be matched against the current centroids.
+  /// The registry starts empty. Chunk rows stay, so the file's history is not thrown away.
+  static func normalized(_ document: Document) -> Document {
+    guard document.schemaVersion != schemaVersion || document.embeddingModel != embeddingModel
+    else { return document }
+    var fresh = document
+    fresh.speakers = []
+    fresh.schemaVersion = schemaVersion
+    fresh.embeddingModel = embeddingModel
+    return fresh
   }
 
   /// Replaces the file. Callers pass the whole document (speakers plus every chunk so far).
