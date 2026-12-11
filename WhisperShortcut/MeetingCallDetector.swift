@@ -152,10 +152,10 @@ final class MeetingCallMonitor {
     }
   }
 
-  /// Bundle ids of other processes running input on the default device. Empty when that device
-  /// is idle: reading the process list only matters while something is actually capturing.
+  /// Bundle ids of other processes running audio input, on any device: a call app often records
+  /// from a headset that is not the macOS default input. ~30 process objects, three reads each,
+  /// every two seconds is negligible.
   private static func micBundleIDs() -> [String] {
-    guard defaultInputIsRunningSomewhere() else { return [] }
     guard let processes = readProcessObjectList() else { return [] }
     let ownPID = ProcessInfo.processInfo.processIdentifier
     var ids: [String] = []
@@ -166,22 +166,6 @@ final class MeetingCallMonitor {
       ids.append(bundleID)
     }
     return ids
-  }
-
-  private static func defaultInputIsRunningSomewhere() -> Bool {
-    var address = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDefaultInputDevice,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain)
-    var deviceID = AudioObjectID(kAudioObjectUnknown)
-    var size = UInt32(MemoryLayout<AudioObjectID>.size)
-    let status = AudioObjectGetPropertyData(
-      AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &deviceID)
-    guard status == noErr, deviceID != kAudioObjectUnknown else { return false }
-    guard let running = readUInt32(deviceID, selector: kAudioDevicePropertyDeviceIsRunningSomewhere) else {
-      return false
-    }
-    return running != 0
   }
 
   /// Same read as `SystemAudioCapture.readProcessObjectList`. Kept here so that file stays put.
