@@ -161,6 +161,10 @@ enum UserDefaultsKeys {
   static let screenshotSaveFolderDisplayPath = "screenshotSaveFolderDisplayPath"
   /// Last directory the chat Attach picker landed on; reopened next time (see C2 behavior).
   static let lastAttachDirectoryPath = "lastAttachDirectoryPath"
+  /// Last directory the "Transcribe Audio File…" picker landed on.
+  static let lastTranscribeFileDirectoryPath = "lastTranscribeFileDirectoryPath"
+  /// Model last chosen in the "Transcribe Audio File…" picker (`TranscriptionModel` raw value).
+  static let transcribeFileModel = "transcribeFileModel"
 
   // MARK: - Workspace Folders
   /// Folders the chat may read from, as `[[String: Any]]` entries holding a security-scoped

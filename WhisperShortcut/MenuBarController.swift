@@ -262,9 +262,10 @@ class MenuBarController: NSObject {
 
   /// Creates the job for a finished recording, makes it current, and runs `work` on the main actor.
   private func startVoiceJob(
-    mode: AppState.RecordingMode, audioURL: URL, _ work: @escaping @MainActor (VoiceJob) async -> Void
+    mode: AppState.RecordingMode, audioURL: URL, isAudioFileImport: Bool = false,
+    _ work: @escaping @MainActor (VoiceJob) async -> Void
   ) {
-    let job = VoiceJob(mode: mode, audioURL: audioURL)
+    let job = VoiceJob(mode: mode, audioURL: audioURL, isAudioFileImport: isAudioFileImport)
     currentJob = job
     job.run { await work(job) }
   }
@@ -599,6 +600,10 @@ class MenuBarController: NSObject {
     menu.addItem(
       createMenuItem(
         "Start Meeting Transcription", action: #selector(toggleLiveMeeting), tag: .liveMeeting))
+    // A recording that already exists (phone memo, dictaphone) instead of one made now. Untagged
+    // like the separators: hidden by the setup gate and back afterwards, no row of its own.
+    menu.addItem(
+      createMenuItem("Transcribe Audio File…", action: #selector(transcribeAudioFile)))
     // Which microphone the rows above record from. In the menu as well as in Settings, because
     // that is where people look when the wrong mic is live. Filled on every menu open.
     let microphoneItem = createMenuItem("Microphone", action: nil, tag: .microphone)
@@ -2399,7 +2404,7 @@ class MenuBarController: NSObject {
     // in the status menu turns an unrecoverable loss into one extra click.
     // Only for dictation: a long Dictate Prompt instruction also runs through the chunked
     // transcription states, and re-transcribing it would paste the instruction as dictation.
-    if job?.mode == .transcription {
+    if job?.mode == .transcription, job?.isAudioFileImport != true {
       retainCancelledRecording(job?.audioURL)
     } else {
       cleanupAudioFile(at: job?.audioURL)
@@ -2441,6 +2446,105 @@ class MenuBarController: NSObject {
     let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
     DebugLogger.log(
       "CANCELLATION: Retained cancelled recording \(url.lastPathComponent) (\(size ?? 0) bytes) — recoverable from the status menu")
+  }
+
+  // MARK: - Transcribe Audio File
+
+  /// "Transcribe Audio File…": pick a recording and a model, transcribe it through the same
+  /// `SpeechService` entry as dictation, copy the text and file it under Meetings. The picked file
+  /// is copied first because the pipeline deletes the audio it is given.
+  @MainActor @objc private func transcribeAudioFile() {
+    guard case .idle = appState else {
+      PopupNotificationWindow.showInfo(
+        "Finish the current recording first, then try again.", title: "Busy")
+      return
+    }
+    let models = AudioFileTranscription.availableModels()
+    guard
+      let selected = AudioFileTranscription.initialSelection(
+        stored: AudioFileTranscription.storedModel(), dictate: TranscriptionModel.loadSelected(),
+        available: models)
+    else {
+      PopupNotificationWindow.showError(
+        verbatim: String(localized: "No transcription model is ready. Add an API key or download an offline model in Settings."),
+        title: "Transcription Error")
+      return
+    }
+    guard let pick = AudioFileTranscription.pickFile(models: models, selected: selected) else { return }
+    let staged: URL
+    do {
+      staged = try AudioFileTranscription.stagedCopy(of: pick.url)
+    } catch {
+      PopupNotificationWindow.showError(
+        verbatim: String(localized: "The audio file could not be read.") + " " + error.localizedDescription,
+        title: "Transcription Error")
+      return
+    }
+    DebugLogger.log("AUDIO-FILE: Transcribing \(pick.url.lastPathComponent) with \(pick.model.rawValue)")
+    appState = .processing(.transcribing)
+    startVoiceJob(mode: .transcription, audioURL: staged, isAudioFileImport: true) { job in
+      await self.runAudioFileTranscription(source: pick.url, staged: staged, model: pick.model, job: job)
+    }
+  }
+
+  @MainActor
+  private func runAudioFileTranscription(
+    source: URL, staged: URL, model: TranscriptionModel, job: VoiceJob
+  ) async {
+    func finishJob() {
+      if currentJob === job { currentJob = nil }
+      cleanupAudioFile(at: staged)
+    }
+    do {
+      let text = try await AudioFileTranscription.transcribeAndFinish(
+        speechService: speechService, audioURL: staged, model: model)
+      if isSuperseded(job) {
+        cleanupAudioFile(at: staged)
+        return
+      }
+      guard !text.isEmpty else {
+        transitionToIdleAndCleanup(cleanupAudioURL: staged, clearChunkStatuses: true)
+        PopupNotificationWindow.showInfo(
+          "No speech was found in this recording.", customDisplayDuration: Self.noSpeechInfoDuration)
+        return
+      }
+      clipboardManager.copyTranscriptionToClipboard(text: text, addTrailingPeriod: false)
+      var savedToMeetings = false
+      do {
+        try AudioFileTranscription.saveMeeting(
+          text: text, title: AudioFileTranscription.meetingTitle(forFileName: source.lastPathComponent),
+          date: AudioFileTranscription.recordingDate(of: source))
+        MeetingListService.shared.refresh()
+        savedToMeetings = true
+      } catch {
+        DebugLogger.logError("AUDIO-FILE: Could not save meeting: \(error.logDescription)")
+      }
+      TranscriptionHistoryStore.shared.record(
+        text, mode: "Audio File", transcriptionModel: model.rawValue,
+        transcriptionModelName: model.displayName,
+        audioDurationSeconds: speechService.getAudioDuration(url: staged),
+        configHash: ReportConfigFingerprint.current(), appVersion: AppConstants.appVersion)
+      let message = savedToMeetings
+        ? String(localized: "Transcript copied · saved to Meetings") : String(localized: "Transcript copied")
+      PopupNotificationWindow.dismissProcessing()
+      chunkStatuses = []
+      appState = appState.showSuccess(message)
+      finishJob()
+    } catch {
+      if isSuperseded(job) || Self.isCancellation(error) {
+        DebugLogger.log("CANCELLATION: Audio file transcription ended (\(type(of: error)))")
+        if !isSuperseded(job) {
+          transitionToIdleAndCleanup(cleanupAudioURL: staged, clearChunkStatuses: true)
+        } else {
+          cleanupAudioFile(at: staged)
+        }
+        return
+      }
+      DebugLogger.logError("AUDIO-FILE: Transcription failed: \(error.logDescription)")
+      transitionToIdleAndCleanup(cleanupAudioURL: staged, clearChunkStatuses: true)
+      PopupNotificationWindow.showError(
+        verbatim: SpeechErrorFormatter.formatForUser(error), title: "Transcription Error")
+    }
   }
 
   @objc private func transcribeCancelledRecording() {
