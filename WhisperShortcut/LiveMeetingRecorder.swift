@@ -34,6 +34,11 @@ class LiveMeetingRecorder: NSObject {
   // MARK: - Properties
   weak var delegate: LiveMeetingRecorderDelegate?
 
+  /// Main thread. One metering interval of speech: mic `averagePower` or system-audio
+  /// `recentPowerDB` (both RMS dB), whichever is higher, was at or above the silence threshold.
+  /// The session sums these to notice a recording that hears speech but writes no text.
+  var onSpeechAboveSilence: ((TimeInterval) -> Void)?
+
   /// System audio (the other participants) captured next to the microphone in Online meeting
   /// mode. Nil in person: every code path below then behaves exactly as without it. Main thread.
   /// The tracks stay separate until a chunk is delivered, where `mixSystemAudio` folds the
@@ -485,6 +490,12 @@ class LiveMeetingRecorder: NSObject {
     // Track peak over the ENTIRE chunk (not only after minChunkDuration) so the
     // isSilent flag reflects whether any speech occurred anywhere in the chunk.
     if power > peakPowerDuringChunk { peakPowerDuringChunk = power }
+
+    // Counted before the minimum-chunk guard: that guard only delays silence rotation.
+    // The opening seconds of a chunk are still speech the stall watchdog has to hear.
+    if power >= silenceThresholdDB {
+      onSpeechAboveSilence?(meteringInterval)
+    }
 
     // Silence-based rotation only kicks in after minChunkDuration.
     guard elapsed >= minChunkDuration else { return }

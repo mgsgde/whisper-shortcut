@@ -149,11 +149,14 @@ class PopupNotificationWindow: NSWindow {
   /// When false, the error popup omits Report a Problem. Permission popups pass false so the
   /// row holds only their own button (Open System Settings / Allow…).
   private let showsSupport: Bool
+  /// Stays up until the user clicks it or the caller dismisses it. No auto-hide timer.
+  private let persistsUntilDismissed: Bool
 
   // MARK: - Initialization
-  init(title: String, text: String, kind: PopupKind = .success, modelInfo: String? = nil, retryAction: (() -> Void)? = nil, retryActionTitle: String = String(localized: "Retry"), dismissAction: (() -> Void)? = nil, signInAction: (() -> Void)? = nil, customDisplayDuration: TimeInterval? = nil, topUpURL: URL? = nil, showsSupport: Bool = true) {
+  init(title: String, text: String, kind: PopupKind = .success, modelInfo: String? = nil, retryAction: (() -> Void)? = nil, retryActionTitle: String = String(localized: "Retry"), dismissAction: (() -> Void)? = nil, signInAction: (() -> Void)? = nil, customDisplayDuration: TimeInterval? = nil, topUpURL: URL? = nil, showsSupport: Bool = true, persistsUntilDismissed: Bool = false) {
     self.kind = kind
     self.showsSupport = showsSupport
+    self.persistsUntilDismissed = persistsUntilDismissed
     // Create window with specific style for notifications
     super.init(
       contentRect: NSRect(x: 0, y: 0, width: Constants.defaultWindowWidth, height: 100),
@@ -897,6 +900,7 @@ class PopupNotificationWindow: NSWindow {
 
   // MARK: - Timer Methods
   private func startAutoHideTimer() {
+    if persistsUntilDismissed { return }
     let suppressesAutoHide = retryAction != nil || topUpURL != nil || signInAction != nil
     guard let duration = kind.autoHideInterval(
       customDisplayDuration: customDisplayDuration,
@@ -1191,6 +1195,35 @@ extension PopupNotificationWindow {
     popup.titleLabel?.stringValue = String(localized: title)
     popup.setProcessingMessage(message)
   }
+
+  /// Meeting stall: speech is arriving and the transcript has been still for minutes.
+  /// Warning pill, same non-focusing window as other notices. Stays until the user
+  /// dismisses it or `dismissMeetingStall` runs (text started landing again).
+  /// Shown with popups switched off: a recording that writes nothing is the thing
+  /// the user must not miss.
+  static func showMeetingStall() {
+    guard meetingStallPopup == nil else { return }
+    present(ignoresPreference: true) {
+      let popup = PopupNotificationWindow(
+        title: String(localized: "Meeting"),
+        text: String(localized: "No text for 3 min – still recording"),
+        kind: .warning,
+        dismissAction: { meetingStallPopup = nil },
+        persistsUntilDismissed: true
+      )
+      meetingStallPopup = popup
+      return popup
+    }
+  }
+
+  static func dismissMeetingStall() {
+    guard let popup = meetingStallPopup else { return }
+    meetingStallPopup = nil
+    popup.close()
+  }
+
+  /// The stall notice, so a click-to-dismiss and a recovery dismiss share one window.
+  private static var meetingStallPopup: PopupNotificationWindow?
 
   /// Dismiss the current processing popup.
   static func dismissProcessing() {

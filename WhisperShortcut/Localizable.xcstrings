@@ -13475,6 +13475,16 @@
         }
       }
     },
+    "No text for 3 min – still recording" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit 3 Min. kein Text – Aufnahme läuft weiter"
+          }
+        }
+      }
+    },
     "Meeting transcription, summaries, and sharing with AI apps" : {
       "localizations" : {
         "de" : {
