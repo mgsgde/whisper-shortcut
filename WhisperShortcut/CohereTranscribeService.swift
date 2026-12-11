@@ -69,6 +69,20 @@ actor CohereTranscribeModelLoader {
       DebugLogger.log(
         "COHERE-TRANSCRIBE: loaded \(type.rawValue) in "
           + "\(String(format: "%.1f", Date().timeIntervalSince(start)))s")
+      // The first generate compiles MLX/Metal kernels once. Pay that on 1 s of silence
+      // so the first dictation is not the one that waits. A failure here still returns the model.
+      let warmUpStart = Date()
+      do {
+        _ = try model.generate(
+          audio: MLXArray.zeros([16_000]),
+          generationParameters: STTGenerateParameters(maxTokens: 8, temperature: 0, language: "de"),
+          options: CohereTranscribe2Options(transcriptMode: .clean, wordTimestamps: false))
+        DebugLogger.log(
+          "COHERE-TRANSCRIBE: warm-up \(type.rawValue) in "
+            + "\(String(format: "%.1f", Date().timeIntervalSince(warmUpStart)))s")
+      } catch {
+        DebugLogger.log("COHERE-TRANSCRIBE: warm-up failed: \(error.logDescription)")
+      }
       return model
     }
     inFlight = task
