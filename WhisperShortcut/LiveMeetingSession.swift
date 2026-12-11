@@ -270,6 +270,14 @@ final class LiveMeetingSession: NSObject {
   private var transcriptURL: URL?
   private var pendingChunks: Int = 0
   private var safeguardTimer: Timer?
+  /// Polls `stallWatchdog` while this meeting is recording. Invalidated on stop, discard, and failure.
+  private var stallTimer: Timer?
+  private var stallWatchdog = MeetingStallWatchdog()
+  /// When transcript text was last appended during this recording. Recording start is the baseline,
+  /// so a pause before Resume is not counted as a stall.
+  private var lastTranscriptTextAt = Date()
+  /// Metering intervals since `lastTranscriptTextAt` with mic or system-audio level above silence.
+  private var speechSecondsSinceText: TimeInterval = 0
   /// Armed by `stop()`. When it fires for the current meeting it zeroes `pendingChunks` and finishes
   /// the session even if a chunk is still transcribing; that chunk then lands as a late chunk (see
   /// `appendToTranscript`). The handle is kept so tests can fire one left over from an earlier meeting.
@@ -427,6 +435,9 @@ final class LiveMeetingSession: NSObject {
 
     // Create and start recorder
     recorder = LiveMeetingRecorder(maxChunkDuration: chunkInterval)
+    recorder?.onSpeechAboveSilence = { [weak self] seconds in
+      self?.speechSecondsSinceText += seconds
+    }
     recorder?.delegate = self
     recorder?.startSession(resumeTimeOffset: resumeOffset)
     didShowSystemAudioAlert = false
@@ -474,6 +485,7 @@ final class LiveMeetingSession: NSObject {
     }
 
     warnIfTranscriptionUnreachable()
+    startStallWatchdog()
 
     if let url = transcriptURL {
       LiveMeetingRecordingMarker.write(stem: url.deletingPathExtension().lastPathComponent)
@@ -481,6 +493,59 @@ final class LiveMeetingSession: NSObject {
 
     DebugLogger.logSuccess("LIVE-MEETING: Session started")
     return true
+  }
+
+  /// Starts the stall poll for this recording. The baseline is now: a resumed meeting is not
+  /// stalled for the time it spent paused.
+  private func startStallWatchdog() {
+    stopStallWatchdog()
+    stallWatchdog = MeetingStallWatchdog()
+    lastTranscriptTextAt = Date()
+    speechSecondsSinceText = 0
+    stallTimer = Timer.scheduledTimer(
+      withTimeInterval: MeetingStallWatchdog.pollInterval, repeats: true
+    ) { [weak self] _ in
+      self?.evaluateStallWatchdog()
+    }
+    if let stallTimer {
+      RunLoop.main.add(stallTimer, forMode: .common)
+    }
+  }
+
+  /// Drops the poll and the notice. Called on stop, discard, recorder failure, and quit.
+  private func stopStallWatchdog() {
+    stallTimer?.invalidate()
+    stallTimer = nil
+    PopupNotificationWindow.dismissMeetingStall()
+  }
+
+  private func evaluateStallWatchdog() {
+    guard recorder != nil, !stopping, !finalized else { return }
+    let now = Date()
+    let speech = speechSecondsSinceText
+    let decision = stallWatchdog.evaluate(
+      now: now, lastTextAt: lastTranscriptTextAt, speechSecondsSinceText: speech)
+    guard decision == .stalled else { return }
+    let gap = Int(now.timeIntervalSince(lastTranscriptTextAt).rounded())
+    let speechSeconds = Int(speech.rounded())
+    let stem = transcriptURL?.deletingPathExtension().lastPathComponent
+    let backlog = stem.map { MeetingAudioBacklog.items(stem: $0).count } ?? 0
+    DebugLogger.log(
+      "MEETING-STALL: no text for \(gap)s, speech audio \(speechSeconds)s, backlog=\(backlog)")
+    PopupNotificationWindow.showMeetingStall()
+  }
+
+  /// Transcript text landed in the meeting that is still open. Restarts the stall window,
+  /// and takes the notice down when one was showing.
+  private func noteTranscriptTextArrived() {
+    let now = Date()
+    let gap = now.timeIntervalSince(lastTranscriptTextAt)
+    lastTranscriptTextAt = now
+    speechSecondsSinceText = 0
+    let decision = stallWatchdog.evaluate(now: now, lastTextAt: now, speechSecondsSinceText: 0)
+    guard decision == .recovered else { return }
+    DebugLogger.log("MEETING-STALL: recovered after \(Int(gap.rounded()))s")
+    PopupNotificationWindow.dismissMeetingStall()
   }
 
   /// Where new audio of a resumed meeting starts: past everything already recorded, transcribed or
@@ -545,6 +610,7 @@ final class LiveMeetingSession: NSObject {
   /// still has a chunk transcribing. The recording marker is left as it is: while recording it stays
   /// so the next launch resumes or reports the interruption; after a Stop it was already cleared.
   func preserveForTermination() {
+    stopStallWatchdog()
     var chunks: [(url: URL, startTime: TimeInterval, stem: String?)] = []
     let liveStem = transcriptURL?.deletingPathExtension().lastPathComponent
     if let recorder, !finalized {
@@ -601,6 +667,7 @@ final class LiveMeetingSession: NSObject {
 
     safeguardTimer?.invalidate()
     safeguardTimer = nil
+    stopStallWatchdog()
     stopping = true
     // Tell the UI *now*: the drain below needs a transcription round trip, and until it lands both
     // the menu bar and the meeting bar would otherwise keep claiming the meeting is recording.
@@ -743,6 +810,7 @@ final class LiveMeetingSession: NSObject {
     preferredName = nil
     safeguardTimer?.invalidate()
     safeguardTimer = nil
+    stopStallWatchdog()
     stopping = false
     awaitingFinalChunk = false
     drainingAfterRecorderFailure = false
@@ -1161,6 +1229,7 @@ final class LiveMeetingSession: NSObject {
         store.replaceChunks(isStillLive ? MeetingAudioBacklog.merge(recoveredChunks, into: store.chunks) : merged)
       }
       if isStillLive {
+        noteTranscriptTextArrived()
         DispatchQueue.main.async { [weak self] in self?.refreshLiveNotes() }
       }
       MeetingListService.shared.invalidateCache(for: nil)
@@ -1343,6 +1412,7 @@ final class LiveMeetingSession: NSObject {
     }
 
     if generation == sessionGeneration && !target.finished {
+      noteTranscriptTextArrived()
       // Notes run on the next turn so they see the chunk just inserted.
       DispatchQueue.main.async { [weak self] in self?.refreshLiveNotes() }
     } else if target.finished {
