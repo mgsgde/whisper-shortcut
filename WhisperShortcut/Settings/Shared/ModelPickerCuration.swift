@@ -191,7 +191,8 @@ extension TranscriptionModel: PickerCuratedModel {
     case .gemini38Flash: return 7
     case .openAIGPT4oTranscribe, .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .whisperTiny, .whisperBase,
          .whisperSmall, .whisperMedium, .whisperLarge, .whisperLargeTurbo, .parakeetUltra,
-         .qwen3ASR, .selfHostedTranscription, .openRouterTranscription:
+         .qwen3ASR, .cohereTranscribe2, .cohereTranscribe2Nano,
+         .selfHostedTranscription, .openRouterTranscription:
       return nil
     }
   }
@@ -207,9 +208,11 @@ extension TranscriptionModel: PickerCuratedModel {
     case .whisperSmall: return 3
     case .whisperBase: return 4
     case .whisperTiny: return 5
-    // Qwen3-ASR is the multilingual fallback, not a German-accuracy pick: it sits behind the
-    // Whisper family so the offline list still leads with the fastest accurate option.
-    case .qwen3ASR: return 6
+    // Cohere sits behind the recommended offline models. Qwen3-ASR stays last: it is the
+    // fallback for languages the others do not cover, not the German-accuracy pick.
+    case .cohereTranscribe2: return 6
+    case .cohereTranscribe2Nano: return 7
+    case .qwen3ASR: return 8
     default: return nil
     }
   }
@@ -226,6 +229,8 @@ extension TranscriptionModel: PickerCuratedModel {
     case .whisperLargeTurbo: return "Whisper Large v3 Turbo"
     case .parakeetUltra: return "Parakeet Ultra"
     case .qwen3ASR: return "Qwen3 ASR 1.7B"
+    case .cohereTranscribe2: return "Cohere Transcribe 2"
+    case .cohereTranscribe2Nano: return "Cohere Transcribe 2 Nano"
     default: return displayName
     }
   }

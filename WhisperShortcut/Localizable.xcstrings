@@ -25691,6 +25691,96 @@
         }
       }
     },
+    "14 languages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "14 Sprachen"
+          }
+        }
+      }
+    },
+    "Cohere Transcribe 2 (offline)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 (offline)"
+          }
+        }
+      }
+    },
+    "Cohere Transcribe 2 Nano (offline)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 Nano (offline)"
+          }
+        }
+      }
+    },
+    "Cohere Transcribe 2 • 14 languages incl. German • Strong on medical terms • ~2.6GB • Offline" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 • 14 Sprachen, u. a. Deutsch • Stark bei medizinischen Fachbegriffen • ~2,6 GB • Offline"
+          }
+        }
+      }
+    },
+    "Cohere Transcribe 2 Nano • 14 languages incl. German • Strong on medical terms, faster • Offline" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 Nano • 14 Sprachen, u. a. Deutsch • Stark bei medizinischen Fachbegriffen, schneller • Offline"
+          }
+        }
+      }
+    },
+    "Cohere Transcribe 2 was successfully downloaded. The first transcription may take a moment to initialize the model; subsequent ones will be faster." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 wurde erfolgreich heruntergeladen. Die erste Transkription kann einen Moment dauern, bis das Modell bereit ist; danach geht es schneller."
+          }
+        }
+      }
+    },
+    "Cohere Transcribe 2 Nano was successfully downloaded. The first transcription may take a moment to initialize the model; subsequent ones will be faster." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere Transcribe 2 Nano wurde erfolgreich heruntergeladen. Die erste Transkription kann einen Moment dauern, bis das Modell bereit ist; danach geht es schneller."
+          }
+        }
+      }
+    },
+    "On-device Cohere dictation needs a Mac with Apple silicon." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere-Diktat auf dem Gerät braucht einen Mac mit Apple Silicon."
+          }
+        }
+      }
+    },
+    "The Cohere dictation model is not downloaded yet. Download it in Settings → Dictate." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Cohere-Diktatmodell ist noch nicht heruntergeladen. Laden Sie es in den Einstellungen → Diktieren herunter."
+          }
+        }
+      }
+    },
     "Add voice" : {
       "localizations" : {
         "de" : {

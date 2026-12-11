@@ -29,7 +29,8 @@ struct ModelImporterTests {
     return ModelImportRoots(
       whisper: base.appendingPathComponent("whisper"),
       mlxHub: base.appendingPathComponent("mlx"),
-      qwen3: base.appendingPathComponent("qwen3"))
+      qwen3: base.appendingPathComponent("qwen3"),
+      cohere: base.appendingPathComponent("cohere"))
   }
 
   /// A minimal complete WhisperKit model folder: the three required compiled components, each

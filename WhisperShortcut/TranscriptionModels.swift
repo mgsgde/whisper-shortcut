@@ -107,6 +107,11 @@ enum TranscriptionModel: String, CaseIterable {
   /// including German, Chinese, Japanese and Korean, which is the gap Parakeet's 25 European
   /// languages leaves. See `Qwen3ASRService`.
   case qwen3ASR = "qwen3-asr-1.7b"
+  /// Offline, MLX: Cohere Transcribe 2 (2B, 8-bit) through `mlx-audio-swift`. Not a
+  /// WhisperKit/Parakeet engine. 14 languages including German. See `CohereTranscribeService`.
+  case cohereTranscribe2 = "cohere-transcribe-2"
+  /// The Nano checkpoint of the same model: same languages, smaller download, faster decode.
+  case cohereTranscribe2Nano = "cohere-transcribe-2-nano"
 
   // OpenAI transcription models (cloud, OpenAI API key required).
   // `gpt-transcribe` is OpenAI's recommended starting model
@@ -166,6 +171,10 @@ enum TranscriptionModel: String, CaseIterable {
       return String(localized: "Parakeet Ultra (Offline)")
     case .qwen3ASR:
       return String(localized: "Qwen3 ASR 1.7B (Offline)")
+    case .cohereTranscribe2:
+      return String(localized: "Cohere Transcribe 2 (offline)")
+    case .cohereTranscribe2Nano:
+      return String(localized: "Cohere Transcribe 2 Nano (offline)")
     case .openAIGPTTranscribe:
       return "GPT Transcribe"
     case .openAIGPT4oTranscribe:
@@ -235,6 +244,9 @@ enum TranscriptionModel: String, CaseIterable {
     // would end in a multi-gigabyte download the model then cannot run — the same gate the
     // Settings download rows apply (`Qwen3ModelType.isOfferable`).
     case .qwen3ASR: return Qwen3ModelType.asr.isOfferable
+    // Both Cohere checkpoints need Apple silicon and 16 GB. Below that the download cannot run.
+    case .cohereTranscribe2: return CohereModelType.transcribe2.isOfferable
+    case .cohereTranscribe2Nano: return CohereModelType.nano.isOfferable
     default: return true
     }
   }
@@ -285,7 +297,8 @@ enum TranscriptionModel: String, CaseIterable {
     case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
          .gemini38Flash, .gemini35Transcribe, .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium,
          .whisperLarge, .openAIGPT4oTranscribe, .openAIGPT4oMiniTranscribe, .xaiTranscribe,
-         .selfHostedTranscription, .openRouterTranscription, .qwen3ASR:
+         .selfHostedTranscription, .openRouterTranscription, .qwen3ASR,
+         .cohereTranscribe2, .cohereTranscribe2Nano:
       return false
     }
   }
@@ -302,7 +315,8 @@ enum TranscriptionModel: String, CaseIterable {
     case .gemini31Pro:
       return .medium
     case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLarge,
-         .whisperLargeTurbo, .parakeetUltra, .qwen3ASR:
+         .whisperLargeTurbo, .parakeetUltra, .qwen3ASR,
+         .cohereTranscribe2, .cohereTranscribe2Nano:
       return .freeOffline
     case .openAIGPTTranscribe:
       return .low
@@ -351,6 +365,10 @@ enum TranscriptionModel: String, CaseIterable {
       return String(localized: "NVIDIA Parakeet Ultra • Turbo's accuracy, about 20× faster • 25 European languages • ~700MB • Offline")
     case .qwen3ASR:
       return String(localized: "Alibaba's Qwen3 ASR 1.7B • 11 languages incl. German, Chinese, Japanese, Korean • ~2.5GB • Offline")
+    case .cohereTranscribe2:
+      return String(localized: "Cohere Transcribe 2 • 14 languages incl. German • Strong on medical terms • ~2.6GB • Offline")
+    case .cohereTranscribe2Nano:
+      return String(localized: "Cohere Transcribe 2 Nano • 14 languages incl. German • Strong on medical terms, faster • Offline")
     case .openAIGPTTranscribe:
       return String(localized: "OpenAI's current transcription model • $0.0045/min • Glossary sent as keyword hints • Ignores the Dictation prompt")
     case .openAIGPT4oTranscribe:
@@ -513,6 +531,15 @@ enum TranscriptionModel: String, CaseIterable {
     }
   }
 
+  /// The Cohere checkpoint this selection loads, or nil for every other model.
+  var cohereModelType: CohereModelType? {
+    switch self {
+    case .cohereTranscribe2: return .transcribe2
+    case .cohereTranscribe2Nano: return .nano
+    default: return nil
+    }
+  }
+
   /// The dictation selection that runs a given on-device model. Inverse of `offlineModelType`.
   static func forOfflineModel(_ type: OfflineModelType) -> TranscriptionModel {
     switch type {
@@ -635,6 +662,9 @@ enum TranscriptionModel: String, CaseIterable {
     // `OfflineModelType`; its availability comes from its own store.
     if self == .qwen3ASR {
       return Qwen3ModelManager.shared.isModelAvailable(.asr)
+    }
+    if let cohereModelType {
+      return CohereModelManager.shared.isModelAvailable(cohereModelType)
     }
     guard isOffline, let offlineModelType = offlineModelType else {
       return false

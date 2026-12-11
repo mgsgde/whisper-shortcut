@@ -24,9 +24,15 @@ struct TranscriptionProviderTests {
     let hidden = Set(
       TranscriptionModel.allCases.filter { !$0.isSelectableForDictation })
     #expect(
-      hidden.subtracting([.whisperMedium, .whisperLarge, .qwen3ASR])
+      hidden.subtracting([
+        .whisperMedium, .whisperLarge, .qwen3ASR, .cohereTranscribe2, .cohereTranscribe2Nano,
+      ])
         == [.gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini38Flash, .openAIGPT4oTranscribe])
     #expect(TranscriptionModel.qwen3ASR.isSelectableForDictation == Qwen3ModelType.asr.isOfferable)
+    #expect(TranscriptionModel.cohereTranscribe2.isSelectableForDictation == CohereModelType.transcribe2.isOfferable)
+    #expect(
+      TranscriptionModel.cohereTranscribe2Nano.isSelectableForDictation
+        == CohereModelType.nano.isOfferable)
     #expect(!TranscriptionModel.selectableForDictation.contains(.whisperMedium))
     #expect(!TranscriptionModel.selectableForDictation.contains(.whisperLarge))
     // Turbo replaces them and is offered whether or not it is downloaded.
@@ -66,7 +72,7 @@ struct TranscriptionProviderTests {
     #expect(
       offline == [
         .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLarge, .whisperLargeTurbo,
-        .parakeetUltra, .qwen3ASR,
+        .parakeetUltra, .qwen3ASR, .cohereTranscribe2, .cohereTranscribe2Nano,
       ])
 
     for model in offline {

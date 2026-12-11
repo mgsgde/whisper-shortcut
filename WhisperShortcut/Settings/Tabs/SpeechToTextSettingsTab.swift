@@ -757,6 +757,7 @@ struct SpeechToTextSettingsTab: View {
           offlineModelRow(for: modelType)
         }
         qwen3ASRRow
+        cohereTranscribeRows
       }
 
       ModelImportSection(group: .speechToText, onError: { viewModel.showError($0) })
@@ -776,6 +777,38 @@ struct SpeechToTextSettingsTab: View {
         onError: { viewModel.showError($0) }
       ) {
         Text("11 languages")
+          .font(.caption)
+          .foregroundColor(.secondary)
+      }
+    }
+  }
+
+  /// Cohere Transcribe 2 is on-device but not a WhisperKit/Parakeet engine, so it is not an
+  /// `OfflineModelType`. Two rows, one store, hidden below 16 GB or on Intel.
+  @ViewBuilder
+  private var cohereTranscribeRows: some View {
+    if CohereModelType.transcribe2.isOfferable {
+      ModelDownloadRow(
+        store: CohereModelManager.shared,
+        model: CohereModelType.transcribe2,
+        downloadedMessage: String(
+          localized: "Cohere Transcribe 2 was successfully downloaded. The first transcription may take a moment to initialize the model; subsequent ones will be faster."),
+        onError: { viewModel.showError($0) }
+      ) {
+        Text("14 languages")
+          .font(.caption)
+          .foregroundColor(.secondary)
+      }
+    }
+    if CohereModelType.nano.isOfferable {
+      ModelDownloadRow(
+        store: CohereModelManager.shared,
+        model: CohereModelType.nano,
+        downloadedMessage: String(
+          localized: "Cohere Transcribe 2 Nano was successfully downloaded. The first transcription may take a moment to initialize the model; subsequent ones will be faster."),
+        onError: { viewModel.showError($0) }
+      ) {
+        Text("14 languages")
           .font(.caption)
           .foregroundColor(.secondary)
       }

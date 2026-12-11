@@ -19,14 +19,18 @@ struct DictateStreamingEligibilityTests {
     }
   }
 
-  /// Qwen3-ASR is on-device but its `generate` is not the `LocalSpeechService` actor. A chunk
-  /// in flight would overlap another `generate` on the one MLX model.
-  @Test("Qwen3-ASR never streams, downloaded or not")
-  func qwen3DoesNotStream() {
-    for downloaded in [true, false] {
-      #expect(
-        !DictateStreamingSession.isEligible(
-          model: .qwen3ASR, hasCredential: false, offlineModelDownloaded: downloaded))
+  /// Qwen3-ASR and Cohere Transcribe are on-device but their `generate` is not the
+  /// `LocalSpeechService` actor. A chunk in flight would overlap another `generate` on the
+  /// one MLX model.
+  @Test("Qwen3-ASR and Cohere never stream, downloaded or not")
+  func mlxASRDoesNotStream() {
+    for model: TranscriptionModel in [.qwen3ASR, .cohereTranscribe2, .cohereTranscribe2Nano] {
+      for downloaded in [true, false] {
+        #expect(
+          !DictateStreamingSession.isEligible(
+            model: model, hasCredential: false, offlineModelDownloaded: downloaded),
+          "\(model.rawValue)")
+      }
     }
   }
 

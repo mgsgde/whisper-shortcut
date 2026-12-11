@@ -140,7 +140,8 @@ extension TranscriptionModel {
     case .selfHostedTranscription:
       return .selfHosted
     case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLarge,
-         .whisperLargeTurbo, .parakeetUltra, .qwen3ASR:
+         .whisperLargeTurbo, .parakeetUltra, .qwen3ASR,
+         .cohereTranscribe2, .cohereTranscribe2Nano:
       return .offline
     }
   }

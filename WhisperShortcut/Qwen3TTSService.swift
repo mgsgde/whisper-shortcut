@@ -239,14 +239,14 @@ struct Qwen3TTSService {
     var merged = Data()
     // The speaker reference for every sentence: the persona's frozen clip when one exists,
     // otherwise nil until the first sentence has defined the voice.
-    var referenceAudio: MLXArray?
+    var referenceAudio: MaterializedArray?
     var referenceText: String?
 
     if modelType == .voiceDesign {
       if let cached = Qwen3VoiceReferenceStore.reference(for: persona.id),
         cached.sampleRate == model.sampleRate
       {
-        referenceAudio = MLXArray(cached.samples)
+        referenceAudio = MLXArray(cached.samples).materialized()
         referenceText = cached.text
         DebugLogger.log(
           "QWEN3-TTS: using frozen voice reference for \(persona.id) "
@@ -489,13 +489,13 @@ struct Qwen3TTSService {
     let model = try await Qwen3TTSModelLoader.shared.model(modelType)
     let text = Self.previewText(for: persona.language)
 
-    var referenceAudio: MLXArray?
+    var referenceAudio: MaterializedArray?
     var referenceText: String?
     if modelType == .voiceDesign {
       if let cached = Qwen3VoiceReferenceStore.reference(for: persona.id),
         cached.sampleRate == model.sampleRate
       {
-        referenceAudio = MLXArray(cached.samples)
+        referenceAudio = MLXArray(cached.samples).materialized()
         referenceText = cached.text
       } else if !Qwen3VoiceReferenceStore.isUserProvided(for: persona.id) {
         // No usable clip yet: create one first, so the preview is the voice the user will get and
@@ -506,7 +506,7 @@ struct Qwen3TTSService {
         if let cached = Qwen3VoiceReferenceStore.reference(for: persona.id),
           cached.sampleRate == model.sampleRate
         {
-          referenceAudio = MLXArray(cached.samples)
+          referenceAudio = MLXArray(cached.samples).materialized()
           referenceText = cached.text
         }
       }

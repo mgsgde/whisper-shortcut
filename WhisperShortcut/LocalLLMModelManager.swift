@@ -318,7 +318,7 @@ final class LocalLLMModelManager: ModelStore<LocalLLMModelType> {
   // MARK: - Download
 
   override func fetch(_ type: LocalLLMModelType, onProgress: @escaping (Double) -> Void) async throws {
-    let downloader = TransformersHubDownloader(api: HubApi(downloadBase: rootDirectory))
+    let downloader = TransformersHubDownloader(api: HubApi(downloadBase: rootDirectory, cache: nil))
     // Files only. Instantiating weights is `MLXModelLoader.container` so RAM is paid once.
     let filePatterns = ["*.safetensors", "*.json", "*.jinja"]
     _ = try await downloader.download(

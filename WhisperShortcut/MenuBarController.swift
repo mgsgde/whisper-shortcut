@@ -1346,6 +1346,11 @@ class MenuBarController: NSObject {
         Qwen3ModelManager.shared, Qwen3ModelType.asr, label: "Qwen3-ASR", reason: "launch",
         downloadIfMissing: false)
     }
+    if let cohereType = selectedModel.cohereModelType, cohereType.isOfferable {
+      prepareModelInBackground(
+        CohereModelManager.shared, cohereType, label: "Cohere", reason: "launch",
+        downloadIfMissing: false)
+    }
 
     MLXModelPaths.removeRetiredWeights()
     let selectedPrompt = PromptModel.loadPromptModel(
@@ -4157,6 +4162,10 @@ class MenuBarController: NSObject {
       // needs its own branch — otherwise selecting it left the user to find the download row.
       if newModel == .qwen3ASR, Qwen3ModelType.asr.isOfferable {
         prepareModelInBackground(Qwen3ModelManager.shared, Qwen3ModelType.asr, label: "Qwen3-ASR", reason: "selection")
+      }
+      if let cohereType = newModel.cohereModelType, cohereType.isOfferable {
+        prepareModelInBackground(
+          CohereModelManager.shared, cohereType, label: "Cohere", reason: "selection")
       }
     }
   }

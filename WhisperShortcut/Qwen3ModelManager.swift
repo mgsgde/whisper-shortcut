@@ -172,7 +172,7 @@ final class Qwen3ModelManager: ModelStore<Qwen3ModelType> {
   override func fetch(
     _ type: Qwen3ModelType, onProgress: @escaping (Double) -> Void
   ) async throws {
-    let downloader = TransformersHubDownloader(api: HubApi(downloadBase: rootDirectory))
+    let downloader = TransformersHubDownloader(api: HubApi(downloadBase: rootDirectory, cache: nil))
     // Everything the checkpoint needs: weights, configs, tokenizer files and the speech
     // tokenizer subfolder. `*.safetensors` covers the nested `speech_tokenizer/` too.
     let filePatterns = ["*.safetensors", "*.json", "*.txt", "*.jinja", "*.model"]
