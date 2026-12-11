@@ -26,6 +26,18 @@ struct GdBSpellingTests {
     }
   }
 
+  @Test("Cohere's bare 1 before GdB is Einzel only when a value follows", arguments: [
+    ("Kniegelenke, 1 GDB 30. Zweitens", "Kniegelenke, Einzel-GdB 30. Zweitens"),
+    ("1 GdB 20", "Einzel-GdB 20"),
+    ("1-GdB 30", "Einzel-GdB 30"),
+    ("1 GdB30", "Einzel-GdB 30"),
+    ("Punkt 1 GdB", "Punkt 1 GdB"),
+    ("Punkt 1 GDB", "Punkt 1 GdB"),
+  ])
+  func cohereBareOne(input: String, expected: String) {
+    #expect(GdBSpelling.normalize(input) == expected)
+  }
+
   @Test("An already correct token, a bare GdB, and other words stay")
   func unchanged() {
     for text in ["ein GdB von 50", "GdB", "AbGdB", "Hausgdbau", "einzeln reicht"] {
