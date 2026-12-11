@@ -199,8 +199,9 @@ extension ParakeetBackend {
     return ParakeetPunctuationTiming.fallbackWithoutTiming(text)
   }
 
-  /// The raw decode with its token timings, for the opt-in live tests only (no app code calls
-  /// it). Plain value types so the test target does not need to import FluidAudio.
+  /// The raw decode with its token timings. Live Meeting speaker alignment joins these into
+  /// words; the punctuation live tests read them too. Plain value types so the test target
+  /// does not need to import FluidAudio.
   func rawTokenTimings(audioURL: URL, language: String?) async throws
     -> (text: String, tokens: [(token: String, start: Double, end: Double)])
   {

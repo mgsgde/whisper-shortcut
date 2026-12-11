@@ -278,6 +278,8 @@ class SettingsViewModel: ObservableObject {
               return parsed
             },
             save: { UserDefaults.standard.set($0.rawValue, forKey: UserDefaultsKeys.liveMeetingChunkInterval) }),
+    .bool(\.liveMeetingRecognizeSpeakers, key: UserDefaultsKeys.liveMeetingRecognizeSpeakers,
+          default: SettingsDefaults.liveMeetingRecognizeSpeakers),
     .custom(\.liveMeetingSafeguardDuration,
             load: { MeetingSafeguardDuration.loadFromUserDefaults() },
             save: { UserDefaults.standard.set($0.rawValue, forKey: UserDefaultsKeys.liveMeetingSafeguardDurationSeconds) }),

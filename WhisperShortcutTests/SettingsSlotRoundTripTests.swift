@@ -58,6 +58,7 @@ struct SettingsSlotRoundTripTests {
     UserDefaultsKeys.chatFontDesign,
     UserDefaultsKeys.chatFollowNewContent,
     UserDefaultsKeys.liveMeetingChunkInterval,
+    UserDefaultsKeys.liveMeetingRecognizeSpeakers,
     UserDefaultsKeys.liveMeetingSafeguardDurationSeconds,
     UserDefaultsKeys.selectedTranscriptionModelForMeetings,
     UserDefaultsKeys.selectedMeetingSummaryModel,

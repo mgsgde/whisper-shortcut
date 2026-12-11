@@ -119,6 +119,12 @@ enum SettingTexts {
     caption: LocalizedStringResource("The model that drafts your writing style profile from your messages."),
     inIndex: false)
 
+  static let recognizeSpeakers = SettingText(
+    id: "meetings.recognize_speakers",
+    title: LocalizedStringResource("Recognize speakers"),
+    caption: LocalizedStringResource("Labels each turn as Speaker 1, Speaker 2, … Runs locally; no voice data leaves this Mac."),
+    inIndex: false)
+
   static let chunkInterval = SettingText(
     id: "meetings.chunk_interval",
     title: LocalizedStringResource("Interval:"),
@@ -261,7 +267,7 @@ enum SettingTexts {
     fieldHint, cleanup, settingsCloseOnFocusLoss, chatCloseOnFocusLoss, claudeWebSearch,
     screenshotSave, smartRewrite,
     chatModel, autoPaste, restoreClipboard, clearClipboard, fieldTextContext, dictatePromptModel,
-    screenshotContext, temperature, thinkingEffort, improvementModel, chunkInterval, meetingSafeguard,
+    screenshotContext, temperature, thinkingEffort, improvementModel, chunkInterval, recognizeSpeakers, meetingSafeguard,
     meetingSummaryModel, notificationsEnabled, saveUsageData, readAloudModel, readAloudSpeed,
     recordingConfirm, writingStyleEnabled,
     learnedQuickPrompts, fnKey, dictationLanguage, punctuation, dictationModel,

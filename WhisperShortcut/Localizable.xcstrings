@@ -31595,6 +31595,56 @@
           }
         }
       }
+    },
+    "Speakers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprecher"
+          }
+        }
+      }
+    },
+    "Who said what, recognized on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer hat was gesagt, erkannt auf diesem Mac"
+          }
+        }
+      }
+    },
+    "Recognize speakers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprecher erkennen"
+          }
+        }
+      }
+    },
+    "Labels each turn as Speaker 1, Speaker 2, … Runs locally; no voice data leaves this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennzeichnet jeden Redebeitrag als Sprecher 1, Sprecher 2, … Läuft lokal; keine Stimmdaten verlassen diesen Mac."
+          }
+        }
+      }
+    },
+    "Needs the offline model Parakeet Ultra (Settings → Dictate → Offline Models)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benötigt das Offline-Modell Parakeet Ultra (Einstellungen → Diktieren → Offline-Modelle)."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

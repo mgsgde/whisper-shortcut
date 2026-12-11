@@ -215,6 +215,8 @@ enum UserDefaultsKeys {
   // MARK: - Live Meeting Settings
   static let meetingTranscriptSectionExpanded = "meetingTranscriptSectionExpanded"
   static let liveMeetingChunkInterval = "liveMeetingChunkInterval"
+  /// Local FluidAudio speaker labels ("Speaker 1", "Speaker 2") for meeting chunks.
+  static let liveMeetingRecognizeSpeakers = "liveMeetingRecognizeSpeakers"
   /// Legacy Online / In person switch. Read only by `MeetingAudioPreference.migrateLegacyAudioMode`.
   static let liveMeetingAudioMode = "liveMeetingAudioMode"
   static let liveMeetingAudioPreference = "liveMeetingAudioPreference"

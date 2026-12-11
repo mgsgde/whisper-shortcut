@@ -25,8 +25,13 @@ final class LiveMeetingSession: NSObject {
   // MARK: - Collaborators
 
   /// Transcribes one recorded chunk. Injected so the session doesn't reach into the controller's
-  /// `SpeechService`.
+  /// `SpeechService`. Production passes the diarization prompt here.
   private let transcribeChunk: (URL) async throws -> String
+  /// The same chunk with no diarization prompt. Used when local speaker recognition is on.
+  /// Nil in tests, which keep `transcribeChunk` only.
+  private let transcribeChunkPlain: ((URL) async throws -> String)?
+  /// Local speaker labels for this process. Nil in tests.
+  private let speakerLabeler: MeetingSpeakerLabeler?
   /// Removes a delivered chunk file.
   private let cleanUpAudioFile: (URL) -> Void
   /// True while `appState` is `.recording(.liveMeeting)`. The session cannot read `appState`
@@ -68,9 +73,13 @@ final class LiveMeetingSession: NSObject {
     stopSafetyNetDelay: TimeInterval = 30,
     postProcessingOverride: (@MainActor (URL, [LiveMeetingChunk]) async -> Void)? = nil,
     postProcessingCalls: PostProcessingCalls? = nil,
-    presentEndedMeetingAlert: ((String) -> Void)? = nil
+    presentEndedMeetingAlert: ((String) -> Void)? = nil,
+    transcribeChunkPlain: ((URL) async throws -> String)? = nil,
+    speakerLabeler: MeetingSpeakerLabeler? = nil
   ) {
     self.transcribeChunk = transcribeChunk
+    self.transcribeChunkPlain = transcribeChunkPlain
+    self.speakerLabeler = speakerLabeler
     self.cleanUpAudioFile = cleanUpAudioFile
     self.appStateIsRecordingMeeting = appStateIsRecordingMeeting
     self.onStopping = onStopping
@@ -775,6 +784,9 @@ final class LiveMeetingSession: NSObject {
         // must not write the transcript back.
         noteTranscriptWrite(stem: url.deletingPathExtension().lastPathComponent)
         try? FileManager.default.removeItem(at: url)
+        MeetingSpeakerSidecar.remove(beside: url)
+        let discardedStem = url.deletingPathExtension().lastPathComponent
+        Task { await self.speakerLabeler?.discarded(stem: discardedStem) }
         let summaryURL = url.deletingPathExtension().appendingPathExtension("summary.md")
         try? FileManager.default.removeItem(at: summaryURL)
         try? FileManager.default.removeItem(at: MeetingListService.summaryMetaURL(transcriptFileURL: url))
@@ -956,7 +968,12 @@ final class LiveMeetingSession: NSObject {
           transcript: $0, model: model.speakerConsolidationModel)
       },
       summarize: { try await MeetingListService.generateSummaryText(transcript: $0, model: model) })
-    if !injected, MeetingListService.skipsSpeakerConsolidation(provider: model.provider) {
+    let speakerSidecar = MeetingSpeakerSidecar.exists(
+      stem: transcriptURL.deletingPathExtension().lastPathComponent)
+    if speakerSidecar {
+      // Labels already came from local diarization and are stable across chunks.
+      DebugLogger.log("LIVE-MEETING: Skipping speaker consolidation (local speaker labels)")
+    } else if !injected, MeetingListService.skipsSpeakerConsolidation(provider: model.provider) {
       DebugLogger.log(
         "LIVE-MEETING: Skipping speaker consolidation (on-device summary model \(model.rawValue))")
     } else if MeetingListService.distinctSpeakerCount(in: transcriptText) >= 2 {
@@ -1169,6 +1186,8 @@ final class LiveMeetingSession: NSObject {
     guard FileManager.default.fileExists(atPath: transcriptURL.path) else {
       DebugLogger.log("MEETING-BACKLOG: Transcript for \(stem) is gone; discarding its kept audio")
       MeetingAudioBacklog.remove(stem: stem)
+      MeetingSpeakerSidecar.remove(stem: stem)
+      Task { await self.speakerLabeler?.discarded(stem: stem) }
       return (0, 0, nil)
     }
     var recoveredChunks: [LiveMeetingChunk] = []
@@ -1178,7 +1197,7 @@ final class LiveMeetingSession: NSObject {
     for item in MeetingAudioBacklog.items(stem: stem) {
       attempted += 1
       do {
-        let text = try await transcribeChunk(item.url)
+        let text = try await transcribeMeetingAudio(item.url, startTime: item.startTime, stem: stem)
           .trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty {
           recoveredChunks.append(LiveMeetingChunk(startTime: item.startTime, text: text))
@@ -1278,6 +1297,9 @@ final class LiveMeetingSession: NSObject {
         try FileManager.default.removeItem(at: newURL)
       }
       try FileManager.default.moveItem(at: url, to: newURL)
+      MeetingSpeakerSidecar.move(from: url, to: newURL)
+      let labeler = speakerLabeler
+      Task { await labeler?.renamed(from: currentStem, to: newStem) }
       // The live notes were written under the old stem while the meeting ran; without moving them
       // too, naming a meeting on the way out would orphan every note it collected.
       let oldNotes = MeetingListService.notesURL(transcriptFileURL: url)
@@ -1653,6 +1675,19 @@ final class LiveMeetingSession: NSObject {
     let saved = UserDefaults.standard.double(forKey: UserDefaultsKeys.liveMeetingChunkInterval)
     return saved > 0 ? saved : SettingsDefaults.liveMeetingChunkInterval.rawValue
   }
+
+  /// Cloud transcription, and local speaker labels when the labeler is active.
+  /// The audio file is still on disk until this returns; the caller deletes it afterwards.
+  private func transcribeMeetingAudio(
+    _ url: URL, startTime: TimeInterval, stem: String?
+  ) async throws -> String {
+    guard let speakerLabeler, let stem, let transcribeChunkPlain else {
+      return try await transcribeChunk(url)
+    }
+    return try await speakerLabeler.transcribe(
+      audioURL: url, chunkStart: startTime, stem: stem,
+      prompted: transcribeChunk, plain: transcribeChunkPlain)
+  }
 }
 
 // MARK: - LiveMeetingRecorderDelegate
@@ -1709,7 +1744,9 @@ extension LiveMeetingSession: LiveMeetingRecorderDelegate {
 
     Task {
       do {
-        let text = try await transcribeChunk(audioURL)
+        let text = try await transcribeMeetingAudio(
+          audioURL, startTime: startTime,
+          stem: chunkTranscriptURL?.deletingPathExtension().lastPathComponent)
 
         let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 

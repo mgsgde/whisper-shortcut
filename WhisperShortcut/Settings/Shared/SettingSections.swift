@@ -44,6 +44,7 @@ enum SettingSectionID: String, CaseIterable {
   case meetingsSummaryModel = "meetings.summary_model"
   case meetingsClaude = "meetings.claude"
   case meetingsChunkInterval = "meetings.chunk_interval"
+  case meetingsSpeakers = "meetings.speakers"
   case meetingsSafeguard = "meetings.safeguard"
 
   case chatModel = "chat.model"
@@ -101,7 +102,7 @@ enum SettingSectionID: String, CaseIterable {
       .dictatePromptQuickPrompts, .dictatePromptInstructions, .writingStyle,
       .screenshotSave, .readAloudModel, .readAloudVoice, .readAloudSpeed, .readAloudSmartRewrite,
       .readAloudRewritePrompt, .meetingsTranscriptionModel, .meetingsSummaryModel,
-      .meetingsChunkInterval, .meetingsSafeguard, .chatModel, .chatAppearance, .chatOpenRouter,
+      .meetingsChunkInterval, .meetingsSpeakers, .meetingsSafeguard, .chatModel, .chatAppearance, .chatOpenRouter,
       .chatChatGPTPlan, .chatWebSearch, .chatSystemPrompt, .chatCommands, .chatMemory, .chatFolders,
       .chatFolderMap, .chatWindow, .chatAlwaysAllowed, .chatOfflineModels, .generalWindow,
       .generalShortcuts, .generalClipboard, .generalStartup, .notificationsPopup,
@@ -167,6 +168,8 @@ enum SettingSectionID: String, CaseIterable {
       return ["meetings.summary_model"]
     case .meetingsChunkInterval:
       return ["meetings.chunk_interval"]
+    case .meetingsSpeakers:
+      return ["meetings.recognize_speakers"]
     case .meetingsSafeguard:
       return ["meetings.safeguard_duration"]
     case .chatModel:

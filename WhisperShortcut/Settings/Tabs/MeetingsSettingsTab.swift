@@ -30,6 +30,7 @@ struct MeetingsSettingsTab: View {
 
       AdvancedSettingsGroup {
         meetingChunkIntervalSection
+        meetingSpeakersSection
         meetingSafeguardSection
       }
     }
@@ -116,6 +117,36 @@ struct MeetingsSettingsTab: View {
       Text(SettingTexts.chunkInterval.caption)
         .font(.callout)
         .foregroundColor(.secondary)
+    }
+  }
+
+  // MARK: - Speakers
+  @ViewBuilder
+  private var meetingSpeakersSection: some View {
+    VStack(alignment: .leading, spacing: SettingsConstants.internalSectionSpacing) {
+      SectionHeader(
+        title: "Speakers",
+        systemImage: "person.2.wave.2",
+        subtitle: "Who said what, recognized on this Mac",
+        section: .meetingsSpeakers
+      )
+
+      Toggle(isOn: $viewModel.data.liveMeetingRecognizeSpeakers) {
+        Text(SettingTexts.recognizeSpeakers.title)
+      }
+      .onChange(of: viewModel.data.liveMeetingRecognizeSpeakers) { _, _ in
+        Task { await viewModel.saveSettings() }
+      }
+
+      Text(SettingTexts.recognizeSpeakers.caption)
+        .font(.callout)
+        .foregroundColor(.secondary)
+
+      if !ParakeetBackend.isDownloaded {
+        Text("Needs the offline model Parakeet Ultra (Settings → Dictate → Offline Models).")
+          .font(.callout)
+          .foregroundColor(.secondary)
+      }
     }
   }
 

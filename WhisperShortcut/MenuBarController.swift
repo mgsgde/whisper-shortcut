@@ -353,21 +353,7 @@ class MenuBarController: NSObject {
   /// lifecycle through the callbacks below rather than mutating the app's source of truth.
   private lazy var liveMeeting = LiveMeetingSession(
     transcribeChunk: { [unowned self] url in
-      try await NoSpeechContext.run(.liveMeetingChunk, audioURL: url) {
-      try await self.speechService.transcribe(
-        audioURL: url,
-        preferredModel: TranscriptionModel.loadSelectedForMeeting(),
-        promptOverride: AppConstants.liveMeetingDiarizationPrompt,
-        cancellable: false,
-        // A meeting chunk is background bookkeeping, so it must not drive the foreground chunk
-        // pipeline — the same rule streaming dictate chunks already follow. It was doing both
-        // visible halves of that: raising a "Processing Audio" → "Merging transcription
-        // results…" popup pair on every chunk rotation (every 12–60 s, ~40 times in a
-        // 25-minute meeting), and clobbering `appState` with `.processing(.splitting)` on top
-        // of the recording state each time.
-        reportsProgress: false
-      )
-      }
+      try await self.transcribeMeetingChunk(url, diarizationPrompt: true)
     },
     cleanUpAudioFile: { [weak self] url in self?.cleanupAudioFile(at: url) },
     appStateIsRecordingMeeting: { [weak self] in self?.appState.recordingMode == .liveMeeting },
@@ -384,7 +370,11 @@ class MenuBarController: NSObject {
     onBacklogChanged: { [weak self] in
       guard let self, let menu = self.statusItem?.menu else { return }
       self.updateMeetingBacklogItems(menu)
-    })
+    },
+    transcribeChunkPlain: { [unowned self] url in
+      try await self.transcribeMeetingChunk(url, diarizationPrompt: false)
+    },
+    speakerLabeler: MeetingSpeakerLabeler())
 
   /// True when live meeting is active (recording or stopping with pending chunks).
   private var isLiveMeetingActive: Bool {
@@ -2765,6 +2755,26 @@ class MenuBarController: NSObject {
   static func meetingRowTitle(isActive: Bool, canResume: Bool) -> LocalizedStringResource {
     if isActive { return "Stop Meeting Transcription" }
     return canResume ? "Resume Meeting Transcription" : "Start Meeting Transcription"
+  }
+
+  /// One meeting chunk. `diarizationPrompt` is the cloud "Speaker A:" instruction, used only
+  /// when local speaker recognition is off.
+  private func transcribeMeetingChunk(_ url: URL, diarizationPrompt: Bool) async throws -> String {
+    try await NoSpeechContext.run(.liveMeetingChunk, audioURL: url) {
+      try await self.speechService.transcribe(
+        audioURL: url,
+        preferredModel: TranscriptionModel.loadSelectedForMeeting(),
+        promptOverride: diarizationPrompt ? AppConstants.liveMeetingDiarizationPrompt : nil,
+        cancellable: false,
+        // A meeting chunk is background bookkeeping, so it must not drive the foreground chunk
+        // pipeline — the same rule streaming dictate chunks already follow. It was doing both
+        // visible halves of that: raising a "Processing Audio" → "Merging transcription
+        // results…" popup pair on every chunk rotation (every 12–60 s, ~40 times in a
+        // 25-minute meeting), and clobbering `appState` with `.processing(.splitting)` on top
+        // of the recording state each time.
+        reportsProgress: false
+      )
+    }
   }
 
   /// Hotkey handler: picks the right action based on current state.

@@ -289,11 +289,11 @@ final class MeetingListService: ObservableObject {
     try await generate(prompt: AppConstants.meetingConsolidationPrompt(transcript: transcript), model: model, label: "MEETING-CONSOLIDATE", thinkingLevel: .minimal)
   }
 
-  /// Counts distinct `Speaker X` labels in a transcript. Consolidation only reconciles labels
-  /// across chunks, so with 0–1 distinct speakers there's nothing to reconcile and the (paid,
-  /// full-transcript-output) consolidation pass can be skipped entirely.
+  /// Counts distinct `Speaker X` labels in a transcript (`Speaker A`, `Speaker 1`, `Speaker 12`).
+  /// Consolidation only reconciles labels across chunks, so with 0–1 distinct speakers there's
+  /// nothing to reconcile and the (paid, full-transcript-output) consolidation pass can be skipped.
   static func distinctSpeakerCount(in transcript: String) -> Int {
-    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+([A-Za-z])\b"#) else { return 0 }
+    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+([A-Za-z0-9]{1,3})\b"#) else { return 0 }
     let range = NSRange(transcript.startIndex..., in: transcript)
     var labels = Set<String>()
     regex.enumerateMatches(in: transcript, range: range) { match, _, _ in
