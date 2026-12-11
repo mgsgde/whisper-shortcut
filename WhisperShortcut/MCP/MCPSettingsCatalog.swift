@@ -74,6 +74,7 @@ enum ShortcutValidation {
       ("Read Aloud Prompt", config.readAloudPrompt),
       ("Add to Glossary", config.addToGlossary),
       ("Dictate Live", config.liveDictate),
+      ("Paste Last Dictation", config.pasteLastDictation),
     ]
     return conflictingSlot(key: key, modifiers: modifiers, among: slots, excluding: excluding)
   }
@@ -1131,6 +1132,10 @@ enum MCPSettingsCatalog {
     settings.append(shortcutSetting(
       id: "shortcuts.live_dictate", title: "Dictate Live shortcut", slot: "Dictate Live",
       keyPath: \.liveDictate, unavailableReason: directDownloadOnly))
+    settings.append(shortcutSetting(
+      id: "shortcuts.paste_last_dictation", title: "Paste Last Dictation shortcut",
+      slot: "Paste Last Dictation",
+      keyPath: \.pasteLastDictation, unavailableReason: directDownloadOnly))
     settings.append(shortcutSetting(
       id: "shortcuts.open_chat", title: "Open Chat shortcut", slot: "Open Chat",
       keyPath: \.openChat))

@@ -120,6 +120,7 @@ class SettingsViewModel: ObservableObject {
       target.readAloudPrompt = currentConfig.readAloudPrompt.isEnabled ? currentConfig.readAloudPrompt : nil
       target.addToGlossary = currentConfig.addToGlossary.isEnabled ? currentConfig.addToGlossary : nil
       target.liveDictate = currentConfig.liveDictate.isEnabled ? currentConfig.liveDictate : nil
+      target.pasteLastDictation = currentConfig.pasteLastDictation.isEnabled ? currentConfig.pasteLastDictation : nil
     }
     apply(to: &data)
     apply(to: &persisted)
@@ -317,6 +318,7 @@ class SettingsViewModel: ObservableObject {
     data.readAloudPrompt = currentConfig.readAloudPrompt.isEnabled ? currentConfig.readAloudPrompt : nil
     data.addToGlossary = currentConfig.addToGlossary.isEnabled ? currentConfig.addToGlossary : nil
     data.liveDictate = currentConfig.liveDictate.isEnabled ? currentConfig.liveDictate : nil
+    data.pasteLastDictation = currentConfig.pasteLastDictation.isEnabled ? currentConfig.pasteLastDictation : nil
 
     for slot in Self.slots { slot.load(&data) }
 
@@ -504,6 +506,10 @@ class SettingsViewModel: ObservableObject {
       field: .liveDictateShortcut, label: String(localized: "Dictate Live"),
       read: { $0.liveDictate }, write: { $0.liveDictate = $1 },
       applyToConfig: { $0.liveDictate = resolvedOrDisabled($1, factoryDefault: ShortcutConfig.default.liveDictate) }),
+    ConfigurableShortcutSlot(
+      field: .pasteLastDictationShortcut, label: String(localized: "Paste Last Dictation"),
+      read: { $0.pasteLastDictation }, write: { $0.pasteLastDictation = $1 },
+      applyToConfig: { $0.pasteLastDictation = resolvedOrDisabled($1, factoryDefault: ShortcutConfig.default.pasteLastDictation) }),
   ]
 
   /// The shortcut half of `data` as a `ShortcutConfig`. Also used by the onboarding Done step,
@@ -527,6 +533,7 @@ class SettingsViewModel: ObservableObject {
     let readAloudPrompt = data.readAloudPrompt ?? disable(factory.readAloudPrompt)
     let addToGlossary = data.addToGlossary ?? disable(factory.addToGlossary)
     let liveDictate = data.liveDictate ?? disable(factory.liveDictate)
+    let pasteLastDictation = data.pasteLastDictation ?? disable(factory.pasteLastDictation)
     let newConfig = ShortcutConfig(
       startRecording: startRecording,
       startPrompting: startPrompting,
@@ -536,6 +543,7 @@ class SettingsViewModel: ObservableObject {
       readAloud: readAloud,
       addToGlossary: addToGlossary,
       liveDictate: liveDictate,
+      pasteLastDictation: pasteLastDictation,
       readAloudPrompt: readAloudPrompt
     )
     return newConfig

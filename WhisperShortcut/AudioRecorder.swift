@@ -186,6 +186,7 @@ class AudioRecorder: NSObject, DictationAudioRecording {
             NSLocalizedDescriptionKey: String(localized: "Failed to start recording")
           ])
       }
+      SleepAssertion.begin(.dictation)
       delegate?.audioRecorderDidBeginRecording()
       meteringTimer = Timer.scheduledTimer(
         withTimeInterval: Self.meteringInterval, repeats: true
@@ -212,6 +213,7 @@ class AudioRecorder: NSObject, DictationAudioRecording {
 
   @discardableResult
   func stopRecording() -> Bool {
+    SleepAssertion.end(.dictation)
     startGeneration += 1
     meteringTimer?.invalidate()
     meteringTimer = nil
@@ -227,6 +229,7 @@ class AudioRecorder: NSObject, DictationAudioRecording {
   }
 
   func cleanup() {
+    SleepAssertion.end(.dictation)
     startGeneration += 1
     meteringTimer?.invalidate()
     meteringTimer = nil
@@ -262,6 +265,12 @@ extension AudioRecorder: MicrophoneRecorderDelegate {
       }
     }
 
+    // stopRecording already released this when the user stopped. A finish that arrives without
+    // that call (the recorder died on its own) still has to drop it. A newer recording that
+    // already replaced this recorder keeps its own token.
+    if audioRecorder === recorder || audioRecorder == nil {
+      SleepAssertion.end(.dictation)
+    }
     if flag, let url = url {
 
       // Verify the file has content
@@ -294,6 +303,9 @@ extension AudioRecorder: MicrophoneRecorderDelegate {
   }
 
   func microphoneRecorderEncodeErrorDidOccur(_ recorder: MicrophoneRecorder, error: Error?) {
+    if audioRecorder === recorder || audioRecorder == nil {
+      SleepAssertion.end(.dictation)
+    }
     if let error = error {
 
       delegate?.audioRecorderDidFailWithError(error)

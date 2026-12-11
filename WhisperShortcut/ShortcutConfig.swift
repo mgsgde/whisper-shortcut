@@ -250,6 +250,10 @@ struct ShortcutConfig: Codable, Equatable {
   /// A default value, so the memberwise init — and every existing call site — stays as it was.
   var liveDictate: ShortcutDefinition = ShortcutDefinition(
     key: .five, modifiers: [.control, .option], isEnabled: false)
+  /// Pastes the newest dictation at the cursor. Ships disabled, like Dictate Live: the key is only
+  /// a suggestion, and the user turns it on in Settings. Direct download only (it pastes).
+  var pasteLastDictation: ShortcutDefinition = ShortcutDefinition(
+    key: .six, modifiers: [.control, .option], isEnabled: false)
   /// Read Aloud Prompt: Dictate Prompt whose reply is spoken, not pasted. Direct download only
   /// (the selection capture copies with ⌘C, which needs Accessibility). A default value, so the
   /// memberwise init — and every existing call site — stays as it was.
@@ -375,6 +379,7 @@ extension ShortcutConfig {
     available.readAloudPrompt = disabled(config.readAloudPrompt)
     available.addToGlossary = disabled(config.addToGlossary)
     available.liveDictate = disabled(config.liveDictate)
+    available.pasteLastDictation = disabled(config.pasteLastDictation)
     return available
   }
 
@@ -634,6 +639,7 @@ class ShortcutConfigManager {
     static let readAloudKey = "shortcut_read_aloud"
     static let addToGlossaryKey = "shortcut_add_to_glossary"
     static let liveDictateKey = "shortcut_live_dictate"
+    static let pasteLastDictationKey = "shortcut_paste_last_dictation"
     static let readAloudPromptKey = "shortcut_read_aloud_prompt"
   }
 
@@ -728,6 +734,8 @@ class ShortcutConfigManager {
       loadShortcut(for: Constants.addToGlossaryKey) ?? ShortcutConfig.default.addToGlossary
     let liveDictate =
       loadShortcut(for: Constants.liveDictateKey) ?? ShortcutConfig.default.liveDictate
+    let pasteLastDictation =
+      loadShortcut(for: Constants.pasteLastDictationKey) ?? ShortcutConfig.default.pasteLastDictation
     let readAloudPrompt =
       loadShortcut(for: Constants.readAloudPromptKey) ?? ShortcutConfig.default.readAloudPrompt
     let loaded = ShortcutConfig(
@@ -739,6 +747,7 @@ class ShortcutConfigManager {
       readAloud: readAloud,
       addToGlossary: addToGlossary,
       liveDictate: liveDictate,
+      pasteLastDictation: pasteLastDictation,
       readAloudPrompt: readAloudPrompt
     )
     // Filter the value callers read. Writing the disabled flags back would clear a binding
@@ -768,6 +777,7 @@ class ShortcutConfigManager {
       saveShortcut(config.readAloudPrompt, for: Constants.readAloudPromptKey)
     }
     saveShortcut(config.liveDictate, for: Constants.liveDictateKey)
+    saveShortcut(config.pasteLastDictation, for: Constants.pasteLastDictationKey)
 
     // Post notification for shortcut updates
     NotificationCenter.default.post(name: .shortcutsChanged, object: config)

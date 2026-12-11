@@ -153,7 +153,7 @@ struct DictationOnlyModeTests {
     let registered = Set(ShortcutSlot.allCases.filter {
       DictationOnlyMode.registersShortcut($0, enabled: true)
     })
-    #expect(registered == [.dictate, .dictateLive, .addToGlossary, .openSettings])
+    #expect(registered == [.dictate, .dictateLive, .addToGlossary, .pasteLastDictation, .openSettings])
   }
 }
 

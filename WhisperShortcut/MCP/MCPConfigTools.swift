@@ -112,6 +112,7 @@ struct MCPConfigTools {
     if !isAppStore {
       rows.append(shortcutRow("Add to Glossary", config.addToGlossary))
       rows.append(shortcutRow("Dictate Live", config.liveDictate))
+      rows.append(shortcutRow("Paste Last Dictation", config.pasteLastDictation))
     }
     return rows
   }
@@ -1058,6 +1059,7 @@ struct MCPConfigTools {
     }
     parts.append("## Why settings can't fix it\n\(whyNotSettings)")
     parts.append(configurationAppendix())
+    parts.append(PasteDiagnosis.section())
     parts.append(
       "---\nReported by an AI app via WhisperShortcut's MCP server.\n\(FeedbackLinks.environmentBlock)")
     return parts.joined(separator: "\n\n")
