@@ -36,6 +36,12 @@ actor MeetingSpeakerDiarizer {
     }
   }
 
+  /// Waits for the same download `downloadInBackgroundIfMissing` only starts.
+  /// Meeting chunks must not call this. The opt-in live test does, and only there.
+  func ensureModelsInstalled() async throws {
+    _ = try await loadManager()
+  }
+
   func segments(of audioURL: URL) async throws -> [LocalSpeakerSegment] {
     // Never a download. The background helper owns that, and it is not awaited here.
     guard Self.modelsAreInstalled() || manager != nil else {

@@ -203,10 +203,15 @@ final class MeetingListService: ObservableObject {
     transcriptFileURL.deletingPathExtension().appendingPathExtension("notes.md")
   }
 
+  /// Nil in the app. The speaker live test points transcripts and sidecars here so a run never
+  /// writes into the user's Meetings folder. The test host shares that folder with the Dev app.
+  static var transcriptDirectoryOverride: URL?
+
   static func transcriptURL(forStem stem: String) -> URL {
-    AppSupportPaths.whisperShortcutApplicationSupportURL()
-      .appendingPathComponent(AppConstants.liveMeetingTranscriptDirectory)
-      .appendingPathComponent("\(stem).txt")
+    let directory = transcriptDirectoryOverride
+      ?? AppSupportPaths.whisperShortcutApplicationSupportURL()
+        .appendingPathComponent(AppConstants.liveMeetingTranscriptDirectory)
+    return directory.appendingPathComponent("\(stem).txt")
   }
 
   /// Persists the full note list for a meeting. Rewrites the whole (small) file — notes are
