@@ -1206,7 +1206,7 @@ extension PopupNotificationWindow {
     present(ignoresPreference: true) {
       let popup = PopupNotificationWindow(
         title: String(localized: "Meeting"),
-        text: String(localized: "Meeting: no text for 3 min – still recording"),
+        text: String(localized: "No text for 3 min – still recording"),
         kind: .warning,
         dismissAction: { meetingStallPopup = nil },
         persistsUntilDismissed: true

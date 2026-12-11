@@ -13395,12 +13395,12 @@
         }
       }
     },
-    "Meeting: no text for 3 min – still recording" : {
+    "No text for 3 min – still recording" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meeting: seit 3 Min. kein Text – Aufnahme läuft weiter"
+            "value" : "Seit 3 Min. kein Text – Aufnahme läuft weiter"
           }
         }
       }
