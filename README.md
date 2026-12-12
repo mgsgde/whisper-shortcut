@@ -26,6 +26,7 @@ The welcome tour on first launch walks you through permissions, picking a provid
 
 **Dictation**
 - **Dictate**: speak, and the transcription is pasted at the cursor and copied to the clipboard. Names and jargon go in a Glossary so they come out right. Settings → Dictate offers one-click starter lists of German specialist terms (orthopedics, psychiatry/psychotherapy, expert reports). An optional "Clean up dictation" switch (Settings → Dictate → Advanced) removes fillers and self-corrections with a second text model from the same provider.
+- **Paste Last Dictation**: inserts your newest dictation at the cursor. No shortcut until you set one in Settings → General. The menu item sits next to Copy Last Transcription and hides while history is empty.
 - **Dictate Live**: text appears at the cursor after every short pause while you keep talking (on-device with Parakeet Ultra on Apple silicon, or with any cloud model).
 - **Microphone choice**: with a headset or dictation microphone (such as a SpeechMike) plugged in, pick it in Settings → Dictate → Microphone, or in the menu bar under Microphone, and Dictate and Live Meeting record from it, whatever macOS has as its input. If it is unplugged, the app records from the system default and says so.
 - **Dictation only**: a mode for people who only want to dictate. It hides Chat, meetings, Dictate Prompt, Read Aloud and the other features; nothing is deleted, and switching it off in Settings → General brings them back. Picked on the first screen of the welcome tour, it also sets up offline dictation with spoken punctuation and walks through a test dictation.
@@ -67,6 +68,7 @@ Settings, Chat and connected AI apps show a warning when the additions read like
 | Action | Default shortcut |
 | --- | --- |
 | Dictate | ⌃⌥1 |
+| Paste Last Dictation | none |
 | Dictate Prompt | ⌃⌥2 |
 | Template | not set (Settings → Templates) |
 | Screenshot | ⌃⌥3 |
@@ -75,7 +77,7 @@ Settings, Chat and connected AI apps show a warning when the additions read like
 | Chat | ⌥Space |
 | Settings | ⌃⌥0 |
 
-All of them can be changed in Settings → General; F1–F20 can be bound without a modifier, for a keyboard with a dictation key. In the direct-download build, pressing 🌐 Fn once starts dictation and pressing it again stops. Installs from before these defaults keep ⌘1–⌘4 and ⌘0. Dictate Live and Add Selection to Glossary have no default shortcut.
+All of them can be changed in Settings → General; F1–F20 can be bound without a modifier, for a keyboard with a dictation key. In the direct-download build, pressing 🌐 Fn once starts dictation and pressing it again stops. Installs from before these defaults keep ⌘1–⌘4 and ⌘0. Dictate Live, Add Selection to Glossary and Paste Last Dictation have no default shortcut.
 
 ## Models and keys
 

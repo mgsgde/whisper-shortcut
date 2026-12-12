@@ -2509,6 +2509,7 @@ struct SettingsDefaults {
   static let readAloudPrompt: ShortcutDefinition? = nil
   static let addToGlossary: ShortcutDefinition? = nil
   static let liveDictate: ShortcutDefinition? = nil
+  static let pasteLastDictation: ShortcutDefinition? = nil
 
   // MARK: - Model & Prompt Settings
   // Chat defaults to 3.8 Flash — the current Gemini workhorse (GA 2026-09-02), same
@@ -2743,6 +2744,7 @@ struct SettingsData: Equatable {
   var readAloudPrompt: ShortcutDefinition? = SettingsDefaults.readAloudPrompt
   var addToGlossary: ShortcutDefinition? = SettingsDefaults.addToGlossary
   var liveDictate: ShortcutDefinition? = SettingsDefaults.liveDictate
+  var pasteLastDictation: ShortcutDefinition? = SettingsDefaults.pasteLastDictation
 
   // MARK: - Transcription tuning
   var transcriptionTemperature: TranscriptionTemperature = SettingsDefaults.transcriptionTemperature
@@ -2862,6 +2864,7 @@ enum SettingsFocusField: Hashable {
   case readAloudPromptShortcut
   case addToGlossaryShortcut
   case liveDictateShortcut
+  case pasteLastDictationShortcut
   /// A dictation template's own shortcut (Settings → Dictate Prompt → Templates).
   case templateShortcut(UUID)
   /// The generic template shortcut that starts the last-used template (same section).

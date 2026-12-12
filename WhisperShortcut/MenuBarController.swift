@@ -55,6 +55,8 @@ class MenuBarController: NSObject {
     case microphone = 139
     /// "Improve Setup…". No shortcut. Hidden with the Chat row.
     case improveSetup = 140
+    /// "Paste Last Dictation". Direct download only. Hidden while history is empty.
+    case pasteLastDictation = 141
   }
 
   /// Rows that stay in the status menu until onboarding is finished. Everything else would only
@@ -617,6 +619,9 @@ class MenuBarController: NSObject {
       createMenuItem(
         "Copy Last Transcription", action: #selector(copyLastTranscription),
         tag: .copyLastTranscription))
+    #if !APP_STORE
+    menu.addItem(makePasteLastDictationItem())
+    #endif
     let recentItem = createMenuItem(
       "Recent Transcriptions", action: nil, tag: .recentTranscriptions)
     recentItem.submenu = NSMenu()
@@ -1801,6 +1806,7 @@ class MenuBarController: NSObject {
     let entries = Array(
       TranscriptionHistoryStore.shared.dictationEntries.prefix(TranscriptionHistoryStore.menuEntries))
     menu.item(withTag: MenuTag.copyLastTranscription.rawValue)?.isHidden = entries.isEmpty
+    menu.item(withTag: MenuTag.pasteLastDictation.rawValue)?.isHidden = entries.isEmpty
 
     // Drops away once the retained file is gone (recovered, or replaced by a newer cancellation).
     let hasCancelled = cancelledRecordingURL.map {
@@ -1873,6 +1879,59 @@ class MenuBarController: NSObject {
     formatter.timeStyle = .medium
     return formatter
   }()
+
+  #if !APP_STORE
+  /// Same shortcut column as the other configurable rows. Recreated when the binding changes.
+  private func makePasteLastDictationItem() -> NSMenuItem {
+    let item = createMenuItem(
+      "Paste Last Dictation", action: #selector(pasteLastDictation), tag: .pasteLastDictation)
+    let shortcut = currentConfig.pasteLastDictation
+    if shortcut.isEnabled {
+      let keyChar = StatusMenuTitle.keyEquivalentCharacter(for: shortcut.key)
+      if !keyChar.isEmpty {
+        item.keyEquivalent = keyChar
+        item.keyEquivalentModifierMask = shortcut.modifiers
+      }
+    }
+    item.title = StatusMenuTitle.render(
+      base: String(localized: "Paste Last Dictation"), isEnabled: shortcut.isEnabled,
+      keyEquivalent: item.keyEquivalent, display: shortcut.displayString)
+    return item
+  }
+
+  /// Pastes the newest dictation at the cursor, through the same permission check and clipboard
+  /// fallback as a normal dictation. Nothing is pasted when history is empty.
+  @objc func pasteLastDictation() {
+    Task { @MainActor in
+      await self.pasteNewestDictationAtCursor()
+    }
+  }
+
+  @MainActor
+  private func pasteNewestDictationAtCursor() async {
+    guard let entry = TranscriptionHistoryStore.shared.dictationEntries.first else {
+      DebugLogger.log("TRANSCRIPTION-HISTORY: Paste requested but history is empty")
+      return
+    }
+    captureClipboardRestorePointIfEnabled()
+    clipboardManager.copyToClipboard(text: entry.text)
+    let front = NSWorkspace.shared.frontmostApplication
+    let outcome = await autoPasteIfEnabled(
+      into: Self.pasteTarget(of: front),
+      ownTextWindowAtStart: Self.ownFocusedTextWindowNumber(),
+      honorClipboardOnly: false,
+      useOverrides: true)
+    DebugLogger.log(
+      "TRANSCRIPTION-HISTORY: Paste last dictation \(entry.text.count) chars "
+        + (outcome == nil ? "left on the clipboard" : "sent ⌘V"))
+    guard case .idle = appState else { return }
+    if outcome == nil {
+      appState = appState.showSuccess(PasteTargetPolicy.copiedHint)
+    } else {
+      appState = appState.showSuccess(String(localized: "Pasted last dictation"))
+    }
+  }
+  #endif
 
   @objc private func copyLastTranscription() {
     guard let entry = TranscriptionHistoryStore.shared.dictationEntries.first else {
@@ -3679,6 +3738,7 @@ class MenuBarController: NSObject {
       DebugLogger.log(
         "LIVE-DICTATE: Typed \(text.count) chars into \(target?.bundleId ?? "unknown") in \(ms) ms (chunks=\(chunkCount))"
       )
+      notePasteOutcome(pasted: true, targetBundleId: target?.bundleId)
       let remaining = AppConstants.livePieceGapDelay - Date().timeIntervalSince(started)
       if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
       return true
@@ -3713,6 +3773,7 @@ class MenuBarController: NSObject {
     if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
     DebugLogger.log(
       "LIVE-DICTATE: Inserted \(text.count) chars into \(front?.bundleIdentifier ?? "unknown")")
+    notePasteOutcome(pasted: true, targetBundleId: front?.bundleIdentifier ?? target?.bundleId)
     return true
   }
 
@@ -3845,6 +3906,9 @@ class MenuBarController: NSObject {
       if let whole, !whole.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         finalText = whole
         clipboardManager.copyToClipboard(text: whole)
+        notePasteOutcome(
+          pasted: false,
+          targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         notice = String(
           localized: "Part of the dictation could not be inserted live. The complete text is on the clipboard.")
       } else {
@@ -3856,6 +3920,9 @@ class MenuBarController: NSObject {
     } else if !outcome.heldText.isEmpty {
       liveClipboardSnapshot = nil
       clipboardManager.copyToClipboard(text: outcome.heldText.trimmingCharacters(in: .whitespaces))
+      notePasteOutcome(
+        pasted: false,
+        targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
       notice = String(
         localized: "The end of the dictation was not inserted because another app was in front. It is on the clipboard.")
     } else if !outcome.text.isEmpty {
@@ -5069,9 +5136,21 @@ class MenuBarController: NSObject {
   ///   is logged); `nil` when the result stays on the clipboard for the
   ///   user to paste manually (App Store build, setting off, missing Accessibility permission, or
   ///   no safe target app: WhisperShortcut itself, or the recorded app would not come forward).
+  /// `useOverrides` pastes into the given target (Paste Last Dictation: the app in front now)
+  /// instead of the app that was frontmost when the recording started.
   @MainActor
-  private func autoPasteIfEnabled() async -> AutoPasteOutcome? {
+  private func autoPasteIfEnabled(
+    into recordedOverride: PasteTarget? = nil,
+    ownTextWindowAtStart ownWindowOverride: Int? = nil,
+    honorClipboardOnly: Bool = true,
+    useOverrides: Bool = false
+  ) async -> AutoPasteOutcome? {
+    let recordedTarget = useOverrides ? recordedOverride : pasteTargetAtRecordStart
+    let ownWindowAtStart = useOverrides ? ownWindowOverride : ownTextWindowAtRecordStart
     #if APP_STORE
+    notePasteOutcome(
+      pasted: false,
+      targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
     return nil
     #else
     if Self.autoPasteAvailable {
@@ -5084,12 +5163,18 @@ class MenuBarController: NSObject {
         AccessibilityPermissionManager.requestAtUseTime(for: .autoPaste)
         // Nothing was pasted, so the result has to stay on the clipboard for the user's own ⌘V.
         clipboardManager.discardRestorePoint()
+        notePasteOutcome(
+          pasted: false,
+          targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         return nil
       }
-      if clipboardOnlyForNextResult {
+      if honorClipboardOnly, clipboardOnlyForNextResult {
         clipboardOnlyForNextResult = false
         DebugLogger.log("AUTO-PASTE: Not pasting — re-run from the menu, result stays on the clipboard")
         clipboardManager.discardRestorePoint()
+        notePasteOutcome(
+          pasted: false,
+          targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         return nil
       }
       // What we just wrote; ⌘V is sent only while the pasteboard still holds exactly this.
@@ -5101,12 +5186,12 @@ class MenuBarController: NSObject {
       // The result can arrive minutes after the recording started, with another app (or this one)
       // in front. ⌘V there replaces whatever that app has selected, so paste only into the app the
       // user dictated into; into our own windows only when it was the same focused text field.
-      let recorded = pasteTargetAtRecordStart
+      let recorded = recordedTarget
       let frontApp = NSWorkspace.shared.frontmostApplication
       let ownTextWindow = Self.ownFocusedTextWindowNumber()
       var action = PasteTargetPolicy.action(
         frontmost: Self.pasteTarget(of: frontApp), recorded: recorded, own: Self.ownPasteTarget,
-        ownTextFieldStillFocused: ownTextWindow != nil && ownTextWindow == ownTextWindowAtRecordStart)
+        ownTextFieldStillFocused: ownTextWindow != nil && ownTextWindow == ownWindowAtStart)
       if action == .activateRecordedThenPaste {
         if let recorded,
           let app = NSRunningApplication(processIdentifier: recorded.pid),
@@ -5125,6 +5210,7 @@ class MenuBarController: NSObject {
             + "recorded: \(recorded?.bundleId ?? "none")); result stays on the clipboard")
         // The user pastes this themselves, so the old clipboard must not be restored over it.
         clipboardManager.discardRestorePoint()
+        notePasteOutcome(pasted: false, targetBundleId: recorded?.bundleId ?? frontApp?.bundleIdentifier)
         return nil
       }
 
@@ -5138,6 +5224,9 @@ class MenuBarController: NSObject {
         DebugLogger.logWarning("AUTO-PASTE: Skipped, clipboard changed before paste")
         // Whatever is on the pasteboard now is not ours to overwrite with an old snapshot.
         clipboardManager.discardRestorePoint()
+        notePasteOutcome(
+          pasted: false,
+          targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         return nil
       }
 
@@ -5208,12 +5297,23 @@ class MenuBarController: NSObject {
       } else {
         clipboardManager.discardRestorePoint()
       }
-      return AutoPasteOutcome(chars: chars, targetBundleId: target?.bundleIdentifier ?? "unknown")
+      let targetBundleId = target?.bundleIdentifier ?? "unknown"
+      notePasteOutcome(pasted: !keepOnClipboard, targetBundleId: targetBundleId)
+      return AutoPasteOutcome(chars: chars, targetBundleId: targetBundleId)
     }
     // Auto-paste is off: the result stays on the clipboard, so there is nothing to restore.
     clipboardManager.discardRestorePoint()
+    notePasteOutcome(
+      pasted: false,
+      targetBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
     return nil
     #endif
+  }
+
+  private func notePasteOutcome(pasted: Bool, targetBundleId: String?) {
+    LastPasteOutcome.note(
+      targetBundleId: targetBundleId,
+      kind: pasted ? .pasted : .clipboardFallback)
   }
 
   func cleanup() {

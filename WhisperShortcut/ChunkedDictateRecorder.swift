@@ -224,6 +224,7 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
 
   @discardableResult
   func stopRecording() -> Bool {
+    SleepAssertion.end(.dictation)
     startGeneration += 1
     meteringTimer?.invalidate()
     meteringTimer = nil
@@ -250,6 +251,7 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
   }
 
   func cleanup() {
+    SleepAssertion.end(.dictation)
     startGeneration += 1
     meteringTimer?.invalidate()
     meteringTimer = nil
@@ -312,11 +314,13 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
         "AUDIO: Chunk rotation for this recording: min \(sessionRotationPolicy.minDuration)s, silence \(sessionRotationPolicy.silenceDuration)s")
     }
     isSessionActive = true
+    SleepAssertion.begin(.dictation)
 
     do {
       try startChunkRecorder(isRecorderA: true)
     } catch {
       isSessionActive = false
+      SleepAssertion.end(.dictation)
       delegate?.audioRecorderDidFailWithError(error)
       return
     }
@@ -393,6 +397,7 @@ class ChunkedDictateRecorder: NSObject, DictationAudioRecording {
         self.meteringTimer?.invalidate()
         self.meteringTimer = nil
         self.isSessionActive = false
+        SleepAssertion.end(.dictation)
         self.delegate?.audioRecorderDidFailWithError(error)
       }
     }

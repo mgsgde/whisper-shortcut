@@ -20,6 +20,8 @@ protocol ShortcutDelegate: AnyObject {
   func addSelectionToGlossary()
   /// Dictate Live: text at the cursor while speaking. Pastes, so it shares the build gate.
   func toggleLiveDictation()
+  /// Pastes the newest dictation at the cursor. Same build gate as Dictate Live.
+  func pasteLastDictation()
   #endif
 }
 
@@ -42,6 +44,7 @@ class Shortcuts {
   private var readAloudPromptKey: HotKey?
   private var addToGlossaryKey: HotKey?
   private var liveDictateKey: HotKey?
+  private var pasteLastDictationKey: HotKey?
   #endif
   /// Hotkeys for templates that have their own shortcut. Empty when nothing is saved, so a user
   /// without templates pays for one UserDefaults read and no extra registration.
@@ -191,6 +194,13 @@ class Shortcuts {
         self?.delegate?.toggleLiveDictation()
       }
     }
+    if config.pasteLastDictation.isEnabled && registers(.pasteLastDictation) {
+      pasteLastDictationKey = HotKey(
+        key: config.pasteLastDictation.key, modifiers: config.pasteLastDictation.modifiers)
+      pasteLastDictationKey?.keyDownHandler = { [weak self] in
+        self?.delegate?.pasteLastDictation()
+      }
+    }
     #endif
 
     // Create settings shortcut (only if enabled)
@@ -303,6 +313,7 @@ class Shortcuts {
     readAloudPromptKey = nil
     addToGlossaryKey = nil
     liveDictateKey = nil
+    pasteLastDictationKey = nil
     #endif
     templateKeys = []
     templatePickerKey = nil

@@ -62,6 +62,11 @@ struct KeyboardShortcutsSection: View {
     #if !APP_STORE
     entries.append(Entry(label: "Add to Glossary", binding: $viewModel.data.addToGlossary, field: .addToGlossaryShortcut))
     entries.append(Entry(label: "Dictate Live", binding: $viewModel.data.liveDictate, field: .liveDictateShortcut))
+    if shows(.pasteLastDictation) {
+      entries.append(Entry(
+        label: "Paste Last Dictation", binding: $viewModel.data.pasteLastDictation,
+        field: .pasteLastDictationShortcut))
+    }
     #endif
     if shows(.chat) {
       entries.append(Entry(label: "Open Chat", binding: $viewModel.data.openChat, field: .toggleChat))

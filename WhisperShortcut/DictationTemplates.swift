@@ -316,6 +316,7 @@ enum TemplateShortcuts {
       (String(localized: "Read Aloud Prompt"), config.readAloudPrompt),
       (String(localized: "Add to Glossary"), config.addToGlossary),
       (String(localized: "Dictate Live"), config.liveDictate),
+      (String(localized: "Paste Last Dictation"), config.pasteLastDictation),
       (String(localized: "Chat"), config.openChat),
       (String(localized: "Settings"), config.openSettings),
     ]

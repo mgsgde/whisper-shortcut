@@ -440,6 +440,7 @@ final class LiveMeetingSession: NSObject {
     }
     recorder?.delegate = self
     recorder?.startSession(resumeTimeOffset: resumeOffset)
+    SleepAssertion.begin(.meeting)
     didShowSystemAudioAlert = false
     systemAudioStartFailed = false
     startOutputRouteMonitor()
@@ -611,6 +612,7 @@ final class LiveMeetingSession: NSObject {
   /// so the next launch resumes or reports the interruption; after a Stop it was already cleared.
   func preserveForTermination() {
     stopStallWatchdog()
+    SleepAssertion.end(.meeting)
     var chunks: [(url: URL, startTime: TimeInterval, stem: String?)] = []
     let liveStem = transcriptURL?.deletingPathExtension().lastPathComponent
     if let recorder, !finalized {
@@ -662,6 +664,7 @@ final class LiveMeetingSession: NSObject {
       DebugLogger.log("LIVE-MEETING: Stop ignored (already stopping)")
       return
     }
+    SleepAssertion.end(.meeting)
     DebugLogger.log("LIVE-MEETING: User requested stop")
     LiveMeetingRecordingMarker.clear()
 

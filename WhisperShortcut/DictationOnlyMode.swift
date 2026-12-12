@@ -75,6 +75,7 @@ enum ShortcutSlot: CaseIterable {
   case dictate
   case dictateLive
   case addToGlossary
+  case pasteLastDictation
   case dictatePrompt
   case readAloud
   case readAloudPrompt
@@ -142,11 +143,11 @@ enum DictationOnlyMode {
   }
 
   /// Whether a global shortcut registers: the dictation ones (Dictate, Dictate Live, Add to
-  /// Glossary) and Open Settings, which opens a window the mode keeps.
+  /// Glossary, Paste Last Dictation) and Open Settings, which opens a window the mode keeps.
   static func registersShortcut(_ slot: ShortcutSlot, enabled: Bool) -> Bool {
     guard enabled else { return true }
     switch slot {
-    case .dictate, .dictateLive, .addToGlossary, .openSettings: return true
+    case .dictate, .dictateLive, .addToGlossary, .pasteLastDictation, .openSettings: return true
     case .dictatePrompt, .readAloud, .readAloudPrompt, .screenshot, .chat, .templates: return false
     }
   }

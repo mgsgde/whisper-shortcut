@@ -453,8 +453,10 @@ struct MCPConfigToolsTests {
     let direct = MCPConfigTools.appShortcutRows(config: .default, isAppStore: false).compactMap { $0["action"] as? String }
     #expect(direct.contains("Dictate Live"))
     #expect(direct.contains("Add to Glossary"))
+    #expect(direct.contains("Paste Last Dictation"))
     let store = MCPConfigTools.appShortcutRows(config: .default, isAppStore: true).compactMap { $0["action"] as? String }
     #expect(!store.contains("Dictate Live"))
+    #expect(!store.contains("Paste Last Dictation"))
   }
 
   @Test("create, update and delete template: apply, propose, validate, undo")

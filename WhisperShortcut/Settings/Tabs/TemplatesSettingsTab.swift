@@ -381,6 +381,7 @@ struct TemplatesSettingsTab: View {
       (String(localized: "Read Aloud Prompt"), .readAloudPromptShortcut),
       (String(localized: "Add to Glossary"), .addToGlossaryShortcut),
       (String(localized: "Dictate Live"), .liveDictateShortcut),
+      (String(localized: "Paste Last Dictation"), .pasteLastDictationShortcut),
       (String(localized: "Chat"), .toggleChat),
       (String(localized: "Settings"), .toggleSettings),
     ]

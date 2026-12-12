@@ -16497,6 +16497,26 @@
         }
       }
     },
+    "Paste Last Dictation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Diktat einfügen"
+          }
+        }
+      }
+    },
+    "Pasted last dictation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Diktat eingefügt"
+          }
+        }
+      }
+    },
     "Paste" : {
       "localizations" : {
         "de" : {

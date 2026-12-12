@@ -185,7 +185,7 @@ enum SettingSectionID: String, CaseIterable {
       return [
         "shortcuts.dictate", "shortcuts.dictate_prompt", "shortcuts.screenshot",
         "shortcuts.read_aloud", "shortcuts.read_aloud_prompt", "shortcuts.add_to_glossary",
-        "shortcuts.live_dictate", "shortcuts.open_chat", "shortcuts.open_settings",
+        "shortcuts.live_dictate", "shortcuts.paste_last_dictation", "shortcuts.open_chat", "shortcuts.open_settings",
         "dictation.fn_key",
       ]
     case .generalClipboard:
