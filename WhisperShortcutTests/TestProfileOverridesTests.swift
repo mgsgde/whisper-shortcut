@@ -45,6 +45,9 @@ struct TestProfileOverridesTests {
     #expect(parsed.onboardingStep == .dictationOnly(.download))
     #expect(parsed.dictationOnlyMode == true)
     #expect(parsed.settingsTab == .speechToText)
+    #expect(
+      TestProfileOverrides.parse(arguments: ["--settings-tab", "meetings"], profileActive: true)
+        .settingsTab == .meetings)
     #expect(parsed.globeKey == .emojiAndSymbols)
     #expect(parsed.microphone == .denied)
     #expect(parsed.accessibility == .notDetermined)
