@@ -2628,6 +2628,8 @@ struct SettingsDefaults {
   // halves how often the diarization prompt is re-sent, at the cost of a slightly less live
   // transcript. Users who want faster updates can lower it in Chat settings.
   static let liveMeetingChunkInterval = LiveMeetingChunkInterval.sixtySeconds
+  /// On by default. Still needs Parakeet Ultra on disk before a meeting uses it.
+  static let liveMeetingRecognizeSpeakers = true
   static let liveMeetingSafeguardDuration = MeetingSafeguardDuration.ninetyMinutes
   static let selectedMeetingSummaryModel = PromptModel.gemini35FlashLite
   /// On by default: the hint only appears after a call has used the mic, and dismissing it is enough.
@@ -2839,6 +2841,7 @@ struct SettingsData: Equatable {
 
   // MARK: - Live Meeting Settings
   var liveMeetingChunkInterval: LiveMeetingChunkInterval = SettingsDefaults.liveMeetingChunkInterval
+  var liveMeetingRecognizeSpeakers: Bool = SettingsDefaults.liveMeetingRecognizeSpeakers
   var liveMeetingSafeguardDuration: MeetingSafeguardDuration = SettingsDefaults.liveMeetingSafeguardDuration
   var selectedTranscriptionModelForMeetings: TranscriptionModel = SettingsDefaults.selectedTranscriptionModel
   var selectedMeetingSummaryModel: PromptModel = SettingsDefaults.selectedMeetingSummaryModel

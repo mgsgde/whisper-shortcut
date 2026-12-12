@@ -564,6 +564,18 @@ Do NOT invent or hallucinate any dialogue. Only transcribe what is actually spok
 Return only the labeled transcription, no additional commentary.
 """
 
+  /// Plain meeting transcription for the local speaker path. Same faithfulness rules as
+  /// `liveMeetingDiarizationPrompt`, without the instructions that ask for Speaker A/B labels.
+  /// Passed explicitly so a meeting chunk never falls through to the user's dictation prompt.
+  static let liveMeetingTranscriptionPrompt =
+    """
+Transcribe this audio from a meeting. \
+Remove filler words and hesitations silently. Use proper punctuation and capitalization. \
+If the audio is silent, contains only noise, or has no intelligible speech, return nothing (empty response). \
+Do NOT invent or hallucinate any dialogue. Only transcribe what is actually spoken. \
+Return only the transcription, no additional commentary.
+"""
+
   /// Post-processing prompt to consolidate speaker labels across the full transcript.
   static let liveMeetingSpeakerConsolidationPrompt =
     """

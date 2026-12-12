@@ -1321,6 +1321,12 @@ enum MCPSettingsCatalog {
       key: UserDefaultsKeys.liveMeetingChunkInterval, defaultValue: SettingsDefaults.liveMeetingChunkInterval,
       label: { $0.displayName }))
 
+    // MARK: meetings.recognize_speakers — local FluidAudio labels. Off leaves the cloud prompt in place.
+    settings.append(boolSetting(
+      id: "meetings.recognize_speakers", title: "Recognize speakers", category: "meetings",
+      key: UserDefaultsKeys.liveMeetingRecognizeSpeakers,
+      defaultValue: SettingsDefaults.liveMeetingRecognizeSpeakers))
+
     // MARK: meetings.safeguard_duration
     settings.append(doubleEnumSetting(
       id: "meetings.safeguard_duration", title: "Ask when meeting longer than", category: "meetings",

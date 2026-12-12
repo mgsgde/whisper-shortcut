@@ -76,6 +76,8 @@ final class MeetingListService: ObservableObject {
       return
     }
 
+    Self.removeOrphanSpeakerSidecars(in: files)
+
     var result: [MeetingFileInfo] = []
     for fileURL in files {
       guard let info = Self.parseMeetingFilename(fileURL) else { continue }
@@ -84,6 +86,26 @@ final class MeetingListService: ObservableObject {
 
     result.sort { $0.date > $1.date }
     meetings = result
+  }
+
+  /// `Meeting-<stem>.speakers.json` left behind after the transcript was deleted.
+  private static func removeOrphanSpeakerSidecars(in files: [URL]) {
+    let suffix = ".speakers.json"
+    for fileURL in files {
+      let name = fileURL.lastPathComponent
+      guard name.hasSuffix(suffix) else { continue }
+      let stem = String(name.dropLast(suffix.count))
+      guard !stem.isEmpty else { continue }
+      let transcript = fileURL.deletingLastPathComponent().appendingPathComponent("\(stem).txt")
+      guard !FileManager.default.fileExists(atPath: transcript.path) else { continue }
+      do {
+        try FileManager.default.removeItem(at: fileURL)
+        DebugLogger.log("MEETING-LIBRARY: Removed orphan speaker sidecar \(name)")
+      } catch {
+        DebugLogger.logError(
+          "MEETING-LIBRARY: Could not remove orphan speaker sidecar \(name): \(error.logDescription)")
+      }
+    }
   }
 
   // MARK: - Parse
@@ -181,10 +203,15 @@ final class MeetingListService: ObservableObject {
     transcriptFileURL.deletingPathExtension().appendingPathExtension("notes.md")
   }
 
+  /// Nil in the app. The speaker live test points transcripts and sidecars here so a run never
+  /// writes into the user's Meetings folder. The test host shares that folder with the Dev app.
+  static var transcriptDirectoryOverride: URL?
+
   static func transcriptURL(forStem stem: String) -> URL {
-    AppSupportPaths.whisperShortcutApplicationSupportURL()
-      .appendingPathComponent(AppConstants.liveMeetingTranscriptDirectory)
-      .appendingPathComponent("\(stem).txt")
+    let directory = transcriptDirectoryOverride
+      ?? AppSupportPaths.whisperShortcutApplicationSupportURL()
+        .appendingPathComponent(AppConstants.liveMeetingTranscriptDirectory)
+    return directory.appendingPathComponent("\(stem).txt")
   }
 
   /// Persists the full note list for a meeting. Rewrites the whole (small) file — notes are
@@ -289,11 +316,16 @@ final class MeetingListService: ObservableObject {
     try await generate(prompt: AppConstants.meetingConsolidationPrompt(transcript: transcript), model: model, label: "MEETING-CONSOLIDATE", thinkingLevel: .minimal)
   }
 
-  /// Counts distinct `Speaker X` labels in a transcript. Consolidation only reconciles labels
-  /// across chunks, so with 0–1 distinct speakers there's nothing to reconcile and the (paid,
-  /// full-transcript-output) consolidation pass can be skipped entirely.
+  /// Counts distinct `Speaker X` labels in a transcript (`Speaker A`, `Speaker 1`, `Speaker 12`).
+  /// Consolidation only reconciles labels across chunks, so with 0–1 distinct speakers there's
+  /// nothing to reconcile and the (paid, full-transcript-output) consolidation pass can be skipped.
   static func distinctSpeakerCount(in transcript: String) -> Int {
-    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+([A-Za-z])\b"#) else { return 0 }
+    // The colon is required so prose like "Speaker of the House" is not a label.
+    // One letter (Speaker A:) or up to three digits (Speaker 12:). The previous pattern
+    // matched "Speaker" only, not "Sprecher".
+    guard let regex = try? NSRegularExpression(pattern: #"Speaker\s+([A-Z]|\d{1,3})\s*:"#) else {
+      return 0
+    }
     let range = NSRange(transcript.startIndex..., in: transcript)
     var labels = Set<String>()
     regex.enumerateMatches(in: transcript, range: range) { match, _, _ in

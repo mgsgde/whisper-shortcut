@@ -89,6 +89,10 @@ actor LocalSpeechService {
   /// Read by `OfflineWhisperBenchmarkTests` so a benchmark can attribute a slow call to the
   /// encoder, the prefill or the token loop instead of guessing from the total.
   private(set) var lastDecodeTimingsSummary: String?
+  /// One Parakeet decode at a time. Meeting alignment borrows this backend instead of loading
+  /// a second copy, and the two must not enter `AsrManager` together.
+  private var parakeetDecodeBusy = false
+  private var parakeetDecodeWaiters: [CheckedContinuation<Void, Never>] = []
 
   /// Same threshold `AudioRecorder` uses (−45 dB). Duplicated because that type is not shared
   /// with this actor; do not invent a second VAD.
@@ -105,7 +109,8 @@ actor LocalSpeechService {
   private static let vadGatePeakMarginDB: Float = 15
   /// Matches typical Ollama `keep_alive` so Whisper Turbo is not held for the app's lifetime —
   /// but only for a model that is no longer selected, see `unloadIfNotSelected`.
-  private static let idleUnloadAfter: TimeInterval = 5 * 60
+  /// Shared with meeting speaker alignment, which unloads its own Parakeet copy on the same timer.
+  static let idleUnloadAfter: TimeInterval = 5 * 60
 
   /// Superset of the two former copies. The decode path added `"load"` in `02feb4dd`; the
   /// init path now uses the same predicate, so a load-time error that only mentions "load"
@@ -463,6 +468,8 @@ actor LocalSpeechService {
     let text: String
     let decodeElapsed: Double
     if let parakeet {
+      await acquireParakeetDecode()
+      defer { releaseParakeetDecode() }
       let decodeStart = CFAbsoluteTimeGetCurrent()
       do {
         text = try await performParakeetTranscription(
@@ -1007,6 +1014,36 @@ actor LocalSpeechService {
     }
   }
   
+  /// Token timings from the Parakeet already in memory, or nil when Parakeet is not the
+  /// resident engine. The caller then loads its own copy. Waits out a dictation already
+  /// decoding, and a dictation waits out this call.
+  func tokenTimingsFromResidentParakeet(
+    audioURL: URL, language: String?
+  ) async throws -> [(token: String, start: Double, end: Double)]? {
+    guard parakeet != nil else { return nil }
+    await acquireParakeetDecode()
+    defer { releaseParakeetDecode() }
+    guard let parakeet else { return nil }
+    scheduleIdleUnload()
+    return try await parakeet.rawTokenTimings(audioURL: audioURL, language: language).tokens
+  }
+
+  private func acquireParakeetDecode() async {
+    if !parakeetDecodeBusy {
+      parakeetDecodeBusy = true
+      return
+    }
+    await withCheckedContinuation { parakeetDecodeWaiters.append($0) }
+  }
+
+  private func releaseParakeetDecode() {
+    if parakeetDecodeWaiters.isEmpty {
+      parakeetDecodeBusy = false
+    } else {
+      parakeetDecodeWaiters.removeFirst().resume()
+    }
+  }
+
   // MARK: - Loaded Model Queries
   /// Returns true if the given model type is currently loaded (so we use the selected model, not a previously pre-loaded one).
   func isLoaded(modelType: OfflineModelType) -> Bool {

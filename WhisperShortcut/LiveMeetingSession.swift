@@ -25,8 +25,13 @@ final class LiveMeetingSession: NSObject {
   // MARK: - Collaborators
 
   /// Transcribes one recorded chunk. Injected so the session doesn't reach into the controller's
-  /// `SpeechService`.
+  /// `SpeechService`. Production passes the diarization prompt here.
   private let transcribeChunk: (URL) async throws -> String
+  /// The same chunk with the plain meeting transcription prompt (no Speaker A/B instructions).
+  /// Used when local speaker recognition is on. Nil in tests, which keep `transcribeChunk` only.
+  private let transcribeChunkPlain: ((URL) async throws -> String)?
+  /// Local speaker labels for this process. Nil in tests.
+  private let speakerLabeler: MeetingSpeakerLabeler?
   /// Removes a delivered chunk file.
   private let cleanUpAudioFile: (URL) -> Void
   /// True while `appState` is `.recording(.liveMeeting)`. The session cannot read `appState`
@@ -68,9 +73,13 @@ final class LiveMeetingSession: NSObject {
     stopSafetyNetDelay: TimeInterval = 30,
     postProcessingOverride: (@MainActor (URL, [LiveMeetingChunk]) async -> Void)? = nil,
     postProcessingCalls: PostProcessingCalls? = nil,
-    presentEndedMeetingAlert: ((String) -> Void)? = nil
+    presentEndedMeetingAlert: ((String) -> Void)? = nil,
+    transcribeChunkPlain: ((URL) async throws -> String)? = nil,
+    speakerLabeler: MeetingSpeakerLabeler? = nil
   ) {
     self.transcribeChunk = transcribeChunk
+    self.transcribeChunkPlain = transcribeChunkPlain
+    self.speakerLabeler = speakerLabeler
     self.cleanUpAudioFile = cleanUpAudioFile
     self.appStateIsRecordingMeeting = appStateIsRecordingMeeting
     self.onStopping = onStopping
@@ -416,6 +425,10 @@ final class LiveMeetingSession: NSObject {
       PopupNotificationWindow.showError(
         "Failed to create transcript file", title: "Live Meeting Error")
       return false
+    }
+
+    if resuming, let stem = transcriptURL?.deletingPathExtension().lastPathComponent {
+      awaitSpeakerLabeler { await $0.noteResume(stem: stem) }
     }
 
     // Transcript is shown in the app's Meeting view; do not open the .txt file in an external app.
@@ -777,6 +790,8 @@ final class LiveMeetingSession: NSObject {
         // A summary pass still running for this meeting (it ended, was resumed, now discarded)
         // must not write the transcript back.
         noteTranscriptWrite(stem: url.deletingPathExtension().lastPathComponent)
+        let discardedStem = url.deletingPathExtension().lastPathComponent
+        awaitSpeakerLabeler { await $0.discard(stem: discardedStem) }
         try? FileManager.default.removeItem(at: url)
         let summaryURL = url.deletingPathExtension().appendingPathExtension("summary.md")
         try? FileManager.default.removeItem(at: summaryURL)
@@ -908,6 +923,7 @@ final class LiveMeetingSession: NSObject {
         await performPostProcessing(
           transcriptURL: transcriptURL, chunks: chunksSnapshot, stem: stem, epoch: epoch)
       }
+      await self.speakerLabeler?.finished(stem: stem)
       await MainActor.run {
         self.postProcessingInFlight.remove(stem)
         if let url = self.postProcessingDirty.removeValue(forKey: stem) {
@@ -959,7 +975,14 @@ final class LiveMeetingSession: NSObject {
           transcript: $0, model: model.speakerConsolidationModel)
       },
       summarize: { try await MeetingListService.generateSummaryText(transcript: $0, model: model) })
-    if !injected, MeetingListService.skipsSpeakerConsolidation(provider: model.provider) {
+    let sidecarStem = transcriptURL.deletingPathExtension().lastPathComponent
+    let fullyLocal = MeetingSpeakerSidecar.load(stem: sidecarStem)?.fullyLocal ?? false
+    if MeetingSpeakerModeDecision.skipsConsolidation(
+      fullyLocal: fullyLocal, transcript: transcriptText)
+    {
+      // Local digit labels are already stable. A letter label means a cloud chunk is in the file.
+      DebugLogger.log("LIVE-MEETING: Skipping speaker consolidation (local speaker labels)")
+    } else if !injected, MeetingListService.skipsSpeakerConsolidation(provider: model.provider) {
       DebugLogger.log(
         "LIVE-MEETING: Skipping speaker consolidation (on-device summary model \(model.rawValue))")
     } else if MeetingListService.distinctSpeakerCount(in: transcriptText) >= 2 {
@@ -1172,6 +1195,7 @@ final class LiveMeetingSession: NSObject {
     guard FileManager.default.fileExists(atPath: transcriptURL.path) else {
       DebugLogger.log("MEETING-BACKLOG: Transcript for \(stem) is gone; discarding its kept audio")
       MeetingAudioBacklog.remove(stem: stem)
+      await speakerLabeler?.discard(stem: stem)
       return (0, 0, nil)
     }
     var recoveredChunks: [LiveMeetingChunk] = []
@@ -1181,7 +1205,7 @@ final class LiveMeetingSession: NSObject {
     for item in MeetingAudioBacklog.items(stem: stem) {
       attempted += 1
       do {
-        let text = try await transcribeChunk(item.url)
+        let text = try await transcribeMeetingAudio(item.url, startTime: item.startTime, stem: stem)
           .trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty {
           recoveredChunks.append(LiveMeetingChunk(startTime: item.startTime, text: text))
@@ -1276,30 +1300,38 @@ final class LiveMeetingSession: NSObject {
     let newURL = dir.appendingPathComponent("\(newStem).txt")
     // A pass still running under the old name would write its copy back to the old file.
     noteTranscriptWrite(stem: currentStem)
-    do {
-      if FileManager.default.fileExists(atPath: newURL.path) {
-        try FileManager.default.removeItem(at: newURL)
+    let moved: Bool
+    if speakerLabeler != nil {
+      moved = awaitSpeakerLabeler { await $0.rename(from: currentStem, to: newStem) } ?? false
+    } else {
+      do {
+        if FileManager.default.fileExists(atPath: newURL.path) {
+          try FileManager.default.removeItem(at: newURL)
+        }
+        try FileManager.default.moveItem(at: url, to: newURL)
+        moved = true
+      } catch {
+        DebugLogger.logError("LIVE-MEETING: Failed to rename transcript: \(error.logDescription)")
+        moved = false
       }
-      try FileManager.default.moveItem(at: url, to: newURL)
-      // The live notes were written under the old stem while the meeting ran; without moving them
-      // too, naming a meeting on the way out would orphan every note it collected.
-      let oldNotes = MeetingListService.notesURL(transcriptFileURL: url)
-      let newNotes = MeetingListService.notesURL(transcriptFileURL: newURL)
-      if FileManager.default.fileExists(atPath: oldNotes.path) {
-        try? FileManager.default.removeItem(at: newNotes)
-        try? FileManager.default.moveItem(at: oldNotes, to: newNotes)
-      }
-      MeetingAudioBacklog.rename(stem: currentStem, to: newStem)
-      transcriptURL = newURL
-      MeetingListService.shared.invalidateCache(for: nil)
-      DispatchQueue.main.async {
-        LiveMeetingTranscriptStore.shared.currentMeetingFilenameStem = newStem
-        LiveMeetingTranscriptStore.shared.preferredMeetingName = sanitized
-      }
-      DebugLogger.log("LIVE-MEETING: Renamed transcript to \(newStem).txt")
-    } catch {
-      DebugLogger.logError("LIVE-MEETING: Failed to rename transcript: \(error.logDescription)")
     }
+    guard moved else { return }
+    // The live notes were written under the old stem while the meeting ran; without moving them
+    // too, naming a meeting on the way out would orphan every note it collected.
+    let oldNotes = MeetingListService.notesURL(transcriptFileURL: url)
+    let newNotes = MeetingListService.notesURL(transcriptFileURL: newURL)
+    if FileManager.default.fileExists(atPath: oldNotes.path) {
+      try? FileManager.default.removeItem(at: newNotes)
+      try? FileManager.default.moveItem(at: oldNotes, to: newNotes)
+    }
+    MeetingAudioBacklog.rename(stem: currentStem, to: newStem)
+    transcriptURL = newURL
+    MeetingListService.shared.invalidateCache(for: nil)
+    DispatchQueue.main.async {
+      LiveMeetingTranscriptStore.shared.currentMeetingFilenameStem = newStem
+      LiveMeetingTranscriptStore.shared.preferredMeetingName = sanitized
+    }
+    DebugLogger.log("LIVE-MEETING: Renamed transcript to \(newStem).txt")
   }
 
   private func createTranscriptFile() throws -> URL {
@@ -1656,6 +1688,43 @@ final class LiveMeetingSession: NSObject {
     let saved = UserDefaults.standard.double(forKey: UserDefaultsKeys.liveMeetingChunkInterval)
     return saved > 0 ? saved : SettingsDefaults.liveMeetingChunkInterval.rawValue
   }
+
+  /// Cloud transcription, and local speaker labels when the labeler is active.
+  /// The audio file is still on disk until this returns; the caller deletes it afterwards.
+  private func transcribeMeetingAudio(
+    _ url: URL, startTime: TimeInterval, stem: String?
+  ) async throws -> String {
+    guard let speakerLabeler, let stem, let transcribeChunkPlain else {
+      return try await transcribeChunk(url)
+    }
+    return try await speakerLabeler.transcribe(
+      audioURL: url, chunkStart: startTime, stem: stem,
+      prompted: transcribeChunk, plain: transcribeChunkPlain)
+  }
+
+  /// Runs `operation` on the speaker labeler and waits until it returns.
+  /// `finish()` stays synchronous so a test that stops a meeting still sees post-processing
+  /// start before `stop()` returns. The hop is detached: a `Task` created here would inherit
+  /// the main actor, and waiting for it on the main thread would deadlock.
+  /// The labeler does not hop back to the main actor.
+  private func awaitSpeakerLabeler<T: Sendable>(
+    _ operation: @escaping @Sendable (MeetingSpeakerLabeler) async -> T
+  ) -> T? {
+    guard let speakerLabeler else { return nil }
+    let box = LabelerResultBox<T>()
+    let done = DispatchSemaphore(value: 0)
+    Task.detached {
+      box.value = await operation(speakerLabeler)
+      done.signal()
+    }
+    done.wait()
+    return box.value
+  }
+}
+
+/// Written by the detached labeler hop and read after `DispatchSemaphore.wait`.
+private final class LabelerResultBox<T>: @unchecked Sendable {
+  var value: T?
 }
 
 // MARK: - LiveMeetingRecorderDelegate
@@ -1712,7 +1781,9 @@ extension LiveMeetingSession: LiveMeetingRecorderDelegate {
 
     Task {
       do {
-        let text = try await transcribeChunk(audioURL)
+        let text = try await transcribeMeetingAudio(
+          audioURL, startTime: startTime,
+          stem: chunkTranscriptURL?.deletingPathExtension().lastPathComponent)
 
         let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
 

@@ -354,8 +354,9 @@ enum TextProcessingUtility {
     return matches.count
   }
 
-  /// One leading "Speaker A:" / "Sprecher A:" per line. The joined remainder is trimmed.
-  private static let speakerLabelPrefixRegex = try! NSRegularExpression(
+  /// One leading "Speaker A:" / "Speaker 1:" / "Sprecher A:" per line. The joined remainder is trimmed.
+  /// Internal so speaker-label tests can check the transcript format against the real pattern.
+  static let speakerLabelPrefixRegex = try! NSRegularExpression(
     pattern: #"^\s*(Speaker|Sprecher)\s+[A-Za-z0-9]{1,3}\s*:\s*"#,
     options: [.caseInsensitive])
 
