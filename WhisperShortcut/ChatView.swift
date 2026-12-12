@@ -3236,6 +3236,26 @@ class ChatViewModel: ObservableObject {
     invalidateEndedNotesCache()
   }
 
+  /// Saves a hand edit of the meeting summary. The summary is a Markdown file next to the
+  /// transcript, so the edit is a plain file write; `summaryRevision` makes the view re-read it.
+  /// The summary sidecar is left alone: a hand edit does not change which transcript the summary
+  /// was built from, and rewriting it would hide a genuinely stale summary.
+  func saveSummaryEdit(_ text: String) {
+    guard let stem = session.meetingStem else { return }
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    let transcriptURL = MeetingListService.transcriptURL(forStem: stem)
+    let url = MeetingListService.summaryURL(transcriptFileURL: transcriptURL)
+    do {
+      try trimmed.write(to: url, atomically: true, encoding: .utf8)
+      DebugLogger.log("GEMINI-CHAT: Saved hand-edited meeting summary for \(stem)")
+    } catch {
+      DebugLogger.logError("GEMINI-CHAT: Saving hand-edited summary failed: \(error.logDescription)")
+      return
+    }
+    summaryRevision &+= 1
+  }
+
   /// One line describing exactly what the model can see, shown above the composer.
   ///
   /// The chat's knowledge of a meeting used to be invisible — you could not tell whether asking
@@ -3772,6 +3792,11 @@ struct ChatView: View {
   @State private var editingNoteSessionId: UUID? = nil
   @State private var noteDraft: String = ""
   @FocusState private var noteEditorFocused: Bool
+  /// Hand edit of the meeting summary. The summary is a single Markdown file, so one draft and one
+  /// flag are enough — unlike notes, it is not rendered in two places.
+  @State private var isEditingSummary: Bool = false
+  @State private var summaryDraft: String = ""
+  @FocusState private var summaryEditorFocused: Bool
   /// Session id currently being renamed via the context-menu alert.
   @State private var renamingTabId: UUID? = nil
   @State private var renameDraft: String = ""
@@ -4950,13 +4975,33 @@ struct ChatView: View {
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         if let summary, !summary.isEmpty {
-          // NSTextView, not SwiftUI `.textSelection`: hovering a note row below re-renders this
-          // view, which is exactly the churn that wedges SelectionOverlay (hang-20261103-182004).
-          // The summary is prose like the transcript, so it follows the chat typeface too.
-          SelectableProseText(
-            plain: summary,
-            font: ChatTheme.bodyNSFont(size: 14),
-            color: NSColor(ChatTheme.primaryText))
+          if isEditingSummary {
+            summaryEditor()
+          } else {
+            HStack(alignment: .top, spacing: 8) {
+              // The summary is Markdown (headings, bullets, tables), so it goes through the same
+              // renderer as a chat reply instead of being shown as raw text. `ModelReplyView`
+              // uses `SelectableProseText` for prose, which keeps the SelectionOverlay hang
+              // invariant (no SwiftUI `.textSelection` in this view).
+              ModelReplyView(content: summary, sources: [], groundingSupports: [])
+                .frame(maxWidth: .infinity, alignment: .leading)
+              Button(action: beginSummaryEdit) {
+                Image(systemName: "pencil")
+                  .font(.system(size: 10, weight: .medium))
+                  .foregroundColor(ChatTheme.secondaryText)
+                  .padding(.horizontal, 6)
+                  .padding(.vertical, 3)
+                  .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                      .stroke(ChatTheme.secondaryText.opacity(0.3), lineWidth: 1))
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .help("Edit this summary")
+              .accessibilityLabel("Edit this summary")
+              .pointerCursorOnHover()
+            }
+          }
           if !notes.isEmpty {
             Divider().padding(.vertical, 8)
             Text("Live notes")
@@ -4997,6 +5042,61 @@ struct ChatView: View {
     .onAppear {
       viewModel.recoverMeetingSummaryIfNeeded()
     }
+  }
+
+  /// Inline editor for the meeting summary. Markdown is edited as source, which is the honest
+  /// mapping to the `.summary.md` file; the rendered view is one click away. ⌘↩ saves, Esc
+  /// cancels — the same contract as the note editor and the chat's message editor.
+  private func summaryEditor() -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      TextEditor(text: $summaryDraft)
+        .font(.system(size: 13, design: .monospaced))
+        .foregroundColor(ChatTheme.primaryText)
+        .scrollContentBackground(.hidden)
+        .frame(minHeight: 160, maxHeight: 480)
+        .focused($summaryEditorFocused)
+        .onAppear { summaryEditorFocused = true }
+      HStack(spacing: 8) {
+        Button("Cancel") { cancelSummaryEdit() }
+          .keyboardShortcut(.cancelAction)
+        Button("Save") { commitSummaryEdit() }
+          .keyboardShortcut(.return, modifiers: .command)
+        Text("Markdown. ⌘↩ saves, Esc cancels.")
+          .font(.system(size: 10))
+          .foregroundColor(ChatTheme.secondaryText)
+      }
+      .controlSize(.small)
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
+    .background(
+      RoundedRectangle(cornerRadius: 8)
+        .fill(ChatTheme.secondaryText.opacity(0.08))
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: 8)
+        .stroke(ChatTheme.secondaryText.opacity(0.25), lineWidth: 1)
+    )
+  }
+
+  private func beginSummaryEdit() {
+    summaryDraft = viewModel.endedMeetingSummary ?? ""
+    isEditingSummary = true
+    summaryEditorFocused = true
+  }
+
+  private func cancelSummaryEdit() {
+    isEditingSummary = false
+    summaryDraft = ""
+    summaryEditorFocused = false
+  }
+
+  private func commitSummaryEdit() {
+    let draft = summaryDraft
+    isEditingSummary = false
+    summaryDraft = ""
+    summaryEditorFocused = false
+    viewModel.saveSummaryEdit(draft)
   }
 
   /// Transient strip above the composer. Error and notice differ only in icon and tint,
