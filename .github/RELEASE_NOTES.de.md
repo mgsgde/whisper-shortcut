@@ -1,15 +1,18 @@
-## Offline-Diktat
-- Neue Offline-Diktiermodelle: Cohere Transcribe 2 und Cohere Transcribe Nano laufen vollständig auf Ihrem Mac, ohne Internetverbindung und ohne API-Schlüssel.
-- Die Schreibweise des Grades der Behinderung wird jetzt korrekt behandelt: Aus „1 GdB 30“ wird „Einzel-GdB 30“.
-
 ## Live-Meeting
-- WhisperShortcut bietet jetzt an, ein Live-Meeting zu starten, sobald eine Anruf-App das Mikrofon verwendet. Das funktioniert auch, wenn die Anruf-App über ein Headset aufnimmt, das nicht das Standard-Eingabegerät Ihres Macs ist.
-- Eine Warnung erscheint, wenn seit 3 Minuten Ton eingeht, aber kein Text entsteht, sodass eine hängende Transkription nicht mehr unbemerkt bleibt.
+- Neue lokale Sprecherkennzeichnung: Jeder Meeting-Abschnitt wird weiterhin in der Cloud transkribiert, die Stimmen werden aber auf Ihrem Mac unterschieden und im gesamten Meeting als Sprecher 1, Sprecher 2 usw. gekennzeichnet. Dafür wird Parakeet Ultra benötigt. Fehlt es oder lassen sich die Sprechermodelle nicht laden, funktioniert das Meeting wie bisher.
 
-## Audiodatei transkribieren
-- Neue Funktion „Audiodatei transkribieren“: Wählen Sie eine Aufnahme und ein Modell aus, und das Transkript wird in die Zwischenablage kopiert und unter Meetings gespeichert.
+## Diktat
+- Neuer Kurzbefehl „Letztes Diktat einfügen“, der auch in den Einstellungsbereichen aufgeführt wird.
+- Ihr Mac geht während der Aufnahme nicht mehr in den Ruhezustand.
+- „Problem melden“ enthält jetzt eine Diagnose zum Einfügen.
+
+## Offline-Diktat
+- Cohere Transcribe wird nach dem Laden jetzt vorgewärmt, sodass das erste Diktat nicht mehr deutlich langsamer ist als die folgenden.
+
+## Chat und Einstellungen
+- Die Fenster „Chat“ und „Einstellungen“ schließen sich jetzt auch zuverlässig, wenn Sie zu einer anderen App wechseln, selbst wenn der übliche Auslöser zum Schließen verpasst wurde.
 
 ## Installation
 Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner „Programme".
 
-**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.20...v9.21
+**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.21...v9.22

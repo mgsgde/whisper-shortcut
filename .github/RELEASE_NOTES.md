@@ -1,15 +1,18 @@
-## Offline Dictation
-- New offline dictation models: Cohere Transcribe 2 and Cohere Transcribe Nano run fully on your Mac, with no internet connection and no API key.
-- The German disability-degree spelling is now handled correctly: "1 GdB 30" is written as "Einzel-GdB 30".
-
 ## Live Meeting
-- WhisperShortcut now offers to start a Live Meeting when a call app starts using the microphone. This also works when the call app records from a headset that is not your Mac's default input device.
-- A warning appears when audio has been coming in for 3 minutes but no text has been produced, so a stalled transcription no longer goes unnoticed.
+- New local speaker labels: each meeting chunk is still transcribed in the cloud, while the voices are told apart on your Mac and labeled as Speaker 1, Speaker 2 and so on across the whole meeting. This needs Parakeet Ultra. If it is missing or the speaker models cannot be loaded, the meeting works as before.
 
-## Transcribe Audio File
-- New "Transcribe Audio File" function: pick a recording and a model, and the transcript is copied to the clipboard and saved to Meetings.
+## Dictation
+- New "Paste Last Dictation" shortcut, which is also listed in the settings sections.
+- Your Mac no longer goes to sleep while you are recording.
+- "Report a problem" now includes a diagnosis of pasting.
+
+## Offline Dictation
+- Cohere Transcribe now warms up after loading, so the first dictation is no longer much slower than the following ones.
+
+## Chat and Settings
+- The Chat and Settings windows now also close reliably when you switch to another app, even if the usual close trigger was missed.
 
 ## Installation
 Download the DMG from the [releases page](https://github.com/mgsgde/whisper-shortcut/releases), open it, and drag WhisperShortcut to your Applications folder.
 
-**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.20...v9.21
+**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.21...v9.22
