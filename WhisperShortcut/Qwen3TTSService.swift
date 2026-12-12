@@ -497,6 +497,9 @@ struct Qwen3TTSService {
       {
         referenceAudio = MLXArray(cached.samples).materialized()
         referenceText = cached.text
+        DebugLogger.log(
+          "QWEN3-TTS: preview reuses frozen voice reference for \(persona.id) "
+            + "(\(cached.samples.count) samples)")
       } else if !Qwen3VoiceReferenceStore.isUserProvided(for: persona.id) {
         // No usable clip yet: create one first, so the preview is the voice the user will get and
         // not a one-off sample that the next Read Aloud would replace. A clip the user imported
