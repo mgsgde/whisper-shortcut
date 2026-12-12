@@ -21,8 +21,9 @@ class ChatWindowController: NSWindowController {
 
   private var keyDownMonitor: Any?
   private var needsDefaultFrame: Bool = false
+  private var resignActiveObserver: NSObjectProtocol?
 
-  /// Timestamp until which `windowDidResignKey` will NOT auto-close the window.
+  /// Timestamp until which focus-loss will NOT auto-close the window.
   /// Set when opening via the global shortcut so a brief focus transition does not dismiss the window.
   private var suppressCloseUntil: Date = .distantPast
 
@@ -61,6 +62,19 @@ class ChatWindowController: NSWindowController {
     needsDefaultFrame = !hasStoredFrame()
     window.delegate = self
     setupCmdArrowScrollMonitor()
+    resignActiveObserver = NotificationCenter.default.addObserver(
+      forName: NSApplication.didResignActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.closeIfFocusLost(reason: "appResignedActive")
+    }
+  }
+
+  deinit {
+    if let resignActiveObserver {
+      NotificationCenter.default.removeObserver(resignActiveObserver)
+    }
   }
 
   required init?(coder: NSCoder) {
@@ -155,28 +169,50 @@ class ChatWindowController: NSWindowController {
       keyDownMonitor = nil
     }
   }
-}
 
-// MARK: - NSWindowDelegate
-extension ChatWindowController: NSWindowDelegate {
-  func windowDidResignKey(_ notification: Notification) {
+  /// Closes when the app or this window loses focus, unless a guard is active or the setting is off.
+  private func closeIfFocusLost(reason: String) {
+    if window?.isVisible != true { return }
     // Don't close while a modal sheet/panel (e.g. file picker) is active
-    if NSApp.modalWindow != nil { return }
+    if NSApp.modalWindow != nil {
+      DebugLogger.log("CHAT-WINDOW: skip: modal")
+      return
+    }
     // Don't close while an attached sheet (e.g. the screenshot preview) is up —
     // presenting a SwiftUI .sheet resigns the parent's key status, and closing
     // the parent here would orphan the sheet (grayed out, stuck behind the window).
-    if window?.attachedSheet != nil { return }
+    if window?.attachedSheet != nil {
+      DebugLogger.log("CHAT-WINDOW: skip: sheet")
+      return
+    }
     // Don't close during the shortcut copy → show → prefill sequence
-    if Date() < suppressCloseUntil { return }
+    if Date() < suppressCloseUntil {
+      DebugLogger.log("CHAT-WINDOW: skip: suppressed")
+      let delay = suppressCloseUntil.timeIntervalSinceNow + 0.05
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        guard let self else { return }
+        if !NSApp.isActive || self.window?.isKeyWindow == false {
+          self.closeIfFocusLost(reason: "suppression-ended")
+        }
+      }
+      return
+    }
     let closeOnFocusLoss: Bool
     if UserDefaults.standard.object(forKey: UserDefaultsKeys.chatCloseOnFocusLoss) != nil {
       closeOnFocusLoss = UserDefaults.standard.bool(forKey: UserDefaultsKeys.chatCloseOnFocusLoss)
     } else {
       closeOnFocusLoss = SettingsDefaults.chatCloseOnFocusLoss
     }
-    if closeOnFocusLoss {
-      window?.close()
-    }
+    if !closeOnFocusLoss { return }
+    DebugLogger.log("CHAT-WINDOW: closing on focus loss (\(reason))")
+    window?.close()
+  }
+}
+
+// MARK: - NSWindowDelegate
+extension ChatWindowController: NSWindowDelegate {
+  func windowDidResignKey(_ notification: Notification) {
+    closeIfFocusLost(reason: "resignKey")
   }
 
   func windowWillClose(_ notification: Notification) {

@@ -28,6 +28,7 @@ class SettingsWindowController: NSWindowController {
   /// Center only on first open. Recenter-on-every-show fights the autosaved frame
   /// and makes the window jump after the user positioned it.
   private var needsDefaultFrame: Bool = false
+  private var resignActiveObserver: NSObjectProtocol?
 
   init() {
     // Create SwiftUI hosting window
@@ -56,6 +57,19 @@ class SettingsWindowController: NSWindowController {
     shouldCascadeWindows = false
     needsDefaultFrame = !Self.hasStoredFrame()
     window.delegate = self
+    resignActiveObserver = NotificationCenter.default.addObserver(
+      forName: NSApplication.didResignActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.closeIfFocusLost(reason: "appResignedActive")
+    }
+  }
+
+  deinit {
+    if let resignActiveObserver {
+      NotificationCenter.default.removeObserver(resignActiveObserver)
+    }
   }
 
   required init?(coder: NSCoder) {
@@ -133,20 +147,32 @@ class SettingsWindowController: NSWindowController {
 // MARK: - NSWindowDelegate
 extension SettingsWindowController: NSWindowDelegate {
   func windowDidResignKey(_ notification: Notification) {
-    if NSApp.modalWindow != nil { return }
+    closeIfFocusLost(reason: "resignKey")
+  }
+
+  /// Closes when the app or this window loses focus, unless a guard is active or the setting is off.
+  private func closeIfFocusLost(reason: String) {
+    if window?.isVisible != true { return }
+    if NSApp.modalWindow != nil {
+      DebugLogger.log("SETTINGS-WINDOW: skip: modal")
+      return
+    }
     // Don't close while an attached sheet (e.g. Send My Settings) is up — presenting a SwiftUI
     // .sheet resigns the parent's key status, and closing the parent here would take the sheet
     // with it or orphan it behind the window. Same guard as ChatWindowController.
-    if window?.attachedSheet != nil { return }
+    if window?.attachedSheet != nil {
+      DebugLogger.log("SETTINGS-WINDOW: skip: sheet")
+      return
+    }
     let closeOnFocusLoss: Bool
     if UserDefaults.standard.object(forKey: UserDefaultsKeys.settingsCloseOnFocusLoss) != nil {
       closeOnFocusLoss = UserDefaults.standard.bool(forKey: UserDefaultsKeys.settingsCloseOnFocusLoss)
     } else {
       closeOnFocusLoss = SettingsDefaults.settingsCloseOnFocusLoss
     }
-    if closeOnFocusLoss {
-      window?.close()
-    }
+    if !closeOnFocusLoss { return }
+    DebugLogger.log("SETTINGS-WINDOW: closing on focus loss (\(reason))")
+    window?.close()
   }
 
   func windowWillClose(_ notification: Notification) {
