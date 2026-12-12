@@ -13,7 +13,7 @@
 //                                globe, language, permissions, download, test, done.
 //                                Full path: full-setup, full-permissions, full-try, full-done.
 //    --dictation-only on|off     the mode at launch, Welcome Tour closed (Settings, status menu).
-//    --settings-tab <tab>        open Settings on that tab at launch (general, dictate, permissions, about).
+//    --settings-tab <tab>        open Settings on that tab at launch (general, dictate, meetings, permissions, about).
 //    --ask-settings <section>    press Ask in Chat for that `SettingSectionID` raw value at launch.
 //    --globe free|emoji|input|dictation   what macOS does with the 🌐 key.
 //    --mic not-determined|denied|granted
@@ -96,6 +96,7 @@ struct TestProfileOverrides: Equatable {
     switch value("--settings-tab") {
     case "general": result.settingsTab = .general
     case "dictate": result.settingsTab = .speechToText
+    case "meetings": result.settingsTab = .meetings
     case "permissions": result.settingsTab = .permissions
     case "about": result.settingsTab = .about
     default: break
