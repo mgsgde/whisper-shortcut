@@ -9,11 +9,17 @@ struct ReadAloudSettingsTab: View {
   /// Bumped whenever the frozen voice or the custom-persona list changes, so the reset button
   /// and the picker re-render — disk state alone does not trigger SwiftUI.
   @State private var voiceCacheGeneration = 0
-  /// A voice is being generated (create or preview). Disables the row so a second click cannot
-  /// start a second multi-second generation against the same model.
+  /// A *new* voice is being drawn and stored ("Create voice" / "New voice"). Disables the row so a
+  /// second click cannot start a second multi-second generation against the same model.
   @State private var isGeneratingVoice = false
+  /// "Listen" is synthesizing a sample of the *already saved* voice. Kept apart from
+  /// `isGeneratingVoice` so the row never claims to create a voice when it only plays one.
+  @State private var isPreparingPreview = false
   /// A preview is audible right now; the Listen button turns into Stop.
   @State private var isPlayingPreview = false
+
+  /// Any voice work in flight; the row's controls stay disabled while it runs.
+  private var isVoiceBusy: Bool { isGeneratingVoice || isPreparingPreview }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -188,7 +194,7 @@ struct ReadAloudSettingsTab: View {
               isPlayingPreview ? "Stop" : "Listen",
               systemImage: isPlayingPreview ? "stop.fill" : "play.fill")
           }
-          .disabled(isGeneratingVoice)
+          .disabled(isVoiceBusy)
 
           Divider()
             .frame(height: 14)
@@ -204,7 +210,7 @@ struct ReadAloudSettingsTab: View {
                 ? "waveform.badge.plus"
                 : (hasFrozenVoice ? "arrow.triangle.2.circlepath" : "waveform.badge.plus"))
           }
-          .disabled(isGeneratingVoice)
+          .disabled(isVoiceBusy)
 
           Divider()
             .frame(height: 14)
@@ -214,12 +220,12 @@ struct ReadAloudSettingsTab: View {
           } label: {
             Label("My own voices…", systemImage: "person.crop.square.badge.plus")
           }
-          .disabled(isGeneratingVoice)
+          .disabled(isVoiceBusy)
 
-          if isGeneratingVoice {
+          if isVoiceBusy {
             ProgressView()
               .controlSize(.small)
-            Text("Creating the voice…")
+            Text(isGeneratingVoice ? "Creating the voice…" : "Preparing the sample…")
               .font(.caption)
               .foregroundColor(.secondary)
           }
@@ -256,7 +262,7 @@ struct ReadAloudSettingsTab: View {
 
   /// Generates and stores the persona's voice, then plays it so the user hears what they got.
   private func createVoice(persona: Qwen3VoicePersona, modelType: Qwen3ModelType) {
-    guard !isGeneratingVoice else { return }
+    guard !isVoiceBusy else { return }
     isGeneratingVoice = true
     Qwen3VoicePreviewPlayer.shared.stop()
     Task {
@@ -275,10 +281,10 @@ struct ReadAloudSettingsTab: View {
   /// Plays a sample of the persona's current voice. Creates the voice first when none exists, so
   /// "Listen" is never a dead end on a fresh persona.
   private func previewVoice(persona: Qwen3VoicePersona, modelType: Qwen3ModelType) {
-    guard !isGeneratingVoice else { return }
-    isGeneratingVoice = true
+    guard !isVoiceBusy else { return }
+    isPreparingPreview = true
     Task {
-      defer { isGeneratingVoice = false }
+      defer { isPreparingPreview = false }
       do {
         let pcm = try await Qwen3TTSService.shared.previewPCM(for: persona, modelType: modelType)
         voiceCacheGeneration += 1

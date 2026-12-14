@@ -16867,6 +16867,16 @@
         }
       }
     },
+    "Preparing the sample…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stichprobe wird vorbereitet…"
+          }
+        }
+      }
+    },
     "Press a key…" : {
       "localizations" : {
         "de" : {
