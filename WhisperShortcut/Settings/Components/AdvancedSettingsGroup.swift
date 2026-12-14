@@ -6,7 +6,8 @@ import SwiftUI
 /// only reacts to its small chevron on macOS, so a click on the word "Advanced" did nothing and
 /// testers reported the section as impossible to open.
 struct AdvancedSettingsGroup<Content: View>: View {
-  @State private var isExpanded = false
+  // A test profile launched with --settings-section starts every Advanced group open so the target id is in the view tree.
+  @State private var isExpanded = TestProfile.isActive && TestProfileOverrides.current.settingsSection != nil
   private let content: Content
 
   init(@ViewBuilder content: () -> Content) {
