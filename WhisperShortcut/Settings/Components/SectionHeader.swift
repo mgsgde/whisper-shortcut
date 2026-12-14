@@ -43,6 +43,8 @@ struct SectionHeader: View {
           .textSelection(.enabled)
       }
     }
+    // Stable id so a test profile can scroll this header to the top (`--settings-section`).
+    .id(section)
   }
 }
 

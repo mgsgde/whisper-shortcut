@@ -14,6 +14,8 @@
 //                                Full path: full-setup, full-permissions, full-try, full-done.
 //    --dictation-only on|off     the mode at launch, Welcome Tour closed (Settings, status menu).
 //    --settings-tab <tab>        open Settings on that tab at launch (general, dictate, meetings, permissions, about).
+//    --settings-section <id>     scroll that Settings tab so the `SettingSectionID` raw value is at the top
+//                                (e.g. meetings.speakers). Agents screenshot the window and cannot scroll it.
 //    --ask-settings <section>    press Ask in Chat for that `SettingSectionID` raw value at launch.
 //    --globe free|emoji|input|dictation   what macOS does with the 🌐 key.
 //    --mic not-determined|denied|granted
@@ -54,6 +56,8 @@ struct TestProfileOverrides: Equatable {
   var onboardingStep: OnboardingStep?
   var dictationOnlyMode: Bool?
   var settingsTab: SettingsTab?
+  /// `SettingSectionID` raw value to scroll to when Settings opens, or nil. Ignored outside a test profile.
+  var settingsSection: String?
   var askSettingsSection: String?
   var globeKey: GlobeKeyUsage?
   var microphone: PermissionStatus?
@@ -101,6 +105,7 @@ struct TestProfileOverrides: Equatable {
     case "about": result.settingsTab = .about
     default: break
     }
+    result.settingsSection = value("--settings-section")
     switch value("--globe") {
     case "free": result.globeKey = .doNothing
     case "emoji": result.globeKey = .emojiAndSymbols

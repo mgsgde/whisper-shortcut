@@ -12,6 +12,7 @@ struct TestProfileOverridesTests {
     "--onboarding-step", "download",
     "--dictation-only", "on",
     "--settings-tab", "dictate",
+    "--settings-section", "meetings.speakers",
     "--globe", "emoji",
     "--mic", "denied",
     "--accessibility", "missing",
@@ -48,6 +49,11 @@ struct TestProfileOverridesTests {
     #expect(
       TestProfileOverrides.parse(arguments: ["--settings-tab", "meetings"], profileActive: true)
         .settingsTab == .meetings)
+    #expect(parsed.settingsSection == "meetings.speakers")
+    #expect(
+      TestProfileOverrides.parse(
+        arguments: ["--settings-section", "meetings.speakers"], profileActive: true
+      ).settingsSection == "meetings.speakers")
     #expect(parsed.globeKey == .emojiAndSymbols)
     #expect(parsed.microphone == .denied)
     #expect(parsed.accessibility == .notDetermined)
