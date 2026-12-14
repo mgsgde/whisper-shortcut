@@ -74,6 +74,20 @@ a new app) and the unified log subsystem. `bash scripts/test-profile-selfcheck.s
 instances stay byte-identical. **New or changed UI must be looked at in a profile instance**, with
 screenshots, before it ships.
 
+**Settings below the fold, without scrolling.** You can't scroll a profile window. computer-use can't
+grant a profile app, AX sees no windows, and synthetic scroll events are ignored. Open it where you
+need it instead:
+- launch flags: `--settings-tab meetings|general|dictate|permissions|about` and
+  `--settings-section <SettingSectionID raw value>`, e.g. `meetings.speakers`. The section flag also
+  opens every Advanced group.
+- capture by window id, which works even when the window is covered: get the CGWindowID of the
+  "Settings" window for the profile pid via `CGWindowListCopyWindowInfo`, then
+  `screencapture -x -o -l <id> out.png`.
+- for a "not downloaded" state, add `--download not-started`. It is a stub, nothing downloads.
+
+Example:
+`open -n <profile app> --args --sidecar --profile <name> --settings-tab meetings --settings-section meetings.speakers --download not-started`
+
 **Dictate end to end on a WAV.** A profile has no global hotkeys and its microphone records the room,
 so launch with `--dictate-audio-file <absolute.wav>` (test profile only): the status-menu item
 `Dictate` then skips the microphone and runs the unchanged Dictate pipeline on that file (same

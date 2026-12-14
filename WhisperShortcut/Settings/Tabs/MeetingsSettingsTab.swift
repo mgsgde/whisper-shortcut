@@ -9,6 +9,10 @@ import SwiftUI
 struct MeetingsSettingsTab: View {
   @ObservedObject var viewModel: SettingsViewModel
   @FocusState.Binding var focusedField: SettingsFocusField?
+  @ObservedObject private var offlineModels = ModelManager.shared
+  /// Stays set after a download starts in this section, so the row can show "Downloaded"
+  /// instead of disappearing the moment the files land.
+  @State private var startedParakeetDownload = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -142,12 +146,40 @@ struct MeetingsSettingsTab: View {
         .font(.callout)
         .foregroundColor(.secondary)
 
-      if !ParakeetBackend.isDownloaded {
-        Text("Needs the offline model Parakeet Ultra (Settings → Dictate → Offline Models).")
+      if showsParakeetSpeakerDownload {
+        Text("Speaker labels need Parakeet Ultra on this Mac. Until it is downloaded, meetings are transcribed as usual, without labels.")
           .font(.callout)
           .foregroundColor(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+
+        ModelDownloadRow(
+          store: ModelManager.shared,
+          model: OfflineModelType.parakeetUltra,
+          downloadedMessage: String(localized: "Parakeet Ultra was successfully downloaded. The next meeting gets speaker labels."),
+          onError: { viewModel.showError($0) }
+        ) {
+          Text("Needed for speaker labels")
+            .font(.caption)
+            .foregroundColor(.secondary)
+        }
+        .onChange(of: offlineModels.downloadingModels) { _, downloading in
+          if downloading.contains(.parakeetUltra) {
+            startedParakeetDownload = true
+          }
+        }
       }
     }
+  }
+
+  /// Speaker labels need Parakeet Ultra. Offer the download here while it is missing or in
+  /// flight, and keep the row after a download that started in this section so "Downloaded" is visible.
+  private var showsParakeetSpeakerDownload: Bool {
+    viewModel.data.liveMeetingRecognizeSpeakers
+      && (
+        !offlineModels.isModelAvailable(.parakeetUltra)
+          || offlineModels.downloadingModels.contains(.parakeetUltra)
+          || startedParakeetDownload
+      )
   }
 
   // MARK: - Meeting Transcription Model Section

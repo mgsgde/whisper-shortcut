@@ -31656,12 +31656,32 @@
         }
       }
     },
-    "Needs the offline model Parakeet Ultra (Settings → Dictate → Offline Models)." : {
+    "Speaker labels need Parakeet Ultra on this Mac. Until it is downloaded, meetings are transcribed as usual, without labels." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benötigt das Offline-Modell Parakeet Ultra (Einstellungen → Diktieren → Offline-Modelle)."
+            "value" : "Für Sprecher-Labels braucht dieser Mac Parakeet Ultra. Bis es geladen ist, werden Meetings wie gewohnt transkribiert, nur ohne Labels."
+          }
+        }
+      }
+    },
+    "Parakeet Ultra was successfully downloaded. The next meeting gets speaker labels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parakeet Ultra wurde geladen. Das nächste Meeting bekommt Sprecher-Labels."
+          }
+        }
+      }
+    },
+    "Needed for speaker labels" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nötig für Sprecher-Labels"
           }
         }
       }

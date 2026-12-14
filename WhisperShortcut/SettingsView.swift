@@ -136,6 +136,17 @@ struct SettingsView: View {
           .padding(.bottom, SettingsConstants.bottomPadding)
         }
         .settingsSoftTopScrollEdge()
+        // Test profile `--settings-section`: once the tab has laid out, put that header at the top.
+        // No animation, so a screenshot taken after launch sees the final position.
+        .task(id: selectedTab) {
+          guard TestProfile.isActive,
+            let raw = TestProfileOverrides.current.settingsSection,
+            let section = SettingSectionID(rawValue: raw)
+          else { return }
+          try? await Task.sleep(nanoseconds: 500_000_000)
+          guard !Task.isCancelled else { return }
+          proxy.scrollTo(section, anchor: .top)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openSettingsTab)) { note in
           guard let anchor = note.userInfo?[SettingsAnchor.userInfoKey] as? String else { return }
           // The tab switch from the same post renders on the next pass; scroll once it has.
