@@ -31,6 +31,8 @@
 //    --dictate-audio-file <path> plain Dictate (status menu "Dictate") runs the normal pipeline on this
 //                                WAV instead of the microphone: transcription, cleanup, clipboard,
 //                                history. Absolute path only.
+//    --import-settings-file <path> Settings → General → Data & Reset opens the import preview for
+//                                this settings file, as if picked in the Open panel. Absolute path only.
 //    --glossary-terms "<a;b;c>"  the Glossary at launch: these terms, separated by `;`, one per line.
 //    --sample-results            one invented dictation, Prompt answer and Read Aloud, so
 //                                Report a Problem… has all three.
@@ -72,6 +74,8 @@ struct TestProfileOverrides: Equatable {
   var liveAudioFile: String?
   /// Absolute path of a WAV plain Dictate should use instead of the microphone, or nil. Ignored outside a test profile.
   var dictateAudioFile: String?
+  /// Absolute path of a settings file whose import preview opens with Data & Reset, or nil. Ignored outside a test profile.
+  var importSettingsFile: String?
   /// Terms the Glossary starts with (trimmed, empties dropped), or nil. Ignored outside a test profile.
   var glossaryTerms: [String]?
   /// Seed one result per feature for the report window. Ignored outside a test profile.
@@ -133,6 +137,7 @@ struct TestProfileOverrides: Equatable {
     result.audioFile = value("--audio-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
     result.liveAudioFile = value("--live-audio-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
     result.dictateAudioFile = value("--dictate-audio-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
+    result.importSettingsFile = value("--import-settings-file").flatMap { $0.hasPrefix("/") ? $0 : nil }
     result.glossaryTerms = value("--glossary-terms").map(glossaryTerms)
     result.sampleResults = arguments.contains("--sample-results")
     return result

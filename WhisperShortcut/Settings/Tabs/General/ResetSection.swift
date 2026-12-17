@@ -48,6 +48,8 @@ struct ResetSection: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
 
+      SettingsTransferSection()
+
       AdvancedSettingsGroup {
         VStack(alignment: .leading, spacing: 6) {
           Toggle("Save raw assistant responses to disk", isOn: $saveRawAssistantResponses)
