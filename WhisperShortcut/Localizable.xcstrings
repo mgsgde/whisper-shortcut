@@ -22348,16 +22348,6 @@
         }
       }
     },
-    "Transcript copied" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transkript kopiert"
-          }
-        }
-      }
-    },
     "Transcript copied — chat is empty" : {
       "localizations" : {
         "de" : {
@@ -31682,6 +31672,386 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nötig für Sprecher-Labels"
+          }
+        }
+      }
+    },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ und %2$lld weitere"
+          }
+        }
+      }
+    },
+    "%lld entry(s) are not terms or no longer fit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Eintrag/Einträge sind keine Begriffe oder passen nicht mehr ins Glossar."
+          }
+        }
+      }
+    },
+    "%lld new" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld neu"
+          }
+        }
+      }
+    },
+    "%lld term(s) already in your glossary" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Begriff(e) schon in Ihrem Glossar"
+          }
+        }
+      }
+    },
+    "%lld without name or text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ohne Namen oder Text"
+          }
+        }
+      }
+    },
+    "Additional instructions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusätzliche Anweisungen"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernehmen"
+          }
+        }
+      }
+    },
+    "Choose a WhisperShortcut settings file (.whispershortcut.json)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie eine WhisperShortcut-Einstellungsdatei (.whispershortcut.json)."
+          }
+        }
+      }
+    },
+    "Could not save the file. Pick another folder and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei konnte nicht gespeichert werden. Wählen Sie einen anderen Ordner und versuchen Sie es erneut."
+          }
+        }
+      }
+    },
+    "Export settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen exportieren …"
+          }
+        }
+      }
+    },
+    "From WhisperShortcut %@ for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus WhisperShortcut %1$@ für %2$@"
+          }
+        }
+      }
+    },
+    "From WhisperShortcut for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus WhisperShortcut für %@"
+          }
+        }
+      }
+    },
+    "Import settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen importieren"
+          }
+        }
+      }
+    },
+    "Import settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen importieren …"
+          }
+        }
+      }
+    },
+    "Load a settings file from another Mac or from WhisperShortcut for Windows. You see what changes before anything is applied." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Einstellungsdatei von einem anderen Mac oder von WhisperShortcut für Windows laden. Sie sehen, was sich ändert, bevor etwas übernommen wird."
+          }
+        }
+      }
+    },
+    "Models and settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle und Einstellungen"
+          }
+        }
+      }
+    },
+    "Move a tested setup to another computer, Mac or Windows. API keys, shortcuts and usage data are never part of the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übertragen Sie eine getestete Einrichtung auf einen anderen Computer, Mac oder Windows. API-Schlüssel, Tastenkürzel und Nutzungsdaten sind nie in der Datei."
+          }
+        }
+      }
+    },
+    "New" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        }
+      }
+    },
+    "Not imported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht übernommen"
+          }
+        }
+      }
+    },
+    "Nothing is deleted. Templates keep their shortcuts; new templates get none." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird nichts gelöscht. Vorlagen behalten ihr Tastenkürzel, neue Vorlagen bekommen keins."
+          }
+        }
+      }
+    },
+    "Nothing to change. Everything in this file is already set up on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zu ändern. Alles aus dieser Datei ist auf diesem Mac schon eingerichtet."
+          }
+        }
+      }
+    },
+    "Only templates and glossary are imported. Instructions and model choice work differently there, so they stay as they are on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernommen werden nur Vorlagen und Glossar. Anweisungen und Modellwahl funktionieren dort anders und bleiben auf diesem Mac, wie sie sind."
+          }
+        }
+      }
+    },
+    "OpenRouter chat model" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenRouter-Chatmodell"
+          }
+        }
+      }
+    },
+    "OpenRouter dictation model" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenRouter-Diktiermodell"
+          }
+        }
+      }
+    },
+    "Replaced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzt"
+          }
+        }
+      }
+    },
+    "Save templates, glossary, instructions, model choice, quick prompts and commands to a file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlagen, Glossar, Anweisungen, Modellwahl, Quick Prompts und Befehle in einer Datei speichern"
+          }
+        }
+      }
+    },
+    "Save your WhisperShortcut setup. Import it on the other computer in Settings → General → Data & Reset." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern Sie Ihre WhisperShortcut-Einrichtung. Auf dem anderen Computer importieren Sie sie unter Einstellungen → Allgemein → Daten & Zurücksetzen."
+          }
+        }
+      }
+    },
+    "Settings exported to %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen exportiert nach %@."
+          }
+        }
+      }
+    },
+    "Settings imported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen importiert."
+          }
+        }
+      }
+    },
+    "Settings imported. %lld item(s) could not be applied, see the log." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen importiert. %lld Eintrag/Einträge konnten nicht übernommen werden, Details im Log."
+          }
+        }
+      }
+    },
+    "This file comes from WhisperShortcut for Windows" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei stammt aus WhisperShortcut für Windows"
+          }
+        }
+      }
+    },
+    "This file comes from a newer WhisperShortcut. Update the app, then import it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei stammt aus einer neueren WhisperShortcut-Version. Aktualisieren Sie die App und importieren Sie die Datei dann erneut."
+          }
+        }
+      }
+    },
+    "This file could not be read. Export it again on the other computer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei konnte nicht gelesen werden. Exportieren Sie sie auf dem anderen Computer erneut."
+          }
+        }
+      }
+    },
+    "This is not a WhisperShortcut settings file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist keine WhisperShortcut-Einstellungsdatei."
+          }
+        }
+      }
+    },
+    "Use my writing style" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meinen Schreibstil verwenden"
+          }
+        }
+      }
+    },
+    "WhisperShortcut-Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WhisperShortcut-Einstellungen"
+          }
+        }
+      }
+    },
+    "needs an API key or a model download on this Mac first. Set it up, then import again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "braucht auf diesem Mac zuerst einen API-Schlüssel oder einen Modell-Download. Richten Sie das ein und importieren Sie dann erneut."
           }
         }
       }
