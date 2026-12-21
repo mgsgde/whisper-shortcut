@@ -1,7 +1,7 @@
-## Live-Meeting
-- Die Sprecherkennzeichnung kann Parakeet Ultra jetzt direkt dort herunterladen, wo sie es benötigt. Sie müssen das Modell also nicht mehr zuerst an anderer Stelle in den Einstellungen suchen.
+## Fehlerbehebungen und interne Verbesserungen
+- Mehrere eingebaute Komponenten (WhisperKit, FluidAudio, Sparkle und weitere) wurden auf die neuesten Versionen aktualisiert.
 
 ## Installation
 Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner „Programme".
 
-**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.22...v9.23
+**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.23...v9.24
