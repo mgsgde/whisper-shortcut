@@ -329,6 +329,16 @@ enum ChatToolRegistry {
         }
       }
       updated = text
+    case "remove" where isGlossary:
+      let result = GlossaryDocument.removingEntries(
+        text.components(separatedBy: .newlines), from: current)
+      guard result.notFound.isEmpty else {
+        return .refused([
+          "ok": false, "status": "not_found",
+          "note": "Nothing was removed. No glossary entry equals: \(result.notFound.joined(separator: ", ")). Call action='read' and copy each entry exactly, one per line.",
+        ])
+      }
+      updated = result.text
     case "remove":
       let needle = text.lowercased()
       let kept = current.components(separatedBy: .newlines)
@@ -346,7 +356,8 @@ enum ChatToolRegistry {
     }
 
     let limit = isGlossary ? SystemPromptsStore.glossaryCharBudget : instructionsSectionLimit(for: section)
-    guard updated.count <= limit else {
+    // Removing glossary entries must work on a glossary a hand edit already grew past the budget.
+    guard updated.count <= limit || (isGlossary && action == "remove") else {
       return .refused([
         "error": isGlossary
           ? "That would grow the glossary to \(updated.count) characters (budget \(limit)). Add only the terms the user's recent dictations get wrong most often."
@@ -586,7 +597,7 @@ enum ChatToolRegistry {
   private static let instructionsToolDescription: String =
         "Reads and edits WhisperShortcut's own instructions, so the user can tune how the app behaves by asking instead of editing Settings. Sections: 'dictation' (additional instructions only, on top of a fixed built-in prompt that cannot be changed: context, vocabulary, style for how speech becomes text; never restate the task or write a whole prompt), 'whisper_glossary' (names and terms the recognizer should spell right, one per line, optionally Term (not \"wrong\", \"wrong2\")), 'dictate_prompt' (additional instructions only, on top of a fixed built-in prompt that cannot be changed: context, vocabulary, style for rewriting selected text; never restate the task or write a whole prompt), 'chat' (your own system prompt in this chat). Call it when the user states a lasting preference about how a mode should behave, or asks you to fix a recurring mistake. "
         + InteractionLogTool.tuningRules
-        + " To find the mistake, call read_recent_interactions (when available); before adding a term or rule, call read_config_history so a term the user removed on purpose is not re-added. ALWAYS call action='read' on the section first and check whether an existing rule already covers or contradicts the request: then 'replace' or 'remove' that rule rather than appending a second, conflicting one. A read includes the section's purpose and any warnings, and the legacy full prompt when one replaces the built-in; heed the warnings before adding a rule. Use 'append' for one genuinely new rule or glossary term. 'remove' on whisper_glossary only when the user asked to drop that entry. Every change is shown to the user for approval. For a single dictation term, remember_dictation_term also works; for facts about the user use remember_about_user."
+        + " To find the mistake, call read_recent_interactions (when available); before adding a term or rule, call read_config_history so a term the user removed on purpose is not re-added. ALWAYS call action='read' on the section first and check whether an existing rule already covers or contradicts the request: then 'replace' or 'remove' that rule rather than appending a second, conflicting one. A read includes the section's purpose and any warnings, and the legacy full prompt when one replaces the built-in; heed the warnings before adding a rule. Use 'append' for one genuinely new rule or glossary term. 'remove' on whisper_glossary takes whole entries, one per line in `text`. Never delete glossary entries the user did not ask to delete, except through the approval card for wrong entries in a GENERAL REVIEW. Every change is shown to the user for approval. For a single dictation term, remember_dictation_term also works; for facts about the user use remember_about_user."
 
   /// Read-only history of changes to the instructions and glossary. Declared with the instructions
   /// tool (it does not depend on "Save usage data": it is the app's own configuration, not usage).
@@ -608,12 +619,12 @@ enum ChatToolRegistry {
             "type": "string",
             "enum": ["read", "append", "replace", "remove"],
             "description":
-              "'read' returns the current text (do this first). 'append' adds one rule, or one glossary line (never removes anything). 'replace' overwrites the whole section: keep every existing rule and glossary entry the user did not ask to change; a whisper_glossary replace that drops an entry is refused. 'remove' deletes every line containing the given text.",
+              "'read' returns the current text (do this first). 'append' adds one rule, or one glossary line (never removes anything). 'replace' overwrites the whole section: keep every existing rule and glossary entry the user did not ask to change; a whisper_glossary replace that drops an entry is refused. 'remove' deletes every line containing the given text; on whisper_glossary it deletes only the entries equal to the lines of `text` (one entry per line, never a part of a word), and nothing if one of them is not found. Never delete glossary entries the user did not ask to delete, except through the approval card for wrong entries in a GENERAL REVIEW.",
           ],
           "text": [
             "type": "string",
             "description":
-              "For 'append': the new rule as one short imperative sentence, or for whisper_glossary one term line. For 'replace': the complete new section text. For 'remove': text identifying the line(s) to delete. Omit for 'read'.",
+              "For 'append': the new rule as one short imperative sentence, or for whisper_glossary one term line. For 'replace': the complete new section text. For 'remove': text identifying the line(s) to delete, or for whisper_glossary the exact entries, one per line. Omit for 'read'.",
           ],
         ] as [String: Any],
         "required": ["section", "action"],

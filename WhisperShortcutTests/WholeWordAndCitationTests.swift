@@ -83,6 +83,14 @@ struct CitationInCodeTests {
     #expect(InlineCitationExtractor.extract(from: "A claim [cite: 1, ", knownSources: []).text == "A claim")
   }
 
+  @Test("copying a reply drops the markers and leaves code untouched")
+  func copyStrip() {
+    let reply = "A [cite: 1] claim [web:2].\n\n```\nx = [cite: 3] [web:4]\n```\nSee `[web:5]` [cite: https://example.com/x]."
+    #expect(
+      InlineCitationExtractor.strippingMarkers(fromReply: reply)
+        == "A claim.\n\n```\nx = [cite: 3] [web:4]\n```\nSee `[web:5]`.")
+  }
+
   @Test("code span detection")
   func spans() {
     #expect(InlineCitationExtractor.inlineCodeSpans(in: "a `b` c").count == 1)

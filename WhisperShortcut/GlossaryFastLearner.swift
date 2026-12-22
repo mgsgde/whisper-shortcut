@@ -174,19 +174,7 @@ final class GlossaryFastLearner {
       // regex than the one the prompt parses, so a broken annotation was protected here and
       // ignored everywhere else.
       if GlossaryDocument.carriesAnnotation(line) { return line }
-      // Preserve a leading `Terms:` label so the list keeps its shape when a member is dropped.
-      let label = GlossaryDocument.termsLabel(on: line)
-      let body = String(line.dropFirst(label.count))
-
-      let members = body.components(separatedBy: ",")
-      let survivors = members.filter { fold($0.trimmingCharacters(in: .whitespaces)) != target }
-      if survivors.count == members.count { return line }
-
-      let rebuilt = survivors
-        .map { $0.trimmingCharacters(in: .whitespaces) }
-        .filter { !$0.isEmpty }
-        .joined(separator: ", ")
-      return rebuilt.isEmpty ? nil : label + rebuilt
+      return GlossaryDocument.removingMembers([target], from: line).line
     }
     return kept.joined(separator: "\n")
   }

@@ -116,6 +116,31 @@ enum InlineCitationExtractor {
     return spans
   }
 
+  /// A whole reply without `[web:N]` and `[cite: …]` markers, for copying. Code fences and
+  /// inline code spans stay as written.
+  static func strippingMarkers(fromReply reply: String) -> String {
+    let ns = reply as NSString
+    let fences = CodeBlockExtractor.scanFences(in: reply).map(\.range)
+    var protected = fences
+    var proseStart = 0
+    for fence in fences + [NSRange(location: ns.length, length: 0)] {
+      let prose = ns.substring(with: NSRange(location: proseStart, length: fence.location - proseStart))
+      protected += inlineCodeSpans(in: prose).map {
+        NSRange(location: $0.location + proseStart, length: $0.length)
+      }
+      proseStart = NSMaxRange(fence)
+    }
+    let whole = NSRange(location: 0, length: ns.length)
+    let removals = (tokenMarker.matches(in: reply, range: whole) + citeMarker.matches(in: reply, range: whole))
+      .map(\.range)
+      .filter { removal in !protected.contains { NSIntersectionRange($0, removal).length > 0 } }
+    let text = NSMutableString(string: reply)
+    for range in removals.sorted(by: { $0.location > $1.location }) {
+      text.deleteCharacters(in: range)
+    }
+    return text as String
+  }
+
   /// The paragraph with every marker removed, plus the cited sources in first-cited order.
   /// A URL that is also in the reply's footer list reuses that entry's title.
   static func extract(
