@@ -128,6 +128,41 @@ struct GlossaryAppendTests {
     #expect(!saved.contains("\n"))
     #expect(saved.count <= SystemPromptsStore.glossaryCharBudget)
   }
+
+  @Test("The spell-check guard rejects typos and ordinary words, and keeps mishearings")
+  func learnedPairGuard() {
+    let known: Set<String> = ["Anbindung", "Woche", "Wache", "Ravikant"]
+    func accepts(_ typed: String, _ transcript: String, dictionaries: Bool = true) -> Bool {
+      GlossaryFastLearner.acceptsLearnedPair(
+        typed: typed, transcript: transcript, dictionariesAvailable: dictionaries,
+        isKnownWord: { known.contains($0) },
+        isKnownWordInDictationLanguages: { known.contains($0) })
+    }
+    #expect(!accepts("Anbdindung", "Anbindung"))
+    #expect(accepts("Ravikant", "Radikant"))
+    #expect(!accepts("Woche", "Wache"))
+    #expect(!accepts("Ravikant", "Radikant", dictionaries: false))
+  }
+
+  @Test("A dictated spelling already in the glossary is not corrected")
+  func listedDictatedSpellingIsKept() {
+    let store = scratchStore()
+    let learner = GlossaryFastLearner(store: store)
+    let transcripts = { ["Radikant", "Radikant"] }
+    let before = learner.findMatches(candidates: ["Ravikant"], transcripts: transcripts)
+    #expect(before.map(\.transcript) == ["Radikant"])
+    store.updateSection(.whisperGlossary, content: "Radikant", source: .settings)
+    #expect(learner.findMatches(candidates: ["Ravikant"], transcripts: transcripts).isEmpty)
+  }
+
+  @Test("Passively learned terms are recorded as glossary-learned")
+  func learnedTermsHaveTheirOwnSource() throws {
+    let store = scratchStore()
+    GlossaryFastLearner(store: store).commit(pairs: [(typed: "Ravikant", transcript: "Radikant")])
+    #expect(store.loadWhisperGlossary().contains("Ravikant"))
+    let history = try String(contentsOf: store.historyFileURL, encoding: .utf8)
+    #expect(history.contains("\"glossary-learned\""))
+  }
 }
 
 @Suite("Config drift")

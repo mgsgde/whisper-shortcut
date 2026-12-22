@@ -54,12 +54,15 @@ class ChatWindowController: NSWindowController {
     Self.applyLevelAndCollectionBehavior(to: window)
     window.contentMinSize = NSSize(width: Constants.minWidth, height: Constants.minHeight)
     window.contentMaxSize = NSSize(width: Constants.maxWidth, height: Constants.maxHeight)
-    window.setFrameAutosaveName(Constants.frameAutosaveName)
     window.contentViewController = hostingController
+    let hadStoredFrame = Self.hasStoredFrame()
+    // After the content controller: assigning it shrinks the window to the minimum, which
+    // autosave would store over the user's size.
+    window.setFrameAutosaveName(Constants.frameAutosaveName)
 
     super.init(window: window)
     shouldCascadeWindows = false
-    needsDefaultFrame = !hasStoredFrame()
+    needsDefaultFrame = !hadStoredFrame
     window.delegate = self
     setupCmdArrowScrollMonitor()
     resignActiveObserver = NotificationCenter.default.addObserver(
@@ -108,7 +111,7 @@ class ChatWindowController: NSWindowController {
     window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .participatesInCycle]
   }
 
-  private func hasStoredFrame() -> Bool {
+  private static func hasStoredFrame() -> Bool {
     UserDefaults.standard.object(forKey: "NSWindow Frame \(Constants.frameAutosaveName)") != nil
   }
 

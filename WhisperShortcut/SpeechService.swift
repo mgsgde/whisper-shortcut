@@ -1431,13 +1431,6 @@ class SpeechService {
         detail: ["reason": "composeTurn", "model": selectedPromptModel.rawValue])
     }
 
-    // The selected text is user-curated ground-truth spelling (unlike the voice instruction,
-    // which is machine transcription) — feed it to the same instant glossary learning as
-    // typed chat text. Independent of whether the prompt call below succeeds.
-    if let clipboardContext {
-      GlossaryFastLearner.shared.learnFromTypedText(clipboardContext)
-    }
-
     guard selectedPromptModel.supportsDictatePrompt else {
       throw TranscriptionError.networkError(String(localized: "Selected Dictate Prompt model does not accept direct audio input. Pick a Gemini model or OpenAI's GPT-4o Audio."))
     }

@@ -28864,6 +28864,16 @@
         }
       }
     },
+    "Learned from chat" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Chat gelernt"
+          }
+        }
+      }
+    },
     "%@ is already being downloaded. Wait for it to finish, or cancel it, before importing." : {
       "localizations" : {
         "de" : {

@@ -58,6 +58,7 @@ enum ParagraphCitationBuilder {
 /// - Grok's Responses API appends `[[N]](url)` after the claim it supports; occasionally it leaks
 ///   its internal `[web:N]` / `[x:N]` search-result tokens instead.
 /// - OpenAI's web search appends a parenthesized domain link, `([nytimes.com](url?utm_source=openai))`.
+/// - Gemini sometimes writes literal `[cite: …]` markers: numbers, ids, or a URL.
 ///
 /// None of these reads well inline, and a clickable inline link would hit the SwiftUI selection
 /// hang (see `ModelReplyView`). So markers are stripped from the prose and the URLs they carry
@@ -78,9 +79,12 @@ enum InlineCitationExtractor {
   /// `[web:3]`, `[x:12]`, `[post:1]` — Grok's internal search-result tokens.
   private static let tokenMarker = try! NSRegularExpression(
     pattern: #"[ \t]*\[(?:web|x|post|news):\d+\]"#)
+  /// `[cite: 1, 3]`, `[cite: https://…]` — but not the label of a `[cite: …](url)` link.
+  private static let citeMarker = try! NSRegularExpression(
+    pattern: #"[ \t]*\[cite:[ \t]*([^\[\]\n]*)\](?!\()"#)
   /// A marker cut off by the stream (`… [[2]](https://exa`, `… ([nyt`), hidden until it completes.
   private static let partialMarker = try! NSRegularExpression(
-    pattern: #"[ \t]*(?:\[(?:\[\d*\]?\]?(?:\([^()\s]*)?|(?:web|x|post|news)(?::\d*)?)|\(\[[^\]\n]*(?:\]\([^()\s]*)?)$"#)
+    pattern: #"[ \t]*(?:\[(?:\[\d*\]?\]?(?:\([^()\s]*)?|(?:web|x|post|news)(?::\d*)?|cite:[^\[\]\n]*)|\(\[[^\]\n]*(?:\]\([^()\s]*)?)$"#)
 
   /// UTF-16 ranges of closed inline code spans (a backtick run closed by a run of the same
   /// length). An unclosed run is not a span.
@@ -141,6 +145,13 @@ enum InlineCitationExtractor {
       removals.append(match.range)
     }
     for match in tokenMarker.matches(in: paragraph, range: whole) {
+      removals.append(match.range)
+    }
+    for match in citeMarker.matches(in: paragraph, range: whole) {
+      let content = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespaces)
+      if content.hasPrefix("https://") || content.hasPrefix("http://"), !content.contains(" ") {
+        cited.append((match.range.location, content))
+      }
       removals.append(match.range)
     }
 
