@@ -182,10 +182,11 @@ final class DictateStreamingSession {
         return nil
       }
       do {
-        let text = try await task.value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty { parts.append(text) }
+        parts.append(try await task.value)
       } catch TranscriptionError.noSpeechDetected {
         DebugLogger.logSpeech("STREAMING-DICTATE: Chunk \(index) contained no speech, skipping")
+        // Keeps its place: the join has to know that the chunk before it ended at a cut.
+        parts.append("")
       } catch {
         if isCancelled || error is CancellationError {
           throw CancellationError()
@@ -201,14 +202,64 @@ final class DictateStreamingSession {
       if isCancelled { throw CancellationError() }
     }
 
-    guard !parts.isEmpty else {
+    let transcript = Self.joinChunkTranscripts(parts)
+    guard !transcript.isEmpty else {
       DebugLogger.logSpeech("STREAMING-DICTATE: All chunks empty, deferring to single-shot path")
       return nil
     }
 
     let elapsed = CFAbsoluteTimeGetCurrent() - sessionStart
     DebugLogger.logSpeech(
-      "SPEED: STREAMING-DICTATE: Assembled \(finalIndex + 1)-chunk transcript (\(parts.map(\.count).reduce(0, +)) chars, session \(String(format: "%.1f", elapsed))s)")
-    return parts.joined(separator: " ")
+      "SPEED: STREAMING-DICTATE: Assembled \(finalIndex + 1)-chunk transcript (\(transcript.count) chars, session \(String(format: "%.1f", elapsed))s)")
+    return transcript
+  }
+
+  /// Joins chunk transcripts in order, without the ellipsis a model writes where its audio was
+  /// cut. GPT Transcribe marks a chunk that stops mid-sentence with a detached " …" (or " ..."),
+  /// which then sat in the middle of the pasted sentence.
+  ///
+  /// `chunks` holds every chunk, a silent one as "". A seam is any place where the recorder cut,
+  /// also next to a silent chunk: a chunk followed by silence was still transcribed from audio
+  /// that ended at our cut. Only the start of the first and the end of the last chunk are the
+  /// speaker's own, so an ellipsis there stays.
+  ///
+  /// Only a **detached** ellipsis goes: one attached to its word ("und dann…") is how a dictated
+  /// "drei Pünktchen" is written. Two dots are not an ellipsis ("cd ..").
+  ///
+  /// Scans characters instead of using a regex: a repeated alternation over dots backtracks
+  /// exponentially on a long run of them. This is linear.
+  static func joinChunkTranscripts(_ chunks: [String]) -> String {
+    chunks.enumerated().map { position, chunk in
+      var text = chunk.trimmingCharacters(in: .whitespacesAndNewlines)[...]
+      if position > 0 { text = droppingLeadingEllipses(text) }
+      if position < chunks.count - 1 { text = droppingTrailingEllipses(text) }
+      return text
+    }
+    .filter { !$0.isEmpty }
+    .joined(separator: " ")
+  }
+
+  /// "…" or at least three dots, and nothing else.
+  private static func isEllipsis(_ word: Substring) -> Bool {
+    word.allSatisfy { $0 == "." || $0 == "…" } && (word.contains("…") || word.count >= 3)
+  }
+
+  private static func droppingLeadingEllipses(_ text: Substring) -> Substring {
+    var rest = text
+    while true {
+      let end = rest.firstIndex(where: \.isWhitespace) ?? rest.endIndex
+      guard isEllipsis(rest[..<end]) else { return rest }
+      rest = rest[end...].drop(while: \.isWhitespace)
+    }
+  }
+
+  private static func droppingTrailingEllipses(_ text: Substring) -> Substring {
+    var rest = text
+    while true {
+      let start = rest.lastIndex(where: \.isWhitespace).map(rest.index(after:)) ?? rest.startIndex
+      guard isEllipsis(rest[start...]) else { return rest }
+      rest = rest[..<start]
+      while rest.last?.isWhitespace == true { rest.removeLast() }
+    }
   }
 }
