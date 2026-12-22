@@ -510,6 +510,7 @@ class MenuBarController: NSObject {
     // After setup, so a crash or force-quit cannot leave patient audio past the next launch.
     // `applicationWillTerminate` only runs on a normal quit.
     removeLeftoverTemplateRecordings()
+    LeftoverDictationRecordings.removeFromOwnContainer(startedBefore: Date())
 
     Task.detached(priority: .utility) {
       QuickActionStore.shared.refresh()
@@ -2467,8 +2468,9 @@ class MenuBarController: NSObject {
 
   /// The last cancelled, failed or only partly transcribed dictation, kept on disk so it can still
   /// be transcribed. Only ever one, and deleted on quit: this is an undo affordance, not a history,
-  /// and dictations can be tens of megabytes.
-  private var cancelledRecordingURL: URL?
+  /// and dictations can be tens of megabytes. An older one stays only while its popup shows Retry.
+  private var cancelledRecordingURL: URL? { retainedRecordings.latest }
+  private var retainedRecordings = RetainedRecordings()
   /// Last Dictate Prompt recording that applied a template, so the status menu can send the same
   /// audio through the ordinary system prompt. Offline Mode is used for patient notes, so the
   /// copy lives only in `lastTemplateRecordingDirectory` for at most ten minutes and is deleted
@@ -2486,21 +2488,21 @@ class MenuBarController: NSObject {
 
   private func retainCancelledRecording(_ url: URL?) {
     guard let url, FileManager.default.fileExists(atPath: url.path) else { return }
-    // Replace any older retained recording so at most one is ever held. Point at the new one first:
-    // `cleanupAudioFile` refuses to delete whatever `cancelledRecordingURL` names.
-    let previous = cancelledRecordingURL
-    cancelledRecordingURL = url
-    if let previous, previous != url {
-      cleanupAudioFile(at: previous)
+    // Replace any older retained recording. `cleanupAudioFile` refuses to delete a retained one.
+    if let replaced = retainedRecordings.retain(url) {
+      cleanupAudioFile(at: replaced)
     }
     let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
     DebugLogger.log(
       "CANCELLATION: Retained cancelled recording \(url.lastPathComponent) (\(size ?? 0) bytes) — recoverable from the status menu")
   }
 
-  /// Hands a kept recording back to the pipeline, which deletes it when it is done with it.
-  private func releaseRetainedRecording(_ url: URL) {
-    if cancelledRecordingURL == url { cancelledRecordingURL = nil }
+  /// An error popup with Retry went away, or its retry started. The audio goes with it unless the
+  /// status menu still offers it or a job is reading it (that job deletes it itself).
+  private func retryPopupClosed(for url: URL) {
+    if retainedRecordings.retryPopupClosed(for: url), !processedAudioURLs.contains(url) {
+      cleanupAudioFile(at: url)
+    }
   }
 
   /// Keeps a failed dictation through the same single slot as a cancelled one. Returns the sentence
@@ -2510,8 +2512,13 @@ class MenuBarController: NSObject {
     guard mode == .transcription, error.keepsFailedDictation else { return nil }
     retainCancelledRecording(url)
     guard cancelledRecordingURL == url else { return nil }
+    // The menu item needs an idle app, which a running meeting never is.
+    if isLiveMeetingActive {
+      return String(
+        localized: "The recording is kept until a newer one fails or is cancelled, or you quit the app: after the meeting, use Transcribe Cancelled Recording in the menu bar.")
+    }
     return String(
-      localized: "The recording is kept until you quit the app: use Transcribe Cancelled Recording in the menu bar.")
+      localized: "The recording is kept until a newer one fails or is cancelled, or you quit the app: use Transcribe Cancelled Recording in the menu bar.")
   }
 
   // MARK: - Transcribe Audio File
@@ -2617,7 +2624,7 @@ class MenuBarController: NSObject {
     guard let url = cancelledRecordingURL else { return }
     guard FileManager.default.fileExists(atPath: url.path) else {
       DebugLogger.logWarning("CANCELLATION: Retained recording \(url.lastPathComponent) is gone")
-      cancelledRecordingURL = nil
+      retainedRecordings.release(url)
       return
     }
     // The failure message that points here is still in the menu bar (`.feedback`) for a moment.
@@ -2628,7 +2635,7 @@ class MenuBarController: NSObject {
     }
     DebugLogger.log("CANCELLATION: Re-transcribing cancelled recording \(url.lastPathComponent)")
     // Hand ownership back to the normal pipeline, which deletes the file when it is done with it.
-    cancelledRecordingURL = nil
+    retainedRecordings.release(url)
     processedAudioURLs.insert(url)
     // No recording start, so no recorded paste target: copy only (see `clipboardOnlyForNextResult`).
     clipboardOnlyForNextResult = true
@@ -3183,26 +3190,21 @@ class MenuBarController: NSObject {
 
       // Define retry action
       let isServerError = transcriptionError?.isServerOrUnavailable ?? false
-      let retryAction: (() -> Void)? = isRetryable ? { [weak self] in
-        guard let self = self else { return }
-        Task { @MainActor in
-          await self.rerunFailedRecording(audioURL: audioURL, mode: mode, isServerError: isServerError)
-        }
-      } : nil
-      
-      // Define dismiss action (only for non-retryable errors)
-      // A kept dictation outlives the popup: closing it must not delete the file, which may even be
-      // in use again by then.
       let keptHint = self.retainFailedDictation(audioURL, error: error, mode: mode)
-      let dismissAction: (() -> Void)? = isRetryable || keptHint != nil ? nil : {
-        self.cleanupAudioFile(at: audioURL)
-      }
       // First, because the popup cuts long texts off at the end.
       let message = [keptHint, errorMessage].compactMap { $0 }.joined(separator: "\n\n")
       
       // Present error (state + popup with optional retry/dismiss/Top up); processing already dismissed above
       let url = transcriptionError?.topUpURL
-      self.presentError(shortTitle: shortTitle, message: message, dismissProcessingFirst: false, retryAction: retryAction, dismissAction: dismissAction, topUpURL: url)
+      if isRetryable {
+        self.retainedRecordings.retryPopupOpened(for: audioURL)
+        self.appState = self.appState.showError(shortTitle)
+        self.showRetryPopup(
+          message: message, title: shortTitle, audioURL: audioURL, mode: mode,
+          isServerError: isServerError, topUpURL: url)
+      } else {
+        self.presentError(shortTitle: shortTitle, message: message, dismissProcessingFirst: false, topUpURL: url)
+      }
       
       // Clean up non-retryable errors immediately
       if !isRetryable && keptHint == nil {
@@ -3211,34 +3213,52 @@ class MenuBarController: NSObject {
     }
   }
 
+  /// The error popup of a failed run whose audio is kept for Retry. The caller has registered the
+  /// popup in `retainedRecordings`. A Retry the app is too busy for shows the popup again, so the
+  /// recording never loses its button to a mistimed click.
+  @MainActor
+  private func showRetryPopup(
+    message: String, title: String, audioURL: URL, mode: AppState.RecordingMode,
+    isServerError: Bool, topUpURL: URL? = nil
+  ) {
+    PopupNotificationWindow.showError(
+      verbatim: message, title: .verbatim(title),
+      retryAction: { [weak self] in
+        Task { @MainActor in
+          await self?.rerunFailedRecording(audioURL: audioURL, mode: mode, isServerError: isServerError) {
+            self?.showRetryPopup(
+              message: message, title: title, audioURL: audioURL, mode: mode,
+              isServerError: isServerError, topUpURL: topUpURL)
+          }
+        }
+      },
+      dismissAction: { [weak self] in self?.retryPopupClosed(for: audioURL) },
+      topUpURL: topUpURL)
+  }
+
   /// Re-runs a recording whose audio was kept after a failure. A live meeting owns `appState`, so
   /// a dictation or Dictate Prompt retry re-enters as a segment (`job == nil`) and never touches
   /// it. Once the meeting has ended, the original non-meeting path runs unchanged.
   @MainActor
-  private func rerunFailedRecording(audioURL: URL, mode: AppState.RecordingMode, isServerError: Bool) async {
+  private func rerunFailedRecording(audioURL: URL, mode: AppState.RecordingMode, isServerError: Bool, whenBusy: () -> Void) async {
     // Brief delay before retrying server errors to give the API time to recover
     if isServerError {
       DebugLogger.log("RETRY: Waiting 3s before retrying after server error...")
       try? await Task.sleep(nanoseconds: 3_000_000_000)
     }
 
-    // The popup can outlive the kept recording: transcribed from the menu, or replaced by a newer one.
-    guard mode != .transcription || FileManager.default.fileExists(atPath: audioURL.path) else {
-      DebugLogger.logWarning("RETRY: Recording \(audioURL.lastPathComponent) is gone")
-      PopupNotificationWindow.showInfo("This recording is no longer available.")
-      return
-    }
-
     if isLiveMeetingActive, mode == .transcription || mode == .prompt {
       // The user is already dictating (or prompting) inside the meeting. The audio stays on disk.
       if activeMeetingSegment != nil {
         DebugLogger.logWarning("RETRY: Ignored — another run is in progress (\(self.appState))")
+        whenBusy()
         PopupNotificationWindow.showInfo(
           "Finish the current recording first, then try again.", title: "Busy")
         return
       }
-      releaseRetainedRecording(audioURL)
       processedAudioURLs.insert(audioURL)
+      retainedRecordings.release(audioURL)
+      retryPopupClosed(for: audioURL)
       // Same as a non-meeting retry: the popup can outlive the paste target, so copy only.
       clipboardOnlyForNextResult = true
       DebugLogger.log("RETRY: Re-running \(mode) for \(audioURL.lastPathComponent)")
@@ -3264,14 +3284,16 @@ class MenuBarController: NSObject {
     // state itself (`.feedback`) is not busy, so a plain Retry click still works.
     guard !self.appState.isBusy else {
       DebugLogger.logWarning("RETRY: Ignored — another run is in progress (\(self.appState))")
+      whenBusy()
       PopupNotificationWindow.showInfo(
         "Finish the current recording first, then try again.", title: "Busy")
       return
     }
     // `runAudioJob`'s catch tail drops the job after the popup is shown. A retry is a new
     // job, the same way `transcribeCancelledRecording` starts one.
-    releaseRetainedRecording(audioURL)
     self.processedAudioURLs.insert(audioURL)
+    retainedRecordings.release(audioURL)
+    retryPopupClosed(for: audioURL)
     // The popup can outlive the recording it belongs to, and the recorded paste target may be
     // another client's note by now. Like every re-run that skips `beginAudioCapture`, the
     // result is copied only, never pasted.
@@ -3545,21 +3567,10 @@ class MenuBarController: NSObject {
           if keepAudioForRetry {
             DebugLogger.log("MEETING-SEGMENT: Keeping audio for manual retry")
             let isServerError = (error as? TranscriptionError)?.isServerOrUnavailable ?? false
-            let mode = spec.mode
-            PopupNotificationWindow.showError(
-              verbatim: message,
-              title: .verbatim(spec.errorTitle),
-              retryAction: { [weak self] in
-                Task { @MainActor in
-                  await self?.rerunFailedRecording(
-                    audioURL: audioURL, mode: mode, isServerError: isServerError)
-                }
-              },
-              dismissAction: keptHint != nil ? nil : { [weak self] in
-                // Runs when the popup closes without Retry, so a prompt's audio and the
-                // inputs stored for it do not outlive the popup.
-                self?.cleanupAudioFile(at: audioURL)
-              })
+            self.retainedRecordings.retryPopupOpened(for: audioURL)
+            self.showRetryPopup(
+              message: message, title: spec.errorTitle, audioURL: audioURL, mode: spec.mode,
+              isServerError: isServerError)
           } else {
             PopupNotificationWindow.showError(
               verbatim: message, title: .verbatim(spec.errorTitle))
@@ -3755,6 +3766,10 @@ class MenuBarController: NSObject {
       return LiveDictation.finishPiece(text, mode: punctuationMode, timedMarks: timedMarks)
     } catch TranscriptionError.noSpeechDetected {
       return ""
+    } catch ChunkedTranscriptionError.partialSuccess(let text, let failedChunks) {
+      throw ChunkedTranscriptionError.partialSuccess(
+        text: LiveDictation.finishPiece(text, mode: punctuationMode, timedMarks: timedMarks),
+        failedChunks: failedChunks)
     }
   }
 
@@ -4115,7 +4130,8 @@ class MenuBarController: NSObject {
       },
       presentResult: { text, info, title in
         if partialReport.isPartial {
-          PopupNotificationWindow.showPartialTranscription(pasteHint: title)
+          PopupNotificationWindow.showPartialTranscription(
+            pasteHint: title, duringMeeting: self.isLiveMeetingActive)
         } else if let title {
           PopupNotificationWindow.showTranscriptionResponse(text, modelInfo: info, title: .verbatim(title))
         } else {
@@ -4136,14 +4152,16 @@ class MenuBarController: NSObject {
         try await SpeechService.$requestTraceJob.withValue(traceJob) {
         let stopTime = CFAbsoluteTimeGetCurrent()
         let transcript: String
-        if let streamed = try await streamingSession?.finalTranscript() {
+        let streamed = try await streamingSession?.finalTranscript()
+        if let streamed, streamingSession?.hasGap != true {
           let waitMs = (CFAbsoluteTimeGetCurrent() - stopTime) * 1000
           DebugLogger.logSpeech(
             "SPEED: STREAMING-DICTATE: Transcript ready \(String(format: "%.0f", waitMs))ms after stop")
           transcript = streamed
         } else {
-          // Single-shot: non-Gemini model, no rotation happened, or a chunk failed —
-          // transcribe the merged WAV exactly as before streaming existed.
+          // Single-shot: non-Gemini model, no rotation happened, or (part of) a chunk failed —
+          // transcribe the merged WAV exactly as before streaming existed. A `streamed` text
+          // with a gap is only delivered when this fails too.
           // Names already written in the focused field, GPT Transcribe only (spelling hint).
           // Terms only, never logged; nil in the App Store build and for meetings.
           var fieldTerms: [String]?
@@ -4169,7 +4187,7 @@ class MenuBarController: NSObject {
             duringMeeting ? .meetingSegment : .dictation, audioURL: audioURL, peakDb: recordingPeakDb
           ) {
             try await DictationFieldHint.$current.withValue(hintTerms) {
-              try await PartialTranscriptionReport.$current.withValue(partialReport) {
+              try await partialReport.collecting(fallback: streamed) {
                 try await self.speechService.transcribe(
                   audioURL: audioURL, cancellable: !duringMeeting, punctuationMode: punctuationMode)
               }
@@ -4503,9 +4521,9 @@ class MenuBarController: NSObject {
     }
     guard let url = url, FileManager.default.fileExists(atPath: url.path) else { return }
     // The retained cancelled recording outlives its job on purpose (see `retainCancelledRecording`);
-    // the cancelled job's own cleanup tail must not delete it. `cancelledRecordingURL` is main-only;
-    // the off-main callers (live-meeting chunks) never hold that URL.
-    if Thread.isMainThread, url == cancelledRecordingURL {
+    // the cancelled job's own cleanup tail must not delete it. `retainedRecordings` is main-only;
+    // the off-main callers (live-meeting chunks) never hold such a URL.
+    if Thread.isMainThread, retainedRecordings.contains(url) {
       DebugLogger.logDebug("Keeping retained cancelled recording: \(url.lastPathComponent)")
       return
     }
@@ -5381,11 +5399,12 @@ class MenuBarController: NSObject {
   func cleanup() {
     liveMeeting.preserveForTermination()
     discardLastTemplateRecording()
-    // Only this process knows the file, so after a quit nothing could reach or delete it.
-    if let url = cancelledRecordingURL {
-      releaseRetainedRecording(url)
-      cleanupAudioFile(at: url)
-    }
+    // Only this process knows these files, so after a quit nothing could reach or delete them:
+    // the kept ones, and those a job is still reading (a retry has left the slot by then).
+    let open = retainedRecordings.all.union(processedAudioURLs)
+    retainedRecordings = RetainedRecordings()
+    open.forEach { cleanupAudioFile(at: $0) }
+    LeftoverDictationRecordings.removeFromOwnContainer(startedBefore: Date())
     stopBlinking()
     shortcuts.cleanup()
     audioRecorder.cleanup()

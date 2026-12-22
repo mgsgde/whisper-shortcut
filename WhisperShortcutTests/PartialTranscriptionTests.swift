@@ -105,4 +105,35 @@ struct PartialTranscriptionTests {
       }
     }
   }
+
+  @Test("Streaming: when the whole-file try fails too, the text with the gap is delivered as partial")
+  func streamingGapSurvivesFailedSecondTry() async throws {
+    let session = DictateStreamingSession(speechService: SpeechService())
+    session.setChunksForTesting([
+      .success("first part"),
+      .failure(ChunkedTranscriptionError.partialSuccess(text: "second", failedChunks: [1])),
+    ])
+    let withGap = try await session.finalTranscript()
+    #expect(withGap == "first part second")
+    #expect(session.hasGap)
+
+    let report = PartialTranscriptionReport()
+    let text = try await report.collecting(fallback: withGap) {
+      throw TranscriptionError.permissionDenied
+    }
+    #expect(text == "first part second")
+    #expect(report.isPartial)
+  }
+
+  @Test("A cancelled second try delivers nothing, and without a fallback the error stays")
+  func cancelledSecondTry() async {
+    await #expect(throws: CancellationError.self) {
+      _ = try await PartialTranscriptionReport().collecting(fallback: "text") { throw CancellationError() }
+    }
+    await #expect(throws: TranscriptionError.permissionDenied) {
+      _ = try await PartialTranscriptionReport().collecting(fallback: nil) {
+        throw TranscriptionError.permissionDenied
+      }
+    }
+  }
 }

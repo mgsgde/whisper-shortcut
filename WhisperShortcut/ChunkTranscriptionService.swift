@@ -49,6 +49,23 @@ final class PartialTranscriptionReport: @unchecked Sendable {
         failed.append(contentsOf: failedChunks)
     }
 
+    /// Runs `work` with this report collecting its gaps. When it fails altogether, `fallback` (an
+    /// earlier try's text, itself with a gap) is delivered as partial: some text beats none.
+    func collecting(fallback: String?, _ work: () async throws -> String) async throws -> String {
+        do {
+            return try await Self.$current.withValue(self) { try await work() }
+        } catch {
+            guard let fallback, !Self.isCancellation(error), !Task.isCancelled else { throw error }
+            DebugLogger.logWarning("CHUNK-SERVICE: Second try failed too, delivering the text with a gap")
+            note(failedChunks: [0])
+            return fallback
+        }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
     /// For callers with a better fallback than a text with a gap: throws `partialSuccess` instead.
     static func requiringComplete(_ work: () async throws -> String) async throws -> String {
         let report = PartialTranscriptionReport()
