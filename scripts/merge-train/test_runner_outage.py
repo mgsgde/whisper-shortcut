@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Tests for scripts/merge-train/runner_outage.py. Stdlib only."""
 import io
+import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -102,13 +105,113 @@ class Fetch(unittest.TestCase):
         orig = ro._gh_json
         ro._gh_json = fake
         try:
-            attempt, jobs, updated = ro.fetch("o/r", 7)
+            attempt, jobs, updated, _ = ro.fetch("o/r", 7)
         finally:
             ro._gh_json = orig
         self.assertEqual(attempt, 3)
         self.assertEqual(updated, "2026-12-01T18:23:00Z")
         self.assertEqual(jobs[0]["annotations"], [MARKED[0]])
         self.assertEqual(jobs[1]["annotations"], [])
+
+
+class UnfinishedRun(unittest.TestCase):
+    """A run that is still going cannot be judged yet (PR #674, 2026-12-22)."""
+
+    def verdict(self, status, jobs):
+        return ro.check("o/r", 1, fetch_fn=lambda r, i: (1, jobs, finished_at(0), status), now=NOW)
+
+    def test_cancelled_plus_unfinished_job_is_pending(self):
+        jobs = [job("cancelled", MARKED), job(None)]
+        for status in ("in_progress", "queued"):
+            self.assertEqual(self.verdict(status, jobs), "pending 1")
+
+    def test_cancelled_without_marker_is_pending_until_the_run_ends(self):
+        jobs = [job("cancelled", NOTICE), job(None)]
+        self.assertEqual(self.verdict("in_progress", jobs), "pending 1")
+        self.assertEqual(self.verdict("completed", [job("cancelled", NOTICE), job("success")]), "red 1")
+
+    def test_real_failure_is_red_while_the_run_is_going(self):
+        for conclusion in ("failure", "timed_out"):
+            jobs = [job(conclusion), job("cancelled", MARKED), job(None)]
+            self.assertEqual(self.verdict("in_progress", jobs), "red 1")
+
+    def test_fetch_passes_the_run_status(self):
+        def fake(path):
+            if "/jobs?" in path:
+                return {"jobs": []}
+            return {"run_attempt": 1, "status": "in_progress"}
+
+        orig = ro._gh_json
+        ro._gh_json = fake
+        try:
+            self.assertEqual(ro.fetch("o/r", 7)[3], "in_progress")
+        finally:
+            ro._gh_json = orig
+
+
+FAKE_GH = r"""#!/usr/bin/env python3
+import json, os, sys
+a = sys.argv[1:]
+fx = json.load(open(os.environ["FAKE_GH_FIXTURE"]))
+if a[:2] == ["api", "user"]:
+    print("{}")
+elif a[:2] == ["run", "list"]:
+    print("[]")
+elif a[:2] == ["pr", "list"]:
+    print(json.dumps(fx["prs"]))
+elif a[0] == "api" and a[1].endswith("/annotations"):
+    print(json.dumps(fx["annotations"]))
+elif a[0] == "api" and "/jobs?" in a[1]:
+    print(json.dumps({"jobs": fx["jobs"]}))
+elif a[0] == "api" and "/actions/runs/" in a[1]:
+    print(json.dumps(fx["run"]))
+else:
+    sys.exit("fake gh: unexpected call %s" % a)
+"""
+
+
+class TrainDryRun(unittest.TestCase):
+    """train.sh --dry-run against a fake gh; nothing reaches GitHub."""
+
+    def train(self, run_status, other_job):
+        def check(cid, status, conclusion):
+            return {"__typename": "CheckRun", "name": "job %d" % cid, "status": status,
+                    "conclusion": conclusion,
+                    "detailsUrl": "https://github.com/o/r/actions/runs/5/job/%d" % cid}
+
+        fixture = {
+            "prs": [{"number": 674, "isDraft": False, "headRefOid": "abc", "headRefName": "fix/x",
+                     "author": {"login": "o"}, "labels": [], "mergeable": "MERGEABLE",
+                     "statusCheckRollup": [
+                         check(1, "COMPLETED", "CANCELLED"),
+                         check(2, "IN_PROGRESS" if other_job is None else "COMPLETED",
+                               (other_job or "").upper())]}],
+            "run": {"run_attempt": 1, "status": run_status},
+            "jobs": [{"id": 1, "conclusion": "cancelled"}, {"id": 2, "conclusion": other_job}],
+            "annotations": [{"message": m} for m in NOTICE],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = Path(tmp, "gh")
+            gh.write_text(FAKE_GH)
+            gh.chmod(0o755)
+            Path(tmp, "fx.json").write_text(json.dumps(fixture))
+            # train.sh prepends these dirs unless PATH already has them; listed after the fake.
+            path = ":".join([tmp, os.path.dirname(sys.executable), "/opt/homebrew/bin",
+                             "/usr/local/bin", "/usr/bin", "/bin"])
+            env = {"PATH": path, "HOME": tmp, "MERGE_TRAIN_REPO": "o/r",
+                   "MERGE_TRAIN_STATE": str(Path(tmp, "state")),
+                   "FAKE_GH_FIXTURE": str(Path(tmp, "fx.json"))}
+            script = Path(__file__).resolve().parent / "train.sh"
+            return subprocess.run(["bash", str(script), "--dry-run"], env=env, check=True,
+                                  capture_output=True, text=True, timeout=60).stdout
+
+    def test_unfinished_run_is_not_failed(self):
+        out = self.train("in_progress", None)
+        self.assertNotIn("FAIL", out)
+        self.assertIn("#674: CI not red yet", out)
+
+    def test_finished_cancelled_run_still_fails(self):
+        self.assertIn("#674: FAIL", self.train("completed", "success"))
 
 
 class Cli(unittest.TestCase):

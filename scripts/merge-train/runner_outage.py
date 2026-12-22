@@ -7,7 +7,10 @@ conclusion became "failure" and the merge train read main as red. The train asks
 whether a run lost its runner (then it re-runs the failed jobs) or really failed.
 
     runner_outage.py check <repo> <run_id>
-        prints "rerun <attempt>", "wait <attempt>", or "red <attempt>"
+        prints "rerun <attempt>", "wait <attempt>", "pending <attempt>", or "red <attempt>"
+
+"pending" means the run has not finished and no job has really failed so far: a hosted-runner
+outage cancels one job while others still run, so the run cannot be judged yet.
 
 Attempts 1 and 2 re-run immediately. Later outage attempts re-run once the latest attempt is at
 least MERGE_TRAIN_OUTAGE_BACKOFF_MIN minutes old (default 60), up to MERGE_TRAIN_MAX_OUTAGE_ATTEMPTS
@@ -42,6 +45,13 @@ def is_runner_outage(jobs):
         any(OUTAGE_MARKER in (m or "") for m in (j.get("annotations") or []))
         for j in cancelled
     )
+
+
+def is_undecided(status, jobs):
+    """True while the run is unfinished and no job has really failed."""
+    if not status or status == "completed":
+        return False
+    return all(j.get("conclusion") is None or j.get("conclusion") in NON_RED for j in jobs)
 
 
 def decide(outage, attempt, max_reruns, minutes_since, backoff_min, max_attempts):
@@ -95,7 +105,7 @@ def _gh_json(path):
 
 
 def fetch(repo, run_id):
-    """Returns (run_attempt, jobs, updated_at) for the latest attempt.
+    """Returns (run_attempt, jobs, updated_at, status) for the latest attempt.
 
     updated_at is the run's finish time and moves forward with each attempt. Annotations are
     fetched only for cancelled jobs.
@@ -112,15 +122,17 @@ def fetch(repo, run_id):
             ann = _gh_json(f"repos/{repo}/check-runs/{j['id']}/annotations")
             messages = [a.get("message") or "" for a in ann or []]
         jobs.append({"conclusion": conclusion, "annotations": messages})
-    return attempt, jobs, updated_at
+    return attempt, jobs, updated_at, run.get("status")
 
 
 def check(repo, run_id, max_reruns=MAX_RERUNS, fetch_fn=fetch,
           backoff_min=BACKOFF_MIN, max_attempts=MAX_OUTAGE_ATTEMPTS, now=None):
     try:
-        attempt, jobs, updated_at = fetch_fn(repo, run_id)
+        attempt, jobs, updated_at, *status = fetch_fn(repo, run_id)
     except Exception:
         return "red 0"
+    if status and is_undecided(status[0], jobs):
+        return f"pending {attempt}"
     if now is None:
         now = datetime.now(timezone.utc)
     try:

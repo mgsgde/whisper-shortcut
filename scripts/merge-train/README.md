@@ -98,6 +98,8 @@ State dir (`$MERGE_TRAIN_STATE`, default `~/.local/state/whispershortcut-merge-t
 
 When GitHub has no hosted runners, jobs get cancelled with the annotation "The job was not
 acquired by Runner of type hosted even after multiple attempts" and the run turns `failure`.
+Such a job can be cancelled while others are still running, so as long as the run has not finished
+and no job has really failed, cancelled checks count as pending, not red.
 `runner_outage.py` recognises that (every cancelled job carries a `was not acquired by Runner`
 annotation, no job really failed). The train re-runs the failed jobs twice immediately, then
 again once the latest attempt is at least `MERGE_TRAIN_OUTAGE_BACKOFF_MIN` minutes old (default
