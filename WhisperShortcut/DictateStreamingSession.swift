@@ -185,6 +185,8 @@ final class DictateStreamingSession {
         parts.append(try await task.value)
       } catch TranscriptionError.noSpeechDetected {
         DebugLogger.logSpeech("STREAMING-DICTATE: Chunk \(index) contained no speech, skipping")
+        // Keeps its place: the join has to know that the chunk before it ended at a cut.
+        parts.append("")
       } catch {
         if isCancelled || error is CancellationError {
           throw CancellationError()
@@ -216,25 +218,48 @@ final class DictateStreamingSession {
   /// cut. GPT Transcribe marks a chunk that stops mid-sentence with a detached " …" (or " ..."),
   /// which then sat in the middle of the pasted sentence.
   ///
-  /// Only the inner seams are cleaned: the very start and end of the dictation are real, not cuts.
+  /// `chunks` holds every chunk, a silent one as "". A seam is any place where the recorder cut,
+  /// also next to a silent chunk: a chunk followed by silence was still transcribed from audio
+  /// that ended at our cut. Only the start of the first and the end of the last chunk are the
+  /// speaker's own, so an ellipsis there stays.
+  ///
   /// Only a **detached** ellipsis goes: one attached to its word ("und dann…") is how a dictated
-  /// "drei Pünktchen" is written. A chunk that is nothing but an ellipsis held no words and is
-  /// dropped.
+  /// "drei Pünktchen" is written. Two dots are not an ellipsis ("cd ..").
+  ///
+  /// Scans characters instead of using a regex: a repeated alternation over dots backtracks
+  /// exponentially on a long run of them. This is linear.
   static func joinChunkTranscripts(_ chunks: [String]) -> String {
-    let parts = chunks
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { $0.range(of: #"^(?:\.{2,}|…|\s)*$"#, options: .regularExpression) == nil }
-    return parts.enumerated().map { position, part in
-      var text = part
-      if position > 0 {
-        text = text.replacingOccurrences(
-          of: #"^(?:\.{2,}|…)\s+"#, with: "", options: .regularExpression)
-      }
-      if position < parts.count - 1 {
-        text = text.replacingOccurrences(
-          of: #"\s+(?:\.{2,}|…)$"#, with: "", options: .regularExpression)
-      }
+    chunks.enumerated().map { position, chunk in
+      var text = chunk.trimmingCharacters(in: .whitespacesAndNewlines)[...]
+      if position > 0 { text = droppingLeadingEllipses(text) }
+      if position < chunks.count - 1 { text = droppingTrailingEllipses(text) }
       return text
-    }.joined(separator: " ")
+    }
+    .filter { !$0.isEmpty }
+    .joined(separator: " ")
+  }
+
+  /// "…" or at least three dots, and nothing else.
+  private static func isEllipsis(_ word: Substring) -> Bool {
+    word.allSatisfy { $0 == "." || $0 == "…" } && (word.contains("…") || word.count >= 3)
+  }
+
+  private static func droppingLeadingEllipses(_ text: Substring) -> Substring {
+    var rest = text
+    while true {
+      let end = rest.firstIndex(where: \.isWhitespace) ?? rest.endIndex
+      guard isEllipsis(rest[..<end]) else { return rest }
+      rest = rest[end...].drop(while: \.isWhitespace)
+    }
+  }
+
+  private static func droppingTrailingEllipses(_ text: Substring) -> Substring {
+    var rest = text
+    while true {
+      let start = rest.lastIndex(where: \.isWhitespace).map(rest.index(after:)) ?? rest.startIndex
+      guard isEllipsis(rest[start...]) else { return rest }
+      rest = rest[..<start]
+      while rest.last?.isWhitespace == true { rest.removeLast() }
+    }
   }
 }
