@@ -28,6 +28,8 @@ enum PromptHistorySource: String, CaseIterable {
   case glossaryStarterList = "glossary-starter-list"
   /// One-time move of a legacy full prompt into the additions sections.
   case migration
+  /// Settings → Data & Reset → Import settings.
+  case settingsImport = "settings-import"
 
   var displayName: String {
     switch self {
@@ -40,6 +42,7 @@ enum PromptHistorySource: String, CaseIterable {
     case .glossaryShortcut: return String(localized: "Glossary shortcut")
     case .glossaryStarterList: return String(localized: "Glossary Starter List")
     case .migration: return "Migration"
+    case .settingsImport: return "Import settings"
     }
   }
 

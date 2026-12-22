@@ -46,6 +46,9 @@ The welcome tour on first launch walks you through permissions, picking a provid
 - **Transcribe Audio File**: menu bar → Transcribe Audio File… transcribes an existing recording (phone memo, dictaphone) with a model of your choice, including offline ones; the transcript is copied and saved to Meetings.
 - **Claude, Claude Code and Codex over MCP**: connect them with one click. They read your meetings, even the one running right now, and tune your dictation from your logs, one glossary term or rule at a time that you approve. They can also list every shortcut that is taken (including Dictate Live and each template's key). Creating or changing a Template, and replacing the writing style profile, always waits for you to accept it. Deleting a Template applies at once, unless you set AI app access to "Suggest changes for me to approve". Examples at [whispershortcut.com/mcp](https://whispershortcut.com/mcp).
 
+**Setup**
+- **Export and import settings**: Settings → General → Data & Reset → Export settings… saves your templates, glossary, additional instructions, model choice, quick prompts and commands to one `.whispershortcut.json` file; Import settings… on another Mac shows what it adds and replaces before anything changes. Templates are matched by name and keep their shortcuts, glossary terms are added, nothing is deleted. API keys, shortcuts, microphone and usage data are never in the file. A file from WhisperShortcut for Windows brings its templates and glossary.
+
 **Privacy**
 - **Offline Mode**: one switch that keeps everything on your Mac. Dictation, Dictate Prompt, Chat and Read Aloud run on-device, network requests the app builds are blocked, and nothing is written to the usage log. Built for regulated dictation such as patient findings.
 - Keys live in your Keychain, data in the app's folder on your Mac. Usage statistics are opt-in and never contain text or audio. Details in [privacy.md](privacy.md).
