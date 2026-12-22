@@ -10,8 +10,8 @@ import Foundation
 
 // MARK: - File
 
-/// One `whispershortcut-settings` document. Every field except `format` and `version` may be
-/// missing. Keys this build does not know are ignored.
+/// One `whispershortcut-settings` document. Every field except `format` may be missing. Keys this
+/// build does not know are ignored.
 struct SettingsTransferFile: Codable {
   var format: String
   var version: Int
@@ -40,7 +40,8 @@ struct SettingsTransferFile: Codable {
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     format = try container.decode(String.self, forKey: .format)
-    version = try container.decode(Int.self, forKey: .version)
+    // Windows accepts a missing or non-numeric version too. `decode` has refused newer ones by now.
+    version = (try? container.decode(Int.self, forKey: .version)) ?? SettingsTransfer.version
     exportedAt = try container.decodeIfPresent(String.self, forKey: .exportedAt)
     source = try container.decodeIfPresent(SettingsTransferSource.self, forKey: .source)
     templates = try container.decodeIfPresent(LossyList<SettingsTransferTemplate>.self, forKey: .templates)?.values
@@ -249,7 +250,12 @@ struct SettingsImportPlan: Equatable {
   struct SettingSkip: Equatable {
     enum Reason: Equatable {
       case unknownSetting
+      /// The value is fine, but this Mac lacks the key, setup or download for it.
       case needsSetup
+      /// Not a value this setting takes on this Mac.
+      case invalidValue
+      /// Never carried over, whatever the file says (`neverImportedSettingIDs`).
+      case notTransferred
     }
     var id: String
     var reason: Reason
@@ -363,8 +369,11 @@ enum SettingsTransfer {
     "chat.openrouter_model_id",
     "dictation.openrouter_model_id",
     "dictate_prompt.quick_prompts",
-    "writing_style.enabled",
   ]
+
+  /// Left out of the export, and only named in the preview when a file carries them.
+  /// Turning on the writing style imports sent mail, which needs the user's own consent.
+  static let neverImportedSettingIDs = ["writing_style.enabled"]
 
   static let promptSections: [(name: String, section: SystemPromptSection)] = [
     ("dictation", .dictationAdditions),
@@ -395,7 +404,7 @@ enum SettingsTransfer {
     var settings: [String: SettingsTransferValue] = [:]
     for id in macSettingIDs {
       guard let setting = catalog.first(where: { $0.id == id }),
-        let value = transferValue(from: setting.read())
+        let value = transferValue(from: setting.read()), !isBlankList(value)
       else { continue }
       settings[id] = value
     }
@@ -421,15 +430,22 @@ enum SettingsTransfer {
   }
 
   static func decode(_ data: Data) throws -> SettingsTransferFile {
-    let file: SettingsTransferFile
+    // `format` and `version` first: a newer version may have changed the type of any other field,
+    // and the user must then hear "update the app", not "unreadable".
+    guard let json = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed) else {
+      throw SettingsTransferError.unreadable
+    }
+    guard let root = json as? [String: Any], root["format"] as? String == format else {
+      throw SettingsTransferError.notASettingsFile
+    }
+    if let number = root["version"] as? NSNumber, number.doubleValue > Double(version) {
+      throw SettingsTransferError.newerVersion(number.intValue)
+    }
     do {
-      file = try JSONDecoder().decode(SettingsTransferFile.self, from: data)
+      return try JSONDecoder().decode(SettingsTransferFile.self, from: data)
     } catch {
       throw SettingsTransferError.unreadable
     }
-    guard file.format == format else { throw SettingsTransferError.notASettingsFile }
-    if file.version > version { throw SettingsTransferError.newerVersion(file.version) }
-    return file
   }
 
   @MainActor
@@ -473,12 +489,20 @@ enum SettingsTransfer {
     }
 
     if !plan.glossaryAdded.isEmpty {
-      let merged = env.mergeGlossary(file.glossary ?? [])
-      result.glossaryAdded = merged.reduce(0) { count, item in
+      let before = env.loadGlossarySection()
+      let merged = env.mergeGlossary(glossaryLines(file).usable)
+      let added = merged.reduce(0) { count, item in
         switch item {
         case .added, .learned: return count + 1
         default: return count
         }
+      }
+      // The merge reports what it would add even when the prompts file cannot be read or written.
+      // It is one write, so an unchanged or unreadable glossary means nothing was stored.
+      if let after = env.loadGlossarySection(), after != before {
+        result.glossaryAdded = added
+      } else {
+        result.failures += added
       }
     }
 
@@ -569,8 +593,10 @@ enum SettingsTransfer {
   private static func fillGlossary(
     _ file: SettingsTransferFile, env: SettingsTransferEnvironment, plan: inout SettingsImportPlan
   ) {
+    let lines = glossaryLines(file)
+    plan.glossarySkipped = lines.headers
     let applied = SystemPromptsStore.applyingGlossaryTerms(
-      file.glossary ?? [], to: env.loadGlossarySection() ?? "")
+      lines.usable, to: env.loadGlossarySection() ?? "")
     for item in applied.results {
       switch item {
       case .added(let term), .learned(let term, _):
@@ -583,13 +609,38 @@ enum SettingsTransfer {
     }
   }
 
+  /// The prompts file separates its sections with `=== Name ===` lines. A glossary line that would
+  /// be stored as one would start another section, so it is not a term.
+  private static func glossaryLines(_ file: SettingsTransferFile) -> (usable: [String], headers: [String]) {
+    var usable: [String] = []
+    var headers: [String] = []
+    for line in file.glossary ?? [] {
+      let stored = SystemPromptsStore.applyingGlossaryTerms([line], to: "").glossary
+      if SystemPromptSection.isHeaderLine(stored) {
+        headers.append(line)
+      } else {
+        usable.append(line)
+      }
+    }
+    return (usable, headers)
+  }
+
+  /// `=== Chat ===` becomes `== Chat ==`: the text stays readable but no longer starts a section of
+  /// the prompts file. Splits lines the way `SystemPromptsStore` parses them.
+  private static func neutralizingHeaders(_ text: String) -> String {
+    text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+      guard SystemPromptSection.isHeaderLine(String(line)) else { return String(line) }
+      return String(trimmed(String(line)).dropFirst().dropLast())
+    }.joined(separator: "\n")
+  }
+
   private static func fillPrompts(
     _ file: SettingsTransferFile, env: SettingsTransferEnvironment, plan: inout SettingsImportPlan
   ) {
     let prompts = file.mac?.systemPrompts ?? [:]
     for item in promptSections {
       guard let raw = prompts[item.name] else { continue }
-      let text = trimmed(raw)
+      let text = neutralizingHeaders(trimmed(raw))
       guard !text.isEmpty else { continue }
       let current = trimmed(env.loadSection(item.section) ?? "")
       guard text != current else { continue }
@@ -603,7 +654,8 @@ enum SettingsTransfer {
     let incoming = file.mac?.settings ?? [:]
     let catalog = env.catalog()
     for id in macSettingIDs {
-      guard let value = incoming[id] else { continue }
+      // An empty list has nothing to import. Applying it would delete the user's own entries.
+      guard let value = incoming[id], !isBlankList(value) else { continue }
       guard let setting = catalog.first(where: { $0.id == id }) else {
         plan.settingsSkipped.append(.init(id: id, reason: .unknownSetting))
         continue
@@ -611,8 +663,13 @@ enum SettingsTransfer {
       let current = transferValue(from: setting.read())
       if current == value { continue }
       let payload = applyPayload(value)
-      if setting.unavailableReason() != nil || setting.validate(payload) != nil {
+      if setting.unavailableReason() != nil {
         plan.settingsSkipped.append(.init(id: id, reason: .needsSetup))
+        continue
+      }
+      if setting.validate(payload) != nil {
+        plan.settingsSkipped.append(
+          .init(id: id, reason: needsSetup(setting, value) ? .needsSetup : .invalidValue))
         continue
       }
       plan.settingsChanged.append(
@@ -620,6 +677,24 @@ enum SettingsTransfer {
           id: setting.id, title: setting.title, from: current, to: value,
           fromLabel: current.flatMap { enumerationLabel(setting, $0) },
           toLabel: enumerationLabel(setting, value)))
+    }
+    for id in neverImportedSettingIDs where incoming[id] != nil {
+      plan.settingsSkipped.append(.init(id: id, reason: .notTransferred))
+    }
+  }
+
+  /// Whether a rejected value is a real choice that only lacks a key, setup or download here.
+  private static func needsSetup(_ setting: MCPSetting, _ value: SettingsTransferValue) -> Bool {
+    guard case .enumeration(let options) = setting.kind, case .string(let raw) = value else { return false }
+    if let option = options().first(where: { $0.value == raw }) { return !option.available }
+    // The options leave out superseded models, which the setting still accepts.
+    switch setting.id {
+    case "dictation.transcription_model", "meetings.transcription_model":
+      return TranscriptionModel(rawValue: raw)?.pickerSetupBadge != nil
+    case "read_aloud.model":
+      return TTSModel(rawValue: raw)?.pickerSetupBadge != nil
+    default:
+      return PromptModel(rawValue: raw)?.pickerSetupBadge != nil
     }
   }
 
@@ -660,6 +735,11 @@ enum SettingsTransfer {
 
   private static func trimmed(_ text: String) -> String {
     text.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  private static func isBlankList(_ value: SettingsTransferValue) -> Bool {
+    guard case .strings(let items) = value else { return false }
+    return items.allSatisfy { trimmed($0).isEmpty }
   }
 
   private static func blankToNil(_ text: String?) -> String? {

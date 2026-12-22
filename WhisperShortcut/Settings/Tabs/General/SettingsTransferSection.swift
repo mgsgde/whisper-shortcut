@@ -257,7 +257,7 @@ struct SettingsImportPreviewSheet: View {
     if !plan.promptsReplaced.isEmpty {
       PreviewGroup(title: "Additional instructions", systemImage: "text.alignleft") {
         PreviewLine(
-          label: "Replaced",
+          label: String(localized: "Replaced"),
           value: plan.promptsReplaced.map { Self.promptTitle($0.name) }.joined(separator: ", "))
       }
     }
@@ -287,15 +287,15 @@ struct SettingsImportPreviewSheet: View {
   }
 
   @ViewBuilder private var skippedGroup: some View {
-    let needsSetup = plan.settingsSkipped.map { Self.settingTitle($0.id) }
-    if !needsSetup.isEmpty || !plan.glossarySkipped.isEmpty || !plan.commandsSkipped.isEmpty
+    if !plan.settingsSkipped.isEmpty || !plan.glossarySkipped.isEmpty || !plan.commandsSkipped.isEmpty
       || plan.templatesSkipped > 0
     {
       PreviewGroup(title: "Not imported", systemImage: "minus.circle") {
-        if !needsSetup.isEmpty {
-          PreviewLine(
-            label: needsSetup.joined(separator: ", "),
-            value: String(localized: "needs an API key or a model download on this Mac first. Set it up, then import again."))
+        ForEach(Self.skipReasons, id: \.self) { reason in
+          let titles = plan.settingsSkipped.filter { $0.reason == reason }.map { Self.settingTitle($0.id) }
+          if !titles.isEmpty {
+            PreviewLine(label: titles.joined(separator: ", "), value: Self.skipText(reason))
+          }
         }
         if !plan.glossarySkipped.isEmpty {
           PreviewLine(
@@ -322,6 +322,23 @@ struct SettingsImportPreviewSheet: View {
     guard items.count > limit else { return items.joined(separator: ", ") }
     let shown = items.prefix(limit).joined(separator: ", ")
     return String(localized: "\(shown) and \(items.count - limit) more")
+  }
+
+  static let skipReasons: [SettingsImportPlan.SettingSkip.Reason] = [
+    .needsSetup, .invalidValue, .unknownSetting, .notTransferred,
+  ]
+
+  static func skipText(_ reason: SettingsImportPlan.SettingSkip.Reason) -> String {
+    switch reason {
+    case .needsSetup:
+      return String(localized: "needs an API key or a model download on this Mac first. Set it up, then import again.")
+    case .invalidValue:
+      return String(localized: "value is unknown, invalid or not available on this Mac.")
+    case .unknownSetting:
+      return String(localized: "not known to this version of the app.")
+    case .notTransferred:
+      return String(localized: "never imported. Turn it on yourself in Settings → Dictate Prompt.")
+    }
   }
 
   /// Own localized titles: the catalog's titles are English text for AI apps.

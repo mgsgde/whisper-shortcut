@@ -51,7 +51,7 @@ struct SettingsTransferTests {
     #expect(file.mac?.systemPrompts?["dictation"] == nil)
     #expect(file.mac?.systemPrompts?["chat"] == "Be concise")
     #expect(file.mac?.settings?["chat.model"] == .string("a"))
-    #expect(file.mac?.settings?["writing_style.enabled"] == .bool(true))
+    #expect(file.mac?.settings?["writing_style.enabled"] == nil)
     #expect(file.mac?.settings?["dictate_prompt.quick_prompts"] == .strings(["One", "Two"]))
     let settingIDs = Set(file.mac?.settings?.keys.map { $0 } ?? [])
     #expect(settingIDs.isSubset(of: Set(SettingsTransfer.macSettingIDs)))
@@ -189,6 +189,24 @@ struct SettingsTransferTests {
     #expect(throws: SettingsTransferError.unreadable) {
       try SettingsTransfer.decode(Data("not json".utf8))
     }
+    // A newer version may change any other field's type.
+    #expect(throws: SettingsTransferError.newerVersion(2)) {
+      try SettingsTransfer.decode(
+        Data(#"{"format":"whispershortcut-settings","version":2,"templates":{"a":1},"mac":[]}"#.utf8))
+    }
+    for foreign in [#"{"name":"x","version":"3"}"#, #"{"format":7}"#, "[1,2]", "42"] {
+      #expect(throws: SettingsTransferError.notASettingsFile) {
+        try SettingsTransfer.decode(Data(foreign.utf8))
+      }
+    }
+    #expect(throws: SettingsTransferError.unreadable) {
+      try SettingsTransfer.decode(
+        Data(#"{"format":"whispershortcut-settings","version":1,"templates":"x"}"#.utf8))
+    }
+    let unversioned = try SettingsTransfer.decode(
+      Data(#"{"format":"whispershortcut-settings","glossary":["Sakrum"]}"#.utf8))
+    #expect(unversioned.version == 1)
+    #expect(unversioned.glossary == ["Sakrum"])
     let extra = try SettingsTransfer.decode(
       Data(#"{"format":"whispershortcut-settings","version":1,"unknown":{"x":1}}"#.utf8))
     #expect(extra.version == 1)
@@ -199,7 +217,6 @@ struct SettingsTransferTests {
   func settingsFilter() {
     let harness = TransferHarness()
     harness.chatModel = "a"
-    harness.writingStyle = true
     harness.quickPrompts = []
     let file = SettingsTransferFile(
       format: SettingsTransfer.format, version: 1,
@@ -218,7 +235,7 @@ struct SettingsTransferTests {
     #expect(plan.settingsSkipped.contains { $0.id == "improvement.model" && $0.reason == .needsSetup })
     #expect(plan.settingsSkipped.contains { $0.id == "dictation.transcription_model" && $0.reason == .unknownSetting })
     #expect(!plan.settingsSkipped.contains { $0.id == "shortcuts.dictate" })
-    #expect(!plan.settingsSkipped.contains { $0.id == "writing_style.enabled" })
+    #expect(plan.settingsSkipped.contains { $0.id == "writing_style.enabled" && $0.reason == .notTransferred })
     #expect(!plan.settingsChanged.contains { $0.id == "writing_style.enabled" })
     #expect(!plan.settingsChanged.contains { $0.id == "shortcuts.dictate" })
     let quick = plan.settingsChanged.first { $0.id == "dictate_prompt.quick_prompts" }
@@ -245,8 +262,106 @@ struct SettingsTransferTests {
     #expect(harness.improvementApplied == false)
     #expect(harness.shortcutApplied == false)
     #expect(harness.quickPrompts == ["Hi"])
-    #expect(harness.writingStyle == true)
+    #expect(harness.writingStyle == false)
+    #expect(harness.writingStyleApplied == false)
     #expect(harness.posts == 1)
+  }
+
+  @Test("A rejected value is reported as invalid, one without a key as needing setup")
+  func settingSkipReasons() {
+    let harness = TransferHarness()
+    func reason(_ id: String, _ value: SettingsTransferValue) -> SettingsImportPlan.SettingSkip.Reason? {
+      SettingsTransfer.preview(
+        SettingsTransferFile(
+          format: SettingsTransfer.format, version: 1,
+          mac: SettingsTransferMac(settings: [id: value])),
+        env: harness.env()
+      ).settingsSkipped.first?.reason
+    }
+    #expect(reason("chat.model", .string("b")) == .needsSetup)
+    #expect(reason("chat.model", .string("no-such-model")) == .invalidValue)
+    #expect(reason("chat.model", .bool(true)) == .invalidValue)
+    #expect(reason("dictate_prompt.quick_prompts", .string("Hi")) == .invalidValue)
+    #expect(reason("chat.model", .string("c")) == nil)
+  }
+
+  @Test("An empty quick prompt list is not exported and deletes nothing on import")
+  func emptyQuickPromptsAreIgnored() throws {
+    let harness = TransferHarness()
+    let exported = try SettingsTransfer.decode(SettingsTransfer.export(env: harness.env()))
+    #expect(exported.mac?.settings?["chat.model"] == .string("a"))
+    #expect(exported.mac?.settings?["dictate_prompt.quick_prompts"] == nil)
+
+    harness.quickPrompts = ["Mine"]
+    for list in [[], ["", "  "]] as [[String]] {
+      let file = SettingsTransferFile(
+        format: SettingsTransfer.format, version: 1,
+        mac: SettingsTransferMac(settings: ["dictate_prompt.quick_prompts": .strings(list)]))
+      #expect(SettingsTransfer.preview(file, env: harness.env()).isEmpty)
+      #expect(SettingsTransfer.apply(file, env: harness.env()).settingsChanged == 0)
+      #expect(harness.quickPrompts == ["Mine"])
+    }
+  }
+
+  @Test("An unreadable prompts file counts the glossary as failed, not imported")
+  func unreadablePromptsFile() throws {
+    let harness = TransferHarness()
+    let store = try harness.useScratchPromptsStore()
+    defer { harness.removeScratchDirectory() }
+    let path = store.systemPromptsFileURL.path
+    #expect(store.updateSection(.whisperGlossary, content: "Osteopathie", source: .settings))
+    let file = SettingsTransferFile(
+      format: SettingsTransfer.format, version: 1, glossary: ["Sakrum", "Faszien (not \"Faszin\")"])
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+    let refused = SettingsTransfer.apply(file, env: harness.env())
+    try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+    #expect(refused.glossaryAdded == 0)
+    #expect(refused.failures == 2)
+    #expect(store.loadSection(.whisperGlossary) == "Osteopathie")
+
+    let readable = SettingsTransfer.apply(file, env: harness.env())
+    #expect(readable.glossaryAdded == 2)
+    #expect(readable.failures == 0)
+  }
+
+  @Test("A section header inside imported text does not replace another section")
+  func headerLinesStayInsideTheirSection() throws {
+    let harness = TransferHarness()
+    let store = try harness.useScratchPromptsStore()
+    defer { harness.removeScratchDirectory() }
+    #expect(store.updateSection(.chat, content: "My chat prompt", source: .settings))
+    #expect(store.updateSection(.whisperGlossary, content: "Osteopathie\nFaszien", source: .settings))
+    let file = SettingsTransferFile(
+      format: SettingsTransfer.format, version: 1,
+      glossary: ["=== Chat ===", "\"=== Dictate Prompt ===\"", "Sakrum"],
+      mac: SettingsTransferMac(systemPrompts: [
+        "dictation": "First\n  === Chat ===  \nInjected\n=== Later Section ===\nLast"
+      ]))
+
+    let plan = SettingsTransfer.preview(file, env: harness.env())
+    #expect(plan.glossaryAdded == ["Sakrum"])
+    #expect(plan.glossarySkipped.count == 2)
+    let result = SettingsTransfer.apply(file, env: harness.env())
+    #expect(result.failures == 0)
+    #expect(store.loadSection(.chat) == "My chat prompt")
+    #expect(store.loadSection(.whisperGlossary) == "Osteopathie\nFaszien\nSakrum")
+    #expect(
+      store.loadSection(.dictationAdditions)
+        == "First\n== Chat ==\nInjected\n== Later Section ==\nLast")
+    #expect(SettingsTransfer.preview(file, env: harness.env()).isEmpty, "a second import changes nothing")
+  }
+
+  /// `PreviewLine` takes a plain String, so a literal label would stay English.
+  @Test("Preview labels are localized")
+  func previewLabelsAreLocalized() throws {
+    let source = try String(
+      contentsOf: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("WhisperShortcut/Settings/Tabs/General/SettingsTransferSection.swift"),
+      encoding: .utf8)
+    #expect(source.contains("PreviewLine("))
+    #expect(!source.contains("label: \""))
   }
 
   @Test("An unchanged prompt is left alone and a different one is written")
@@ -335,6 +450,7 @@ private final class TransferHarness {
   var commands: [UserCommand] = []
   var chatModel = "a"
   var writingStyle = false
+  var writingStyleApplied = false
   var quickPrompts: [String] = []
   var shortcutApplied = false
   var improvementApplied = false
@@ -344,12 +460,40 @@ private final class TransferHarness {
   var savedCommands: [SettingsTransferCommand] = []
   var posts = 0
   private var catalog: [MCPSetting] = []
+  private var promptsStore: SystemPromptsStore?
+  private var scratchDirectory: URL?
 
   init() {
     installCatalog()
   }
 
+  /// Prompts and glossary go through a real store on a file in a temporary directory.
+  func useScratchPromptsStore() throws -> SystemPromptsStore {
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("SettingsTransferTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let store = SystemPromptsStore(contextDirectoryURL: dir)
+    scratchDirectory = dir
+    promptsStore = store
+    return store
+  }
+
+  func removeScratchDirectory() {
+    if let scratchDirectory { try? FileManager.default.removeItem(at: scratchDirectory) }
+  }
+
   func env() -> SettingsTransferEnvironment {
+    var env = inMemoryEnv()
+    if let store = promptsStore {
+      env.loadSection = { store.loadSection($0) }
+      env.updateSection = { store.updateSection($0, content: $1, source: .settingsImport) }
+      env.loadGlossarySection = { store.loadSection(.whisperGlossary) }
+      env.mergeGlossary = { store.mergeGlossary($0, source: .settingsImport) }
+    }
+    return env
+  }
+
+  private func inMemoryEnv() -> SettingsTransferEnvironment {
     SettingsTransferEnvironment(
       loadTemplates: { self.templates },
       saveTemplates: { saved in
@@ -384,13 +528,14 @@ private final class TransferHarness {
         kind: .enumeration(options: {
           [
             MCPSetting.Option("a", "Alpha"),
-            MCPSetting.Option("b", "Beta"),
+            MCPSetting.Option("b", "Beta", available: false, reason: "Needs key"),
             MCPSetting.Option("c", "Gamma"),
           ]
         }),
         read: { self.chatModel },
         validate: { value in
-          (value as? String) == "b" ? "not available" : nil
+          guard let raw = value as? String, ["a", "b", "c"].contains(raw) else { return "Unknown chat model." }
+          return raw == "b" ? "not available" : nil
         },
         apply: { value in
           guard let raw = value as? String else { throw FixtureError() }
@@ -403,6 +548,7 @@ private final class TransferHarness {
         apply: { value in
           guard let flag = value as? Bool else { throw FixtureError() }
           self.writingStyle = flag
+          self.writingStyleApplied = true
         }),
       MCPSetting(
         id: "dictate_prompt.quick_prompts", title: "Quick prompts", category: "dictate_prompt",

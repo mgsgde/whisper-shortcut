@@ -32055,6 +32055,36 @@
           }
         }
       }
+    },
+    "never imported. Turn it on yourself in Settings → Dictate Prompt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wird nie importiert. Schalten Sie es selbst unter Einstellungen → Dictate Prompt ein."
+          }
+        }
+      }
+    },
+    "not known to this version of the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in dieser App-Version nicht bekannt."
+          }
+        }
+      }
+    },
+    "value is unknown, invalid or not available on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wert ist unbekannt, ungültig oder auf diesem Mac nicht verfügbar."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
