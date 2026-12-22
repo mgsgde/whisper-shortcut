@@ -52,6 +52,26 @@ struct KeepAudioOnModelErrorsTests {
     #expect(!TranscriptionError.invalidAPIKey.offersManualRetry)
   }
 
+  @Test("A failed dictation stays recoverable whatever rejected it, without offering auto-retry")
+  func failedDictationIsKept() {
+    let rejected: [Error] = [
+      TranscriptionError.invalidAPIKey, TranscriptionError.incorrectAPIKey,
+      TranscriptionError.billingRequired(topUpURL: nil), TranscriptionError.permissionDenied,
+      TranscriptionError.rateLimited(retryAfter: nil), TranscriptionError.quotaExceeded(retryAfter: nil),
+      TranscriptionError.networkError("x"), ChunkedTranscriptionError.allChunksFailed(errors: []),
+      URLError(.notConnectedToInternet),
+    ]
+    for error in rejected { #expect(error.keepsFailedDictation) }
+    #expect(!TranscriptionError.rateLimited(retryAfter: nil).isRetryable)
+  }
+
+  @Test("A recording that held nothing to transcribe is not kept")
+  func emptyRecordingIsNotKept() {
+    for error in [TranscriptionError.noSpeechDetected, .textTooShort, .emptyFile] {
+      #expect(!error.keepsFailedDictation)
+    }
+  }
+
   @Test("Foreign errors do not keep the audio")
   func foreignError() {
     #expect(!URLError(.notConnectedToInternet).offersManualRetry)

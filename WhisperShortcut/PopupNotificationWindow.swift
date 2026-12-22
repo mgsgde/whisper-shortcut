@@ -888,7 +888,7 @@ class PopupNotificationWindow: NSWindow {
       // Retry sets wasRetried before hide(), so closing via Retry does not also clean up.
       // Every other close runs dismissAction, including when a Retry button was shown and
       // not clicked. A caller that must keep the file for a later retry passes no
-      // dismissAction (the non-meeting error popup does; a meeting-segment failure does not).
+      // dismissAction (a failed dictation does; a failed prompt in a meeting does not).
       if !self.wasRetried, let dismissAction = self.dismissAction {
         dismissAction()
       }
@@ -1027,6 +1027,20 @@ extension PopupNotificationWindow {
       PopupNotificationWindow(
         title: String(localized: "Not in your dictation"),
         text: undictatedWordsMessage(words, pasteHint: pasteHint),
+        kind: .warning
+      )
+    }
+  }
+
+  /// Part of a long dictation failed for good and the rest was delivered. Same rules as the word
+  /// check above: shown even with popups switched off, in place of the result popup.
+  static func showPartialTranscription(pasteHint: String?) {
+    let message = String(
+      localized: "Part of the dictation could not be transcribed. Please check the text. The recording is kept: use Transcribe Cancelled Recording in the menu bar.")
+    present(ignoresPreference: true) {
+      PopupNotificationWindow(
+        title: String(localized: "Dictation incomplete"),
+        text: [pasteHint, message].compactMap { $0 }.joined(separator: "\n"),
         kind: .warning
       )
     }

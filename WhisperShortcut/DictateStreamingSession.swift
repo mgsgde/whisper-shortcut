@@ -126,7 +126,10 @@ final class DictateStreamingSession {
       // hijack the app state machine away from `.recording` and strand the main pipeline.
       return try await SpeechService.$requestTraceChunkIndex.withValue(index) {
         try await NoSpeechContext.run(.streamingChunk, audioURL: url) {
-          try await speechService.transcribe(audioURL: url, cancellable: false, reportsProgress: false)
+          // A gap inside a long chunk fails the chunk, so the single-shot fallback gets a try.
+          try await PartialTranscriptionReport.requiringComplete {
+            try await speechService.transcribe(audioURL: url, cancellable: false, reportsProgress: false)
+          }
         }
       }
     }
