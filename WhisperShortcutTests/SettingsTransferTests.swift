@@ -66,6 +66,20 @@ struct SettingsTransferTests {
     #expect(templates.allSatisfy { Set($0.keys) == ["instructions", "name"] })
   }
 
+  @Test("Commands are read from disk even when no chat has loaded them")
+  func storedCommandsReloads() throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("settings-transfer-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try "---\nscope: chat\nlabel: Brief\n---\nWrite a letter\n".write(
+      to: directory.appendingPathComponent("brief.md"), atomically: true, encoding: .utf8)
+
+    let store = UserCommandStore(directoryURL: directory)
+    #expect(store.commands.isEmpty)
+    #expect(SettingsTransferEnvironment.storedCommands(in: store).map(\.name) == ["brief"])
+  }
+
   @Test("A same-name template is updated in place and a new one is appended")
   func templatesMerge() {
     let harness = TransferHarness()

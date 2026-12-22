@@ -332,7 +332,7 @@ struct SettingsTransferEnvironment {
     SystemPromptsStore.shared.mergeGlossary(lines, source: .settingsImport)
   }
   var catalog: () -> [MCPSetting] = { MCPSettingsCatalog.build(.live) }
-  var commands: () -> [UserCommand] = { UserCommandStore.shared.commands }
+  var commands: () -> [UserCommand] = { SettingsTransferEnvironment.storedCommands() }
   var saveCommand: (SettingsTransferCommand) throws -> Void = { command in
     let scope = UserCommandScope(rawValue: command.scope.lowercased()) ?? .both
     try UserCommandStore.shared.save(
@@ -347,6 +347,12 @@ struct SettingsTransferEnvironment {
 
   @MainActor
   static var live: SettingsTransferEnvironment { SettingsTransferEnvironment() }
+
+  /// Reloads first: the store is only filled when a chat opens, never in Dictation only.
+  static func storedCommands(in store: UserCommandStore = .shared) -> [UserCommand] {
+    store.reload()
+    return store.commands
+  }
 }
 
 // MARK: - Transfer
