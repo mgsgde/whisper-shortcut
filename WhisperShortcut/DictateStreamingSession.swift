@@ -182,8 +182,7 @@ final class DictateStreamingSession {
         return nil
       }
       do {
-        let text = try await task.value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty { parts.append(text) }
+        parts.append(try await task.value)
       } catch TranscriptionError.noSpeechDetected {
         DebugLogger.logSpeech("STREAMING-DICTATE: Chunk \(index) contained no speech, skipping")
       } catch {
@@ -201,14 +200,41 @@ final class DictateStreamingSession {
       if isCancelled { throw CancellationError() }
     }
 
-    guard !parts.isEmpty else {
+    let transcript = Self.joinChunkTranscripts(parts)
+    guard !transcript.isEmpty else {
       DebugLogger.logSpeech("STREAMING-DICTATE: All chunks empty, deferring to single-shot path")
       return nil
     }
 
     let elapsed = CFAbsoluteTimeGetCurrent() - sessionStart
     DebugLogger.logSpeech(
-      "SPEED: STREAMING-DICTATE: Assembled \(finalIndex + 1)-chunk transcript (\(parts.map(\.count).reduce(0, +)) chars, session \(String(format: "%.1f", elapsed))s)")
-    return parts.joined(separator: " ")
+      "SPEED: STREAMING-DICTATE: Assembled \(finalIndex + 1)-chunk transcript (\(transcript.count) chars, session \(String(format: "%.1f", elapsed))s)")
+    return transcript
+  }
+
+  /// Joins chunk transcripts in order, without the ellipsis a model writes where its audio was
+  /// cut. GPT Transcribe marks a chunk that stops mid-sentence with a detached " …" (or " ..."),
+  /// which then sat in the middle of the pasted sentence.
+  ///
+  /// Only the inner seams are cleaned: the very start and end of the dictation are real, not cuts.
+  /// Only a **detached** ellipsis goes: one attached to its word ("und dann…") is how a dictated
+  /// "drei Pünktchen" is written. A chunk that is nothing but an ellipsis held no words and is
+  /// dropped.
+  static func joinChunkTranscripts(_ chunks: [String]) -> String {
+    let parts = chunks
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { $0.range(of: #"^(?:\.{2,}|…|\s)*$"#, options: .regularExpression) == nil }
+    return parts.enumerated().map { position, part in
+      var text = part
+      if position > 0 {
+        text = text.replacingOccurrences(
+          of: #"^(?:\.{2,}|…)\s+"#, with: "", options: .regularExpression)
+      }
+      if position < parts.count - 1 {
+        text = text.replacingOccurrences(
+          of: #"\s+(?:\.{2,}|…)$"#, with: "", options: .regularExpression)
+      }
+      return text
+    }.joined(separator: " ")
   }
 }
