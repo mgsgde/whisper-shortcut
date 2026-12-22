@@ -142,15 +142,18 @@ enum MeetingSpeakerSidecar {
     remove(beside: MeetingListService.transcriptURL(forStem: stem))
   }
 
-  /// Follows a transcript rename so the sidecar stays next to the file it describes.
+  /// Follows a transcript rename so the sidecar stays next to the file it describes. A sidecar
+  /// already at the new name described the transcript that was replaced, so it goes even when the
+  /// renamed meeting has none of its own.
   static func move(from oldTranscript: URL, to newTranscript: URL) {
     let source = url(forTranscript: oldTranscript)
-    guard FileManager.default.fileExists(atPath: source.path) else { return }
     let destination = url(forTranscript: newTranscript)
+    guard source != destination else { return }
     do {
       if FileManager.default.fileExists(atPath: destination.path) {
         try FileManager.default.removeItem(at: destination)
       }
+      guard FileManager.default.fileExists(atPath: source.path) else { return }
       try FileManager.default.moveItem(at: source, to: destination)
     } catch {
       DebugLogger.logError(

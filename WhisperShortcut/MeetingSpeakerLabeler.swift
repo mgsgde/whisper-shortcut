@@ -55,6 +55,7 @@ actor MeetingSpeakerLabeler {
   private var parakeetBusy = false
   private var parakeetWaiters: [CheckedContinuation<Void, Never>] = []
   private let lifetime = ModelLifetimeGuards()
+  private nonisolated let changes = MeetingSpeakerChanges()
 
   /// Transcribes `audioURL` and, when local speaker recognition is on for `stem`, returns
   /// `Speaker n:` lines. Otherwise returns today's prompted transcript.
@@ -65,7 +66,7 @@ actor MeetingSpeakerLabeler {
     prompted: (URL) async throws -> String,
     plain: (URL) async throws -> String
   ) async throws -> String {
-    let meeting = self.meeting(stem)
+    let meeting = synced { self.meeting(stem) }
     guard await useLocalLabels(meeting) else {
       return try await prompted(audioURL)
     }
@@ -108,71 +109,125 @@ actor MeetingSpeakerLabeler {
       chunkStart: chunkStart, meeting: meeting)
   }
 
-  /// Moves the transcript and the sidecar together, then the in-memory meeting.
-  /// No await between the two file moves, so a chunk cannot save against a stem whose file is gone.
-  func rename(from oldStem: String, to newStem: String) -> Bool {
+  /// Moves the transcript and the sidecar together. The in-memory meeting follows on the actor.
+  ///
+  /// `rename`, `discard` and `noteResume` are called on the main thread and must not wait for the
+  /// actor, which may be deep in a decode. They change the files at once and record what they did;
+  /// the actor applies the records in call order before it next looks up a meeting or writes a
+  /// sidecar (see `synced`).
+  nonisolated func rename(from oldStem: String, to newStem: String) -> Bool {
     guard oldStem != newStem else { return true }
     let oldURL = MeetingListService.transcriptURL(forStem: oldStem)
     let newURL = MeetingListService.transcriptURL(forStem: newStem)
     do {
-      if FileManager.default.fileExists(atPath: newURL.path) {
-        try FileManager.default.removeItem(at: newURL)
+      try changes.record(.renamed(from: oldStem, to: newStem)) {
+        if FileManager.default.fileExists(atPath: newURL.path) {
+          try FileManager.default.removeItem(at: newURL)
+        }
+        try FileManager.default.moveItem(at: oldURL, to: newURL)
+        MeetingSpeakerSidecar.move(from: oldURL, to: newURL)
       }
-      try FileManager.default.moveItem(at: oldURL, to: newURL)
-      MeetingSpeakerSidecar.move(from: oldURL, to: newURL)
     } catch {
       DebugLogger.logError(
         "MEETING-SPEAKERS: Could not rename meeting files: \(error.logDescription)")
       return false
     }
-    rekey(from: oldStem, to: newStem)
+    applyChangesSoon()
     return true
   }
 
   /// Drops the meeting and deletes its sidecar. In-flight chunks see `discarded` and do not write.
-  func discard(stem: String) {
-    let keys = meetings.keys.filter { key in
-      key == stem || meetings[key]?.fileStem == stem
-    }
-    for key in keys {
-      meetings[key]?.discarded = true
-    }
-    for key in keys {
-      meetings[key] = nil
-    }
-    MeetingSpeakerSidecar.remove(stem: stem)
-    if meetings.isEmpty { releaseOwnedParakeet() }
+  nonisolated func discard(stem: String) {
+    changes.record(.discarded(stem: stem)) { MeetingSpeakerSidecar.remove(stem: stem) }
+    applyChangesSoon()
+  }
+
+  /// A resume while this meeting is still in memory. The setting is read again: turning it off
+  /// sends new chunks down the legacy path and clears `fullyLocal`.
+  nonisolated func noteResume(stem: String) {
+    changes.record(.resumed(stem: stem, settingOn: Self.settingIsOn)) {}
+    applyChangesSoon()
   }
 
   /// Post-processing is done. The next chunk, if the meeting is resumed, reloads from the sidecar
   /// and reads the setting again.
   func finished(stem: String) {
-    let keys = meetings.keys.filter { key in
-      key == stem || meetings[key]?.fileStem == stem
-    }
-    for key in keys {
-      meetings[key] = nil
+    synced {
+      for key in keys(for: stem) { meetings[key] = nil }
     }
     if meetings.isEmpty { releaseOwnedParakeet() }
   }
 
-  /// A resume while this meeting is still in memory. The setting is read again: turning it off
-  /// sends new chunks down the legacy path and clears `fullyLocal`.
-  func noteResume(stem: String) {
-    guard let meeting = meetings[stem] ?? meetings.values.first(where: { $0.fileStem == stem })
-    else { return }
-    guard meeting.mode != .pending else { return }
-    let decision = MeetingSpeakerModeDecision.resume(
-      fullyLocal: meeting.fullyLocal, settingOn: Self.settingIsOn)
-    let wasLocal = meeting.mode == .local
-    meeting.fullyLocal = decision.fullyLocal
-    meeting.document.fullyLocal = decision.fullyLocal
-    meeting.mode = decision.useLocal ? .local : .legacy
-    if wasLocal && !decision.useLocal {
-      logFallback(meeting, reason: "setting is off")
-      persistDocument(meeting)
+  /// Brings memory and sidecar up to date when no chunk follows to do it.
+  func applyChanges() {
+    synced {}
+    if meetings.isEmpty { releaseOwnedParakeet() }
+  }
+
+  // MARK: - Changes from the main thread
+
+  private nonisolated func applyChangesSoon() {
+    Task { await self.applyChanges() }
+  }
+
+  /// Applies the recorded changes, then runs `body` before another one can be recorded. Every
+  /// meeting lookup and sidecar write goes through here, so neither uses a stem that was renamed or
+  /// discarded meanwhile. The main thread can wait for `body`: keep it to file work. Not reentrant.
+  private func synced<T>(_ body: () -> T) -> T {
+    changes.withPending { pending in
+      pending.forEach(apply)
+      // Only now: the files already carry the names after the last change.
+      for meeting in meetings.values where meeting.needsPersist {
+        meeting.needsPersist = false
+        persistDocument(meeting)
+      }
+      return body()
     }
   }
+
+  private func apply(_ change: MeetingSpeakerChanges.Change) {
+    switch change {
+    case .renamed(let oldStem, let newStem):
+      rekey(from: oldStem, to: newStem)
+    case .discarded(let stem):
+      for key in keys(for: stem) {
+        meetings[key]?.discarded = true
+        meetings[key] = nil
+      }
+    case .resumed(let stem, let settingOn):
+      guard let meeting = meetings[stem] ?? meetings.values.first(where: { $0.fileStem == stem }),
+        meeting.mode != .pending
+      else { return }
+      let decision = MeetingSpeakerModeDecision.resume(
+        fullyLocal: meeting.fullyLocal, settingOn: settingOn)
+      let wasLocal = meeting.mode == .local
+      meeting.fullyLocal = decision.fullyLocal
+      meeting.document.fullyLocal = decision.fullyLocal
+      meeting.mode = decision.useLocal ? .local : .legacy
+      if wasLocal && !decision.useLocal {
+        logFallback(meeting, reason: "setting is off")
+        meeting.needsPersist = true
+      }
+    }
+  }
+
+  private func keys(for stem: String) -> [String] {
+    meetings.filter { $0.key == stem || $0.value.fileStem == stem }.map(\.key)
+  }
+
+  #if DEBUG
+  /// The label-and-save half of a chunk on the local path, without the diarization models.
+  func labelChunkForTesting(stem: String, text: String, chunkStart: TimeInterval) async {
+    let meeting = synced { self.meeting(stem) }
+    if meeting.mode == .pending {
+      meeting.mode = .local
+      meeting.fullyLocal = true
+    }
+    _ = await labeledText(
+      cloud: text, mapped: [], audioURL: URL(fileURLWithPath: "/dev/null"),
+      chunkStart: chunkStart, meeting: meeting)
+  }
+  #endif
 
   // MARK: - Activation
 
@@ -196,13 +251,15 @@ actor MeetingSpeakerLabeler {
       meeting.mode = .legacy
       if !Self.settingIsOn {
         logFallback(meeting, reason: "setting is off")
-        persistDocument(meeting)
+        synced { persistDocument(meeting) }
       }
       return false
     }
-    if !MeetingSpeakerSidecar.exists(stem: meeting.fileStem),
-      Self.transcriptHasText(stem: meeting.fileStem)
-    {
+    let hasUnlabeledText = synced {
+      !MeetingSpeakerSidecar.exists(stem: meeting.fileStem)
+        && Self.transcriptHasText(stem: meeting.fileStem)
+    }
+    if hasUnlabeledText {
       meeting.mode = .legacy
       meeting.fullyLocal = false
       logFallback(meeting, reason: "meeting already has an unlabeled transcript")
@@ -315,6 +372,18 @@ actor MeetingSpeakerLabeler {
     segments: [MeetingSpeakerSegment],
     words: [AlignedWord]?
   ) {
+    synced {
+      saveChunk(meeting: meeting, chunkStart: chunkStart, segments: segments, words: words)
+    }
+  }
+
+  /// Call inside `synced`.
+  private func saveChunk(
+    meeting: Meeting,
+    chunkStart: TimeInterval,
+    segments: [MeetingSpeakerSegment],
+    words: [AlignedWord]?
+  ) {
     guard !meeting.discarded else { return }
     let transcript = MeetingListService.transcriptURL(forStem: meeting.fileStem)
     guard FileManager.default.fileExists(atPath: transcript.path) else {
@@ -343,6 +412,7 @@ actor MeetingSpeakerLabeler {
     }
   }
 
+  /// Call inside `synced`.
   private func persistDocument(_ meeting: Meeting) {
     guard MeetingSpeakerSidecar.exists(stem: meeting.fileStem) || !meeting.document.chunks.isEmpty
     else { return }
@@ -487,6 +557,7 @@ actor MeetingSpeakerLabeler {
 
   // MARK: - Per meeting
 
+  /// Call inside `synced`.
   private func meeting(_ stem: String) -> Meeting {
     if let existing = meetings[stem] { return existing }
     let created = Meeting(fileStem: stem)
@@ -498,6 +569,35 @@ actor MeetingSpeakerLabeler {
     }
     meetings[stem] = created
     return created
+  }
+}
+
+/// Renames, discards and resumes the main thread asked for and the labeler has not applied yet.
+/// The lock covers short file work only, never a transcription or a decode.
+private final class MeetingSpeakerChanges: @unchecked Sendable {
+  enum Change {
+    case renamed(from: String, to: String)
+    case discarded(stem: String)
+    case resumed(stem: String, settingOn: Bool)
+  }
+
+  private let lock = NSLock()
+  private var pending: [Change] = []
+
+  /// Runs `fileWork` and records `change` as one step. Nothing is recorded when it throws.
+  func record(_ change: Change, fileWork: () throws -> Void) rethrows {
+    try lock.withLock {
+      try fileWork()
+      pending.append(change)
+    }
+  }
+
+  func withPending<T>(_ body: ([Change]) -> T) -> T {
+    lock.withLock {
+      let changes = pending
+      pending = []
+      return body(changes)
+    }
   }
 }
 
@@ -523,6 +623,8 @@ private final class Meeting {
   var loggedFallback = false
   var loggedChunkFallback = false
   var discarded = false
+  /// A resume changed `document`; `synced` writes it once the file names are settled.
+  var needsPersist = false
   var tickets: [Ticket] = []
   var turnWaiters: [CheckedContinuation<Void, Never>] = []
 
