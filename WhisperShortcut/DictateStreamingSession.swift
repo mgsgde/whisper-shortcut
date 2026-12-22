@@ -54,7 +54,16 @@ final class DictateStreamingSession {
     cancelLock.unlock()
   }
 
-  private init(speechService: SpeechService) {
+  /// True when part of a chunk failed for good and `finalTranscript()` therefore has a gap. The
+  /// caller tries the whole recording again and uses the text only if that fails too.
+  var hasGap: Bool {
+    cancelLock.lock()
+    defer { cancelLock.unlock() }
+    return _hasGap
+  }
+  private var _hasGap = false
+
+  init(speechService: SpeechService) {
     self.speechService = speechService
   }
 
@@ -120,17 +129,45 @@ final class DictateStreamingSession {
     }
     DebugLogger.logSpeech("STREAMING-DICTATE: Transcribing chunk \(index) in flight (\(url.lastPathComponent))")
     chunkTasks[index] = Task { [weak self, speechService] in
-      defer { self?.markFinished(index) }
+      guard let self else { throw CancellationError() }
+      defer { self.markFinished(index) }
       // reportsProgress: false — a long chunk (>45s of speech without a silence boundary)
       // gets chunk-split internally; letting that drive the global progress delegate would
       // hijack the app state machine away from `.recording` and strand the main pipeline.
       return try await SpeechService.$requestTraceChunkIndex.withValue(index) {
         try await NoSpeechContext.run(.streamingChunk, audioURL: url) {
-          try await speechService.transcribe(audioURL: url, cancellable: false, reportsProgress: false)
+          try await self.notingGap {
+            try await speechService.transcribe(audioURL: url, cancellable: false, reportsProgress: false)
+          }
         }
       }
     }
   }
+
+  private func notingGap(_ transcribe: () async throws -> String) async throws -> String {
+    do {
+      return try await PartialTranscriptionReport.requiringComplete { try await transcribe() }
+    } catch ChunkedTranscriptionError.partialSuccess(let text, _) {
+      noteGap()
+      return text
+    }
+  }
+
+  private func noteGap() {
+    cancelLock.lock()
+    _hasGap = true
+    cancelLock.unlock()
+  }
+
+  #if DEBUG
+  /// A finished recording with these chunk results, without audio or network.
+  func setChunksForTesting(_ results: [Result<String, Error>]) {
+    for (index, result) in results.enumerated() {
+      chunkTasks[index] = Task { try await self.notingGap { try result.get() } }
+    }
+    finalChunkIndex = results.count - 1
+  }
+  #endif
 
   /// Called from `ChunkedDictateRecorder.onFinalChunk` at stop, before the merged WAV is
   /// delivered. Only ever fires when at least one rotation happened.

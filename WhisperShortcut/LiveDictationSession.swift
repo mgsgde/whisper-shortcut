@@ -170,6 +170,10 @@ final class LiveDictationSession {
     let decodeMs: Int
     do {
       (text, decodeMs) = try await decode()
+    } catch ChunkedTranscriptionError.partialSuccess(let partial, _) {
+      // Counts as failed, so the whole-file fallback runs, but what was heard still goes in.
+      failedPieces += 1
+      (text, decodeMs) = (partial, 0)
     } catch {
       if isCancelled || error is CancellationError { return }
       failedPieces += 1

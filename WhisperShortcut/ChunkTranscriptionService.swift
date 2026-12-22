@@ -26,6 +26,57 @@ enum ChunkedTranscriptionError: Error, LocalizedError {
     }
 }
 
+/// Tells the caller of a chunked transcription that some chunks failed for good, so the text it got
+/// back has a gap. Task-local because the text passes through `SpeechService.transcribe`, whose other
+/// callers only want the string.
+final class PartialTranscriptionReport: @unchecked Sendable {
+    @TaskLocal static var current: PartialTranscriptionReport?
+
+    private let lock = NSLock()
+    private var failed: [Int] = []
+
+    var failedChunks: [Int] {
+        lock.lock()
+        defer { lock.unlock() }
+        return failed
+    }
+
+    var isPartial: Bool { !failedChunks.isEmpty }
+
+    func note(failedChunks: [Int]) {
+        lock.lock()
+        defer { lock.unlock() }
+        failed.append(contentsOf: failedChunks)
+    }
+
+    /// Runs `work` with this report collecting its gaps. When it fails altogether, `fallback` (an
+    /// earlier try's text, itself with a gap) is delivered as partial: some text beats none.
+    func collecting(fallback: String?, _ work: () async throws -> String) async throws -> String {
+        do {
+            return try await Self.$current.withValue(self) { try await work() }
+        } catch {
+            guard let fallback, !Self.isCancellation(error), !Task.isCancelled else { throw error }
+            DebugLogger.logWarning("CHUNK-SERVICE: Second try failed too, delivering the text with a gap")
+            note(failedChunks: [0])
+            return fallback
+        }
+    }
+
+    private static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    /// For callers with a better fallback than a text with a gap: throws `partialSuccess` instead.
+    static func requiringComplete(_ work: () async throws -> String) async throws -> String {
+        let report = PartialTranscriptionReport()
+        let text = try await $current.withValue(report) { try await work() }
+        guard !report.isPartial else {
+            throw ChunkedTranscriptionError.partialSuccess(text: text, failedChunks: report.failedChunks)
+        }
+        return text
+    }
+}
+
 /// Service for transcribing long audio files by splitting into chunks
 /// and processing them in parallel with retry logic.
 class ChunkTranscriptionService {
@@ -256,6 +307,7 @@ class ChunkTranscriptionService {
         if !errors.isEmpty {
             let failedIndices = errors.map { $0.index }
             DebugLogger.logWarning("CHUNK-SERVICE: Partial success - \(failedIndices.count) chunks failed: \(failedIndices)")
+            PartialTranscriptionReport.current?.note(failedChunks: failedIndices)
         }
 
         return (transcripts.sorted { $0.index < $1.index }, yieldedChunks)

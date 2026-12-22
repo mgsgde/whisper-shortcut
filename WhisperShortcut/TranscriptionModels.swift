@@ -1335,4 +1335,14 @@ extension Error {
     guard let transcriptionError = self as? TranscriptionError else { return false }
     return transcriptionError.isRetryable || transcriptionError.keepsAudioForManualRetry
   }
+
+  /// Keep a failed dictation for "Transcribe Cancelled Recording". Everything but a recording that
+  /// held nothing to transcribe: a rejected key, empty credit or a blocked account is fixed outside
+  /// the app, and the recording is the only copy of what was said.
+  var keepsFailedDictation: Bool {
+    switch self as? TranscriptionError {
+    case .noSpeechDetected, .textTooShort, .emptyFile: return false
+    default: return true
+    }
+  }
 }

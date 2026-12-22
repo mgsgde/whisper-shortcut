@@ -576,6 +576,22 @@ struct LiveDictationTests {
     #expect(outcome.pieces == 3)
   }
 
+  @Test("A piece with a gap goes in as far as it was heard and still counts as failed")
+  @MainActor
+  func partialPiece() async throws {
+    let cursor = Cursor()
+    let s = LiveDictationSession(
+      decode: { _ in throw ChunkedTranscriptionError.partialSuccess(text: "eins", failedChunks: [1]) },
+      insert: { text in
+        cursor.texts.append(text)
+        return true
+      })
+    s.add(Self.url("a"), isSilent: false)
+    let outcome = try await s.finish(deliveredAudio: Self.url("merged"))
+    #expect(cursor.document == "eins")
+    #expect(outcome.failedPieces == 1)
+  }
+
   // MARK: - Dictate mode
 
   private static let startDecisions: [(DictateMode, LiveDictation.Unavailable?, LiveDictation.StartDecision, String)] = [

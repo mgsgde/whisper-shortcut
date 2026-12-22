@@ -3529,8 +3529,19 @@
         }
       }
     },
+    "Part of the dictation could not be transcribed. Please check the text. The recording is kept: after the meeting, use Transcribe Cancelled Recording in the menu bar." : {
+      "comment" : "Shown with the reason when a dictation failed or came back incomplete",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Teil des Diktats konnte nicht transkribiert werden. Bitte prüfen Sie den Text. Die Aufnahme bleibt erhalten: Nutzen Sie nach dem Meeting „Abgebrochene Aufnahme transkribieren“ in der Menüleiste."
+          }
+        }
+      }
+    },
     "Part of the dictation could not be transcribed. Please check the text. The recording is kept: use Transcribe Cancelled Recording in the menu bar." : {
-      "comment" : "Dictate Live: a piece failed and the whole-file fallback failed too",
+      "comment" : "Part of a dictation failed for good (Dictate, Dictate Live)",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9472,6 +9483,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diktat und Dictate Prompt bleiben auf diesem Mac: Parakeet oder Whisper für die Erkennung, ein MLX-Modell in der App (oder Ollama / LM Studio) für das Umschreiben."
+          }
+        }
+      }
+    },
+    "Dictation incomplete" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktat unvollständig"
           }
         }
       }
@@ -21646,6 +21667,28 @@
         }
       }
     },
+    "The recording is kept until a newer one fails or is cancelled, or you quit the app: after the meeting, use Transcribe Cancelled Recording in the menu bar." : {
+      "comment" : "Shown with the reason when a dictation failed or came back incomplete",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme bleibt erhalten, bis eine neuere scheitert oder abgebrochen wird oder Sie die App beenden: Nutzen Sie nach dem Meeting „Abgebrochene Aufnahme transkribieren“ in der Menüleiste."
+          }
+        }
+      }
+    },
+    "The recording is kept until a newer one fails or is cancelled, or you quit the app: use Transcribe Cancelled Recording in the menu bar." : {
+      "comment" : "Shown with the reason when a dictation failed or came back incomplete",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme bleibt erhalten, bis eine neuere scheitert oder abgebrochen wird oder Sie die App beenden: Nutzen Sie „Abgebrochene Aufnahme transkribieren“ in der Menüleiste."
+          }
+        }
+      }
+    },
     "The recording is too short to transcribe." : {
       "localizations" : {
         "de" : {
@@ -22048,6 +22091,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Aufnahme ist %@ lang. Trotzdem verarbeiten? (Bei Cloud-Anbietern können Kosten entstehen.)"
+          }
+        }
+      }
+    },
+    "This recording is no longer available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aufnahme ist nicht mehr verfügbar."
           }
         }
       }
