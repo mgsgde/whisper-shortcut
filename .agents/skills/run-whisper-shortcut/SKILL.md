@@ -144,7 +144,7 @@ Re-open it from the status menu ▸ "Welcome Tour…" (or "Finish setup…" whil
 
 | Goal | Command | What it keeps |
 | --- | --- | --- |
-| Re-show Welcome (safe) | `bash $D onboarding-reset` | Keychain API keys, app data, preferences |
+| Re-show Welcome (with `WS_PROFILE` only; without it, quits and resets the Dev app) | `WS_PROFILE=<name> bash $D onboarding-reset` | Keychain API keys, app data, preferences |
 | True first-run (destructive) | `bash $D onboarding-wipe` | Keychain only — deletes the app container |
 | True first-run, isolated (preferred) | `bash scripts/rebuild-and-restart.sh --sidecar --profile <name> --fresh` | Nothing of any other instance is touched |
 
@@ -158,6 +158,7 @@ forward. Footer **Continue** respects step gating (e.g. API key or offline Whisp
 permissions).
 
 ```bash
+export WS_PROFILE=demo            # test profile (build it first, see "Test profiles")
 bash $D onboarding-reset
 bash $D activate
 bash $D ss welcome-intro          # screenshot current front window
@@ -177,7 +178,7 @@ Re-show without relaunch: `bash $D open "Welcome Tour…"`, or Settings ▸ Abou
 
 After UI/onboarding changes, run this checklist and **read every screenshot**:
 
-1. `onboarding-reset` (or `onboarding-wipe` for full cold start).
+1. With `WS_PROFILE=<name>` set: `onboarding-reset` (or `onboarding-wipe` for full cold start).
 2. Count steps and seconds until first successful dictate (or first "ready" state).
 3. Note every friction point (external tabs for API keys, mic permission, model download).
 4. Log findings in plain English for the user.
@@ -230,10 +231,10 @@ script's exit status and the `✔ Test run with N tests … passed` line, not th
   swap it back.
 - **First launch may pop a Welcome window** (if onboarding isn't complete) or Settings
   (if no API key is set), instead of going straight to idle. `front_window_bounds`
-  will then crop whatever window is frontmost. Use `onboarding-reset` + `ss` to test.
+  will then crop whatever window is frontmost. Use `WS_PROFILE=<name> bash $D onboarding-reset` + `ss` to test.
 - **Onboarding close = completed.** Closing the Welcome window sets
   `hasCompletedOnboarding` (see `WelcomeWindowController.windowWillClose`). Use
-  `onboarding-reset` to test again.
+  `WS_PROFILE=<name> bash $D onboarding-reset` to test again.
 
 ## Troubleshooting
 

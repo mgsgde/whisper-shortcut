@@ -97,7 +97,7 @@ The rules (who plans, who types, when Fable is consulted, Grok's daily cap) live
 |---|---|
 | Plan, spec, review, judge, talk to Magnus | Opus 5.5 session |
 | UI: layout, copy, states, visible components | **Opus 5.5 session itself**, checked in the running app with screenshots |
-| Typing from a finished plan (plumbing, mechanical edits, tests) | 1. Grok 4.7 via `cursor-agent -p --output-format text --force --trust --model grok-4.7-high "<brief>"` (never `auto`, never a `-fast` id), capped per day, see `~/.claude/CLAUDE.md` · 2. over the cap or on failure: `Agent` with `model: "sonnet"`, same brief, no asking |
+| Typing from a finished plan (plumbing, mechanical edits, tests) | 1. Grok 4.7 via `grok-build -f <brief-file>` (never `cursor-agent` directly, which skips the daily cap check; never `auto`, never a `-fast` id), capped per day, see `~/.claude/CLAUDE.md` · 2. over the cap or on failure: `Agent` with `model: "sonnet"`, same brief, no asking |
 | Large gathering sweep | `Agent` with `model: "opus"` |
 | Simple lookup | `Agent` with `"sonnet"` / `"haiku"`, or directly |
 
@@ -174,7 +174,7 @@ minutes of a live client meeting. The dev scripts already call the guard; ad-hoc
 owner once CI is green, with no label needed. A PR that waits on a manual test on a device gets
 the label `needs-device-test`; one that needs Magnus's word first (a user-visible behaviour
 change he has not seen, a changed default) gets `hold` with his open question in the body; one
-that must not merge for another reason gets `hold` or stays a draft. Say which in the PR body. Every Monday `stale-prs.sh` logs every PR open longer
+that must not merge for another reason gets `hold` or stays a draft. Say which in the PR body. Every Monday `scripts/merge-train/stale-prs.sh` logs every PR open longer
 than 3 days with its reason (no mail since 2026-12-01) and closes those open 14 days (branch kept), so a PR nobody is
 finishing does not sit for weeks. Do not stack PRs on unmerged branches: the base merges, the
 stack does not follow.
@@ -202,7 +202,7 @@ else is here; theirs live under `.claude/worktrees/`). Both halves of this rule 
    `git worktree remove` — it refuses while an app is running from that worktree (the binary
    would vanish under the process and macOS revokes its microphone until relaunch).
 4. **Never `git checkout` / `git switch` in the main checkout.** It belongs to whoever is at the
-   keyboard, and `scripts/implementer/run-implementer.sh` and `release-merges.sh` need it on
+   keyboard, and `scripts/implementer/run-implementer.sh` and `scripts/implementer/release-merges.sh` need it on
    `main`. Read main with
    `git show main:<path>`; work on a branch in your own worktree
    (`git worktree add .claude/worktrees/<name> -b <branch> origin/main`).

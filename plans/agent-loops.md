@@ -41,8 +41,8 @@ review's monthly schedule was itself switched off on 2026-12-01, see below.)
 
 **Scheduling, since 2026-12.** Usage and Models no longer run from launchd. One Claude Desktop
 scheduled task, "WhisperShortcut Routinen" (task id `whispershortcut-modell-audit`, a legacy
-name), fires daily at 06:30 and 13:30 and runs whichever routines from its routine table are
-due; both are due monthly on the 1st. The growth review's launchd job was disabled on
+name), fires on the 1st and 15th of each month at 06:30 (since 2026-12-22) and runs whichever
+routines from its routine table are due; both are due monthly on the 1st. The growth review's launchd job was disabled on
 2026-12-01. Live launchd jobs: `launchctl list | grep whispershortcut`.
 
 ## Shared conventions (kept identical with sabaki.dance — do not drift)
@@ -368,7 +368,7 @@ Sabaki):
 | | sabaki.dance | whisper-shortcut | Why |
 | --- | --- | --- | --- |
 | Scheduler/host | systemd timers on the minipc | launchd on this Mac | The data (usage logs, Keychain auth for `asc`/`gh`, audio pipeline) only exists here |
-| Agent runner | `claude -p` builds (`claude-opus-5-5`, since 2026-09-28; normally `cursor-agent` with `grok-4.7-high`); `claude -p` plans and judges (`claude-opus-5`) | same split; sabaki still pins `cursor-grok-4.6-high` | Same billing pools; both pin models + budget caps in the job script |
+| Agent runner | `claude -p` builds (`claude-opus-5-5`, since 2026-09-28; normally `cursor-agent` with `grok-4.7-high`); `claude -p` plans and judges (`claude-opus-5-5`) | same split; sabaki still pins `cursor-grok-4.6-high` | Same billing pools; both pin models + budget caps in the job script |
 | Ledger writes | paste-ready block, human pastes (a dirty tree breaks the minipc's deploy pull) | job appends directly (local working copy, user reviews via git diff) | Same auditability, one less manual step |
 | "Live" check | `deployment-status.ts` against `/api/version` | App Store version (`asc versions list`) / GitHub release for customer metrics; rebuilt local app for own-usage metrics | Different deploy targets, same deploy gate |
 | Implementer review surface | Branch deployed to a gated dev instance with sanitized prod data | The built app itself — you run the branch build (dogfood-as-review) | No server, no database; the app *is* the artifact |
