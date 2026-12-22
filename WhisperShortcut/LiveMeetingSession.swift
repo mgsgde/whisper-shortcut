@@ -428,7 +428,7 @@ final class LiveMeetingSession: NSObject {
     }
 
     if resuming, let stem = transcriptURL?.deletingPathExtension().lastPathComponent {
-      awaitSpeakerLabeler { await $0.noteResume(stem: stem) }
+      speakerLabeler?.noteResume(stem: stem)
     }
 
     // Transcript is shown in the app's Meeting view; do not open the .txt file in an external app.
@@ -791,7 +791,7 @@ final class LiveMeetingSession: NSObject {
         // must not write the transcript back.
         noteTranscriptWrite(stem: url.deletingPathExtension().lastPathComponent)
         let discardedStem = url.deletingPathExtension().lastPathComponent
-        awaitSpeakerLabeler { await $0.discard(stem: discardedStem) }
+        speakerLabeler?.discard(stem: discardedStem)
         try? FileManager.default.removeItem(at: url)
         let summaryURL = url.deletingPathExtension().appendingPathExtension("summary.md")
         try? FileManager.default.removeItem(at: summaryURL)
@@ -976,6 +976,8 @@ final class LiveMeetingSession: NSObject {
       },
       summarize: { try await MeetingListService.generateSummaryText(transcript: $0, model: model) })
     let sidecarStem = transcriptURL.deletingPathExtension().lastPathComponent
+    // A resume with the setting off clears `fullyLocal` in the sidecar; make sure that is written.
+    await speakerLabeler?.applyChanges()
     let fullyLocal = MeetingSpeakerSidecar.load(stem: sidecarStem)?.fullyLocal ?? false
     if MeetingSpeakerModeDecision.skipsConsolidation(
       fullyLocal: fullyLocal, transcript: transcriptText)
@@ -1195,7 +1197,7 @@ final class LiveMeetingSession: NSObject {
     guard FileManager.default.fileExists(atPath: transcriptURL.path) else {
       DebugLogger.log("MEETING-BACKLOG: Transcript for \(stem) is gone; discarding its kept audio")
       MeetingAudioBacklog.remove(stem: stem)
-      await speakerLabeler?.discard(stem: stem)
+      speakerLabeler?.discard(stem: stem)
       return (0, 0, nil)
     }
     var recoveredChunks: [LiveMeetingChunk] = []
@@ -1301,8 +1303,8 @@ final class LiveMeetingSession: NSObject {
     // A pass still running under the old name would write its copy back to the old file.
     noteTranscriptWrite(stem: currentStem)
     let moved: Bool
-    if speakerLabeler != nil {
-      moved = awaitSpeakerLabeler { await $0.rename(from: currentStem, to: newStem) } ?? false
+    if let speakerLabeler {
+      moved = speakerLabeler.rename(from: currentStem, to: newStem)
     } else {
       do {
         if FileManager.default.fileExists(atPath: newURL.path) {
@@ -1701,30 +1703,6 @@ final class LiveMeetingSession: NSObject {
       audioURL: url, chunkStart: startTime, stem: stem,
       prompted: transcribeChunk, plain: transcribeChunkPlain)
   }
-
-  /// Runs `operation` on the speaker labeler and waits until it returns.
-  /// `finish()` stays synchronous so a test that stops a meeting still sees post-processing
-  /// start before `stop()` returns. The hop is detached: a `Task` created here would inherit
-  /// the main actor, and waiting for it on the main thread would deadlock.
-  /// The labeler does not hop back to the main actor.
-  private func awaitSpeakerLabeler<T: Sendable>(
-    _ operation: @escaping @Sendable (MeetingSpeakerLabeler) async -> T
-  ) -> T? {
-    guard let speakerLabeler else { return nil }
-    let box = LabelerResultBox<T>()
-    let done = DispatchSemaphore(value: 0)
-    Task.detached {
-      box.value = await operation(speakerLabeler)
-      done.signal()
-    }
-    done.wait()
-    return box.value
-  }
-}
-
-/// Written by the detached labeler hop and read after `DispatchSemaphore.wait`.
-private final class LabelerResultBox<T>: @unchecked Sendable {
-  var value: T?
 }
 
 // MARK: - LiveMeetingRecorderDelegate

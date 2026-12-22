@@ -130,7 +130,7 @@ struct SpeakerLabelsLiveTests {
         prompted: { _ in scriptText },
         plain: { _ in scriptText })
     } catch {
-      await labeler.discard(stem: stem)
+      labeler.discard(stem: stem)
       throw error
     }
 
@@ -190,7 +190,7 @@ struct SpeakerLabelsLiveTests {
     #expect(document.speakers.count == 2, "sidecar speakers: \(sidecarLabels)")
     #expect(Set(sidecarLabels).count == 2)
 
-    await labeler.discard(stem: stem)
+    labeler.discard(stem: stem)
     #expect(!MeetingSpeakerSidecar.exists(stem: stem))
   }
 
