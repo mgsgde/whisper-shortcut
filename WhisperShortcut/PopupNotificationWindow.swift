@@ -326,8 +326,9 @@ class PopupNotificationWindow: NSWindow {
     return button
   }
 
-  @objc private func retryButtonClicked() {
-    // Mark that retry was clicked
+  @objc func retryButtonClicked() {
+    // The button stays clickable while the popup fades out: a double click must start one run.
+    guard !wasRetried else { return }
     wasRetried = true
     // Execute retry action
     retryAction?()
@@ -890,6 +891,8 @@ class PopupNotificationWindow: NSWindow {
       // not clicked. A caller that must keep the file for a later retry passes no
       // dismissAction.
       if !self.wasRetried, let dismissAction = self.dismissAction {
+        // Once per popup, also when it was closed twice while fading out.
+        self.dismissAction = nil
         dismissAction()
       }
       

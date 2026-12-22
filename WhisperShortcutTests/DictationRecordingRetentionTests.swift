@@ -67,4 +67,17 @@ struct DictationRecordingRetentionTests {
     #expect(removed == own.count)
     #expect(Set(try fm.contentsOfDirectory(atPath: directory.path)) == Set(others))
   }
+
+  @Test("A double click on Retry starts one run, and a new popup can be clicked again")
+  @MainActor
+  func doubleClickOnRetry() {
+    var runs = 0
+    let popup = PopupNotificationWindow(title: "Error", text: "Text", kind: .error, retryAction: { runs += 1 })
+    popup.retryButtonClicked()
+    popup.retryButtonClicked()
+    #expect(runs == 1)
+    let again = PopupNotificationWindow(title: "Error", text: "Text", kind: .error, retryAction: { runs += 1 })
+    again.retryButtonClicked()
+    #expect(runs == 2)
+  }
 }

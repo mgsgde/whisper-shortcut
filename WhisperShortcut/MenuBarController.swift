@@ -3241,6 +3241,14 @@ class MenuBarController: NSObject {
   /// it. Once the meeting has ended, the original non-meeting path runs unchanged.
   @MainActor
   private func rerunFailedRecording(audioURL: URL, mode: AppState.RecordingMode, isServerError: Bool, whenBusy: () -> Void) async {
+    guard FileManager.default.fileExists(atPath: audioURL.path) else {
+      DebugLogger.logWarning("RETRY: Recording \(audioURL.lastPathComponent) is gone")
+      retainedRecordings.release(audioURL)
+      retryPopupClosed(for: audioURL)
+      PopupNotificationWindow.showInfo("This recording is no longer available.")
+      return
+    }
+
     // Brief delay before retrying server errors to give the API time to recover
     if isServerError {
       DebugLogger.log("RETRY: Waiting 3s before retrying after server error...")
