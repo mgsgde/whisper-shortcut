@@ -21,7 +21,7 @@
 # A run whose jobs were only cancelled by a GitHub hosted-runner outage is not red. The train
 # re-runs its failed jobs twice immediately, then again after MERGE_TRAIN_OUTAGE_BACKOFF_MIN
 # minutes (default 60) up to MERGE_TRAIN_MAX_OUTAGE_ATTEMPTS (default 12), and does not brake
-# while it waits.
+# while it waits. A run that has not finished and has no real failure yet is pending, not red.
 #
 # What it never does: tag, release, touch the parent repo's submodule pointer, or touch any
 # local checkout. Merging happens GitHub-side through gh, so no local git state matters.
@@ -128,7 +128,7 @@ record() {  # action pr detail
     printf '%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$1" "$2" "$3" >>"$RUNS"
 }
 
-runner_outage_rerun() {  # run_id; 0 = not red (re-run triggered or waiting on back-off), 1 = really red
+runner_outage_rerun() {  # run_id; 0 = not red (re-run triggered, waiting on back-off, or run unfinished), 1 = really red
     local id="$1" verdict attempt kind
     [[ -n "$OUTAGE_HELPER" ]] || return 1
     verdict="$(python3 "$OUTAGE_HELPER" check "$REPO" "$id" 2>/dev/null)" || return 1
@@ -136,6 +136,10 @@ runner_outage_rerun() {  # run_id; 0 = not red (re-run triggered or waiting on b
     attempt="${verdict#* }"
     if [[ "$kind" == "wait" ]]; then
         log "run ${id}: runner outage, next re-run after back-off (attempt ${attempt})"
+        return 0
+    fi
+    if [[ "$kind" == "pending" ]]; then
+        log "run ${id}: not finished, no real failure so far — pending (attempt ${attempt})"
         return 0
     fi
     [[ "$kind" == "rerun" ]] || return 1
@@ -323,7 +327,7 @@ while IFS=$'\t' read -r PR HEAD MERGEABLE CI DETAIL; do
             runner_outage_rerun "$RID" && OUTAGE_OK=$((OUTAGE_OK + 1)) || { OUTAGE_OK=-1; break; }
         done
         if (( OUTAGE_OK > 0 )); then
-            log "#${PR}: CI jobs lost their runner — re-run triggered, skipping."; SKIPPED=1; continue
+            log "#${PR}: CI not red yet (cancelled jobs, see the run above) — skipping."; SKIPPED=1; continue
         fi
         CI="red"; DETAIL="cancelled"
     fi
