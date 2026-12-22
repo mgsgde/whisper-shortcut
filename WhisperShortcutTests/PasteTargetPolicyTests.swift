@@ -112,3 +112,44 @@ struct ClipboardPasteGuardTests {
         generation: 2, latestGeneration: 2, changeCountAtWrite: 7, currentChangeCount: 9) == .discard)
   }
 }
+
+@Suite("Paste last dictation policy")
+struct PasteLastDictationPolicyTests {
+  private func allowed(
+    _ state: AppState, recording: Bool = false, segment: Bool = false
+  ) -> Bool {
+    PasteLastDictationPolicy.isAllowed(
+      state: state, recordingIntentActive: recording, meetingSegmentActive: segment)
+  }
+
+  @Test("Idle, result toasts and Read Aloud playback allow it")
+  func restingStatesAllow() {
+    #expect(allowed(.idle))
+    #expect(allowed(.feedback(.success("done"))))
+    #expect(allowed(.feedback(.error("failed"))))
+    #expect(allowed(.speaking))
+  }
+
+  @Test("Recording and processing refuse it")
+  func busyStatesRefuse() {
+    #expect(!allowed(.recording(.transcription)))
+    #expect(!allowed(.recording(.prompt)))
+    #expect(!allowed(.processing(.transcribing)))
+    #expect(!allowed(.processing(.prompting)))
+    #expect(!allowed(.processing(.cleaning)))
+    #expect(!allowed(.processing(.ttsProcessing)))
+  }
+
+  @Test("A recording still waiting for the mic refuses it although the state is idle")
+  func pendingRecordingRefuses() {
+    #expect(!allowed(.idle, recording: true))
+    #expect(!allowed(.feedback(.success("done")), recording: true))
+  }
+
+  @Test("A live meeting alone allows it, a dictation inside the meeting does not")
+  func meetingSegments() {
+    #expect(allowed(.recording(.liveMeeting)))
+    #expect(!allowed(.recording(.liveMeeting), recording: true, segment: true))
+    #expect(!allowed(.recording(.liveMeeting), segment: true))
+  }
+}
