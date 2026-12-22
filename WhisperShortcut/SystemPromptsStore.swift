@@ -544,6 +544,48 @@ final class SystemPromptsStore {
     return true
   }
 
+  /// Sets an additions section and blanks its legacy full prompt in one write. Writing the
+  /// additions alone would do nothing while the legacy text replaces them. The old text gets its
+  /// own history row first: history rows hold the new text, and the rolling `.bak` is soon
+  /// overwritten. False when nothing was written.
+  @discardableResult
+  func replaceLegacyWithAdditions(
+    _ section: SystemPromptSection, content: String, source: PromptHistorySource
+  ) -> Bool {
+    guard let legacy = section.legacyCounterpart else { return false }
+    if case .unreadable = currentFile() {
+      return refuseWrite("replace legacy \(legacy.rawValue)")
+    }
+    // Takes the lock itself, so it runs before the locked read below.
+    prepareFile()
+    let wrote: Bool = {
+      migrationLock.lock()
+      defer { migrationLock.unlock() }
+      guard case .contents(let existing) = readFile() else { return false }
+      var parsed = parseSections(from: existing)
+      let before = parsed
+      parsed[legacy] = ""
+      parsed[section] = content
+      guard writeAssumingLockHeld(
+        formatContent(parsed), reason: "replace legacy \(legacy.rawValue) with additions")
+      else { return false }
+      let old = (before[legacy] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      if !old.isEmpty {
+        appendHistoryRow(
+          UnifiedSystemPromptHistoryEntry(
+            ts: UserContextLog.nowString(now()), section: legacy.rawValue, source: source.rawValue,
+            previousLength: old.count, newLength: old.count, content: old, model: nil),
+          previousContent: old)
+      }
+      recordChanges(from: before, source: source)
+      return true
+    }()
+    if wrote {
+      NotificationCenter.default.post(name: .contextFileDidUpdate, object: nil)
+    }
+    return wrote
+  }
+
   /// Update a single section (e.g. when the chat tool or an AI app applies a change). Writes the full file.
   /// Returns false — and leaves the file alone — when the file exists but cannot be read, because the
   /// only thing to merge the section into would then be the defaults.

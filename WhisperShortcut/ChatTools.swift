@@ -380,6 +380,7 @@ enum ChatToolRegistry {
     }
     if let legacy = SystemPromptsStore.shared.legacyFullPrompt(for: section) {
       result["legacy_full_prompt"] = legacy
+      result["note"] = legacyStillActiveNote
     }
     let warnings = SystemPromptSectionGuide.warnings(
       for: section, text: current, legacyActive: result["legacy_full_prompt"] != nil)
@@ -390,10 +391,63 @@ enum ChatToolRegistry {
   /// Before/after for the approval card; nil for everything that is not a concrete instructions edit.
   static func approvalPreview(name: String, args: [String: Any]) -> ToolApprovalPreview? {
     guard name == updateInstructionsToolName,
-          case .edit(let section, _, _, let current, let updated) = planInstructionsEdit(args: args)
+          case .edit(let section, _, let action, let current, let updated) = planInstructionsEdit(args: args)
     else { return nil }
+    let texts = instructionsPreviewTexts(
+      action: action, current: current, updated: updated,
+      legacy: SystemPromptsStore.shared.legacyFullPrompt(for: section))
     return ToolApprovalPreview(
-      title: MCPProposalWindows.displayName(section), before: current, after: updated)
+      title: MCPProposalWindows.displayName(section), before: texts.before, after: texts.after)
+  }
+
+  /// A `replace` switches an active legacy prompt off, so "before" is that prompt, not only the
+  /// additions that never took effect.
+  static func instructionsPreviewTexts(
+    action: String, current: String, updated: String, legacy: String?
+  ) -> (before: String, after: String) {
+    guard action == "replace", let legacy else { return (current, updated) }
+    var before = String(localized: "Old full prompt (active now):") + "\n" + legacy
+    if !current.isEmpty {
+      before += "\n\n" + String(localized: "Additions (stored, not in effect):") + "\n" + current
+    }
+    return (before, updated)
+  }
+
+  static let legacyStillActiveNote =
+    "The additions are NOT in effect: the user's old full prompt (legacy_full_prompt) still replaces the built-in instructions and the additions. action='replace' with the complete additions text switches it off."
+
+  /// Writes a planned edit of anything but a glossary append and builds the tool result.
+  static func applyInstructionsEdit(
+    section: SystemPromptSection, sectionKey: String, action: String, current: String,
+    updated: String, store: SystemPromptsStore = .shared
+  ) -> [String: Any] {
+    let legacyWasActive = store.legacyFullPrompt(for: section) != nil
+    let switchesLegacyOff = legacyWasActive && action == "replace"
+    // The store appends the history row (source: chat), so a chat-made change is reviewable
+    // and reversible: without it the app's behavior could drift with no trace of who changed what.
+    let wrote = switchesLegacyOff
+      ? store.replaceLegacyWithAdditions(section, content: updated, source: .chat)
+      : store.updateSection(section, content: updated, source: .chat)
+    guard wrote else {
+      return ["error": "Nothing was changed: the instructions file could not be written."]
+    }
+    DebugLogger.log(
+      "INSTRUCTIONS-EDIT: chat \(action) on \(sectionKey) (\(current.count) → \(updated.count) chars)")
+    var result: [String: Any] = [
+      "ok": true, "status": action, "section": sectionKey,
+      "instructions": updated,
+      "note": "Applied. Tell the user briefly what changed; it is editable in Settings and recorded in the prompt history.",
+    ]
+    let legacyActive = store.legacyFullPrompt(for: section) != nil
+    if switchesLegacyOff {
+      result["note"] = "Applied, and the old full prompt is switched off: the built-in instructions plus these additions are in effect. The old text is kept in the instructions history. Tell the user briefly what changed."
+    } else if legacyActive {
+      result["note"] = "Saved. " + legacyStillActiveNote + " Tell the user that."
+    }
+    let warnings = SystemPromptSectionGuide.warnings(
+      for: section, text: updated, legacyActive: legacyActive)
+    if !warnings.isEmpty { result["warnings"] = warnings }
+    return result
   }
 
   /// Base function declarations (always available).
@@ -619,7 +673,7 @@ enum ChatToolRegistry {
             "type": "string",
             "enum": ["read", "append", "replace", "remove"],
             "description":
-              "'read' returns the current text (do this first). 'append' adds one rule, or one glossary line (never removes anything). 'replace' overwrites the whole section: keep every existing rule and glossary entry the user did not ask to change; a whisper_glossary replace that drops an entry is refused. 'remove' deletes every line containing the given text; on whisper_glossary it deletes only the entries equal to the lines of `text` (one entry per line, never a part of a word), and nothing if one of them is not found. Never delete glossary entries the user did not ask to delete, except through the approval card for wrong entries in a GENERAL REVIEW.",
+              "'read' returns the current text (do this first). 'append' adds one rule, or one glossary line (never removes anything). 'replace' overwrites the whole section: keep every existing rule and glossary entry the user did not ask to change; a whisper_glossary replace that drops an entry is refused. On 'dictation' and 'dictate_prompt' it also switches off an old full prompt, so `text` must hold everything to keep. 'remove' deletes every line containing the given text; on whisper_glossary it deletes only the entries equal to the lines of `text` (one entry per line, never a part of a word), and nothing if one of them is not found. Never delete glossary entries the user did not ask to delete, except through the approval card for wrong entries in a GENERAL REVIEW.",
           ],
           "text": [
             "type": "string",
@@ -1807,21 +1861,9 @@ enum ChatToolRegistry {
           if !warnings.isEmpty { result["warnings"] = warnings }
           return result
         }
-        // The store appends the history row (source: chat), so a chat-made change is reviewable
-        // and reversible: without it the app's behavior could drift with no trace of who changed what.
-        SystemPromptsStore.shared.updateSection(section, content: updated, source: .chat)
-        DebugLogger.log(
-          "INSTRUCTIONS-EDIT: chat \(action) on \(sectionKey) (\(current.count) → \(updated.count) chars)")
-        var result: [String: Any] = [
-          "ok": true, "status": action, "section": sectionKey,
-          "instructions": updated,
-          "note": "Applied. Tell the user briefly what changed; it is editable in Settings and recorded in the prompt history.",
-        ]
-        let legacyActive = SystemPromptsStore.shared.legacyFullPrompt(for: section) != nil
-        let warnings = SystemPromptSectionGuide.warnings(
-          for: section, text: updated, legacyActive: legacyActive)
-        if !warnings.isEmpty { result["warnings"] = warnings }
-        return result
+        return applyInstructionsEdit(
+          section: section, sectionKey: sectionKey, action: action, current: current,
+          updated: updated)
       }
 
     case AppSettingsChatTool.name:
