@@ -60,6 +60,25 @@ enum PasteTargetPolicy {
   }
 }
 
+/// When "Paste Last Dictation" may touch the clipboard. It shares the restore point with the
+/// running job, so it runs only when no recording or processing could own one. A live meeting by
+/// itself holds `appState` for hours without using the clipboard, so it does not block.
+enum PasteLastDictationPolicy {
+  /// - Parameters:
+  ///   - recordingIntentActive: a recording exists, including one still waiting for the mic while
+  ///     `appState` is idle (Dictate Prompt has taken its restore point by then).
+  ///   - meetingSegmentActive: a Dictate / Dictate Prompt inside a meeting, recording or processing.
+  static func isAllowed(
+    state: AppState, recordingIntentActive: Bool, meetingSegmentActive: Bool
+  ) -> Bool {
+    guard !recordingIntentActive, !meetingSegmentActive else { return false }
+    switch state {
+    case .idle, .feedback, .speaking, .recording(.liveMeeting): return true
+    case .recording(.transcription), .recording(.prompt), .processing: return false
+    }
+  }
+}
+
 /// Whether the pasteboard still holds exactly what auto-paste put there. The synthetic ⌘V is read
 /// by the receiving app some time later (lazily in browsers, Citrix, RDP), so a pasteboard that
 /// changed in between would paste the previous clipboard — or a previous dictation — instead.

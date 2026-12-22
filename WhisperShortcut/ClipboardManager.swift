@@ -138,7 +138,19 @@ class ClipboardManager {
   func captureRestorePointIfNeeded() -> Bool {
     guard pendingRestore == nil else { return false }
     pendingRestore = snapshot()
+    changeCountAfterLastWrite = 0  // No write of ours since this snapshot yet.
     return true
+  }
+
+  /// Drops a restore point that is still waiting for its delayed restore when something else has
+  /// written to the pasteboard since our write: restoring it later would overwrite that copy.
+  /// No-op while the holder of the point has not written its result yet.
+  func discardRestorePointIfPasteboardChanged() {
+    guard pendingRestore != nil, changeCountAfterLastWrite != 0,
+      pasteboard.changeCount != changeCountAfterLastWrite
+    else { return }
+    DebugLogger.log("AUTO-PASTE: Dropping clipboard restore point — user copied since the last paste")
+    discardRestorePoint()
   }
 
   /// Records that `changeCount` is the pasteboard state the job's selection copy produced, so the

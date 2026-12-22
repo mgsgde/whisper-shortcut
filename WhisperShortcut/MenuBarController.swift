@@ -1898,12 +1898,31 @@ class MenuBarController: NSObject {
     }
   }
 
+  /// One Paste Last Dictation at a time: a second write during the first one's short pre-⌘V delay
+  /// would make the first take it for a foreign write and drop the restore point.
+  private var isPastingLastDictation = false
+
   @MainActor
   private func pasteNewestDictationAtCursor() async {
+    // Before anything touches the clipboard: a running job holds the restore point, and writing
+    // here would lose what the user had copied before that dictation.
+    guard !isPastingLastDictation,
+      PasteLastDictationPolicy.isAllowed(
+        state: appState, recordingIntentActive: recording != nil,
+        meetingSegmentActive: activeMeetingSegment != nil)
+    else {
+      DebugLogger.log(
+        "TRANSCRIPTION-HISTORY: Paste last dictation ignored, app is busy (state: \(appState))")
+      return
+    }
+    isPastingLastDictation = true
+    defer { isPastingLastDictation = false }
     guard let entry = TranscriptionHistoryStore.shared.dictationEntries.first else {
       DebugLogger.log("TRANSCRIPTION-HISTORY: Paste requested but history is empty")
       return
     }
+    // A restore still pending from the previous paste is reused, unless the user copied since.
+    clipboardManager.discardRestorePointIfPasteboardChanged()
     captureClipboardRestorePointIfEnabled()
     clipboardManager.copyToClipboard(text: entry.text)
     let front = NSWorkspace.shared.frontmostApplication
@@ -1915,7 +1934,8 @@ class MenuBarController: NSObject {
     DebugLogger.log(
       "TRANSCRIPTION-HISTORY: Paste last dictation \(entry.text.count) chars "
         + (outcome == nil ? "left on the clipboard" : "sent ⌘V"))
-    guard case .idle = appState else { return }
+    // Also over the previous result's toast; a recording, meeting or playback keeps the menu bar.
+    guard !appState.isBusy, appState != .speaking else { return }
     if outcome == nil {
       appState = appState.showSuccess(PasteTargetPolicy.copiedHint)
     } else {

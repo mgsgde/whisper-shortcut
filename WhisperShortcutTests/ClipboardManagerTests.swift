@@ -121,6 +121,55 @@ struct ClipboardManagerTests {
     #expect(manager.getClipboardText() == "user copied this")
   }
 
+  @Test("A pending restore point is kept for the next paste while our write is still there")
+  func pendingPointKeptWhileUnchanged() {
+    let pasteboard = NSPasteboard.withUniqueName()
+    let manager = ClipboardManager(pasteboard: pasteboard)
+    pasteboard.clearContents()
+    pasteboard.setString("original", forType: .string)
+    manager.captureRestorePointIfNeeded()
+    manager.copyToClipboard(text: "dictated")
+
+    manager.discardRestorePointIfPasteboardChanged()
+    #expect(!manager.captureRestorePointIfNeeded())
+    manager.copyToClipboard(text: "pasted again")
+    #expect(manager.restorePendingSnapshot())
+    #expect(manager.getClipboardText() == "original")
+  }
+
+  @Test("A pending restore point is dropped when the user copied since our write")
+  func pendingPointDroppedAfterUserCopy() {
+    let pasteboard = NSPasteboard.withUniqueName()
+    let manager = ClipboardManager(pasteboard: pasteboard)
+    pasteboard.clearContents()
+    pasteboard.setString("original", forType: .string)
+    manager.captureRestorePointIfNeeded()
+    manager.copyToClipboard(text: "dictated")
+    pasteboard.clearContents()
+    pasteboard.setString("user copied this", forType: .string)
+
+    manager.discardRestorePointIfPasteboardChanged()
+    #expect(manager.captureRestorePointIfNeeded())
+    manager.copyToClipboard(text: "pasted again")
+    #expect(manager.restorePendingSnapshot())
+    #expect(manager.getClipboardText() == "user copied this")
+  }
+
+  @Test("A point whose holder has not written yet is not dropped")
+  func unwrittenPointKept() {
+    let pasteboard = NSPasteboard.withUniqueName()
+    let manager = ClipboardManager(pasteboard: pasteboard)
+    manager.copyToClipboard(text: "earlier result")
+    pasteboard.clearContents()
+    pasteboard.setString("original", forType: .string)
+    manager.captureRestorePointIfNeeded()
+    pasteboard.clearContents()  // the synthetic ⌘C
+    pasteboard.setString("selected text", forType: .string)
+
+    manager.discardRestorePointIfPasteboardChanged()
+    #expect(!manager.captureRestorePointIfNeeded())
+  }
+
   @Test("Taking the pending restore point returns it once, then nothing")
   func takePendingRestoreReturnsThenNil() {
     let pasteboard = NSPasteboard.withUniqueName()
