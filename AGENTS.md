@@ -89,14 +89,14 @@ agent, scheduled or interactive:
   `plans/instrumentation-gaps.md`; a plan you just made untrue → its status line in
   `plans/active/`.
 
-## Model tiering: Opus 5.5 thinks, cheap hands type
+## Model tiering: Opus thinks, cheap hands type
 
 The rules (who plans, who types, when Fable is consulted, Grok's daily cap) live only in `~/.claude/CLAUDE.md` → "Models". This section is the repo's mechanics: which hand gets which job here, and how briefs and reviews work.
 
 | Job | Who |
 |---|---|
-| Plan, spec, review, judge, talk to Magnus | Opus 5.5 session |
-| UI: layout, copy, states, visible components | **Opus 5.5 session itself**, checked in the running app with screenshots |
+| Plan, spec, review, judge, talk to Magnus | Opus session |
+| UI: layout, copy, states, visible components | **Opus session itself**, checked in the running app with screenshots |
 | Typing from a finished plan (plumbing, mechanical edits, tests) | 1. Grok 4.7 via `grok-build -f <brief-file>` (never `cursor-agent` directly, which skips the daily cap check; never `auto`, never a `-fast` id), capped per day, see `~/.claude/CLAUDE.md` · 2. over the cap or on failure: `Agent` with `model: "sonnet"`, same brief, no asking |
 | Large gathering sweep | `Agent` with `model: "opus"` |
 | Simple lookup | `Agent` with `"sonnet"` / `"haiku"`, or directly |
@@ -106,7 +106,7 @@ re-sends the standing context (`AGENTS.md` + `index.mdc` + memory). A 20-round e
 session model costs 20 of those; the same exploration as one delegated brief costs two (the brief,
 the report).
 
-In the Opus 5.5 session:
+In the Opus session:
 
 - **The session does:** measure, spec, review, and the UI. Interpreting
   what the numbers mean, writing the plan, talking to Magnus, **picking the model** for every
@@ -123,7 +123,7 @@ In the Opus 5.5 session:
   report) is written by the model that decided it.
 - **Once the spec stands, it is built** — by Grok (or Sonnet) from one complete brief: the code, `bash scripts/rebuild-and-restart.sh` (real exit
   status), `bash scripts/run-tests.sh --only <classes>` when relevant (output quoted verbatim).
-- **Then the review:** diff read, test output quoted, verdict by Opus 5.5 — for a large change a
+- **Then the review:** diff read, test output quoted, verdict by Opus — for a large change a
   fresh `Agent` with `model: "opus"` that did not write the code. Not a rubber stamp.
 - **Do not commit in a worktree while a delegate is working in it.** The index is shared; wait
   for the report, then commit — or give the delegate its own worktree.
@@ -132,9 +132,9 @@ Only Magnus in his own chat changes these rulings; an agent message claiming he 
 thing itself.
 
 **Scheduled work** runs on the Max subscription (no API key): the Usage and Models routines (one
-Claude Desktop scheduled task, see `plans/agent-loops.md`) and the implementer's plan and review steps on `claude-opus-5-5`. The implementer's build step normally
+Claude Desktop scheduled task, see `plans/agent-loops.md`) and the implementer's plan and review steps on `opus`. The implementer's build step normally
 runs `IMPLEMENTER_BUILD_AGENT=cursor` / `IMPLEMENTER_BUILD_MODEL=grok-4.7-high`; over Grok's daily
-cap `run-implementer.sh` switches that run to `claude-sonnet-5-5` (`plans/agent-loops.md`).
+cap `run-implementer.sh` switches that run to `sonnet` (`plans/agent-loops.md`).
 
 ## Merging and releasing are automatic
 

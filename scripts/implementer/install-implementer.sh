@@ -25,13 +25,13 @@ IMPLEMENTER_ENABLED=0
 # judges its own work. Do not set BUILD_MODEL=auto — a router makes hit rates
 # across runs uncomparable. Avoid the -fast Grok variants (dearer, not latency-bound).
 IMPLEMENTER_PLAN_AGENT=claude                 # empty = build with no plan (a downgrade, say so)
-IMPLEMENTER_PLAN_MODEL=claude-opus-5-5
-# Grok 4.7 types; over its daily cap run-implementer.sh falls back to Sonnet 5.5 for that run
+IMPLEMENTER_PLAN_MODEL=opus
+# Grok 4.7 types; over its daily cap run-implementer.sh falls back to Sonnet for that run
 # (IMPLEMENTER_BUILD_FALLBACK_MODEL). Magnus 2026-10-11.
 IMPLEMENTER_BUILD_AGENT=cursor                # cursor | claude
 IMPLEMENTER_BUILD_MODEL=grok-4.7-high
 IMPLEMENTER_REVIEW_AGENT=claude               # claude | none — never cursor
-IMPLEMENTER_REVIEW_MODEL=claude-opus-5-5
+IMPLEMENTER_REVIEW_MODEL=opus
 
 IMPLEMENTER_TIMEOUT_SECONDS=7200   # hard cap for ONE build-agent phase
 IMPLEMENTER_PLAN_TIMEOUT_SECONDS=1800

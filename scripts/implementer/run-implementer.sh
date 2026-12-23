@@ -78,11 +78,12 @@ fi
     || die "IMPLEMENTER_ENABLED is not 1 — kill switch engaged (config: ${CONFIG_FILE}; create it with scripts/implementer/install-implementer.sh)"
 
 PLAN_AGENT="${IMPLEMENTER_PLAN_AGENT:-claude}"
-PLAN_MODEL="${IMPLEMENTER_PLAN_MODEL:-claude-opus-5-5}"
+# Aliases, not pinned ids: always the newest Opus/Sonnet (Magnus 2026-12-23).
+PLAN_MODEL="${IMPLEMENTER_PLAN_MODEL:-opus}"
 PLAN_TIMEOUT_SECONDS="${IMPLEMENTER_PLAN_TIMEOUT_SECONDS:-1800}"
 # The review reads one diff and writes one verdict; a call that outlives this is hung.
 REVIEW_TIMEOUT_SECONDS="${IMPLEMENTER_REVIEW_TIMEOUT_SECONDS:-1800}"
-# Grok 4.7 types; over its daily cap the build goes to Sonnet 5.5 at once, never waits
+# Grok 4.7 types; over its daily cap the build goes to Sonnet at once, never waits
 # (Magnus 2026-10-11: „wann immer Grok aufgebraucht ist, einfach Sonnet verwenden").
 BUILD_AGENT="${IMPLEMENTER_BUILD_AGENT:-cursor}"
 BUILD_MODEL="${IMPLEMENTER_BUILD_MODEL:-grok-4.7-high}"
@@ -92,11 +93,11 @@ GROK_CAP_SCRIPT="${IMPLEMENTER_GROK_CAP_SCRIPT:-$HOME/sabaki.dance.v3/scripts/gr
 if [[ "$BUILD_AGENT" == "cursor" && -f "$GROK_CAP_SCRIPT" ]]; then
     if ! bash "$GROK_CAP_SCRIPT" --check >/dev/null 2>&1; then
         BUILD_AGENT=claude
-        BUILD_MODEL="${IMPLEMENTER_BUILD_FALLBACK_MODEL:-claude-sonnet-5-5}"
+        BUILD_MODEL="${IMPLEMENTER_BUILD_FALLBACK_MODEL:-sonnet}"
     fi
 fi
 REVIEW_AGENT="${IMPLEMENTER_REVIEW_AGENT:-claude}"
-REVIEW_MODEL="${IMPLEMENTER_REVIEW_MODEL:-claude-opus-5-5}"
+REVIEW_MODEL="${IMPLEMENTER_REVIEW_MODEL:-opus}"
 TIMEOUT_SECONDS="${IMPLEMENTER_TIMEOUT_SECONDS:-7200}"
 SCOPE="${IMPLEMENTER_SCOPE:-app}"
 PUSH_PR="${IMPLEMENTER_PUSH_PR:-0}"
@@ -920,7 +921,7 @@ printf '| %s | %s | `%s` | %s | build+tests green | OPEN |\n' \
 git -C "$WT_DIR" add "$QUEUE_REL" "$LEDGER_REL"
 git -C "$WT_DIR" commit -q -m "docs(implementer): queue row #${Q_NUM} → ${STATUS_VALUE%% *}, ledger entry
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" || fail_run "bookkeeping commit failed"
+Co-Authored-By: Claude Opus <noreply@anthropic.com>" || fail_run "bookkeeping commit failed"
 [[ "$PUSH_PR" == "1" ]] && { git -C "$WT_DIR" push -q || fail_run "push of the bookkeeping commit failed"; }
 
 # --- Open the merge window ------------------------------------------------------------------
