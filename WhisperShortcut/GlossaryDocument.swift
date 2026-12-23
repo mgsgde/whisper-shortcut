@@ -128,7 +128,70 @@ struct GlossaryDocument: Equatable {
     return ranges
   }
 
+  /// Removes whole entries: a term equal to one of `entries` after folding, never a substring
+  /// and never the spelling inside `(not …)`. An annotated line also goes when the entry is the
+  /// whole line. Lines without a match keep their text. `notFound` lists entries that matched
+  /// nothing, so the caller can refuse instead of removing only part of what was shown.
+  static func removingEntries(
+    _ entries: [String], from text: String
+  ) -> (text: String, notFound: [String]) {
+    let key = { (s: String) in fold(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    let wanted = entries.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+    let targets = Set(wanted.map(key))
+    var found = Set<String>()
+    let kept = text.components(separatedBy: "\n").compactMap { line -> String? in
+      if carriesAnnotation(line), targets.contains(key(line)) {
+        found.insert(key(line))
+        return nil
+      }
+      let result = removingMembers(targets, from: line)
+      found.formUnion(result.matched)
+      return result.line
+    }
+    return (kept.joined(separator: "\n"), wanted.filter { !found.contains(key($0)) })
+  }
+
+  /// One line without the comma-list members whose term folds to one of `targets`; nil when
+  /// none is left. A `Terms:` label and each surviving member's annotation stay. Shared with
+  /// the fast learner.
+  static func removingMembers(
+    _ targets: Set<String>, from line: String
+  ) -> (line: String?, matched: Set<String>) {
+    let label = termsLabel(on: line)
+    let members = listMembers(String(line.dropFirst(label.count)))
+    var matched = Set<String>()
+    let survivors = members.filter { member in
+      let term = fold(strippingAnnotations(from: member).trimmingCharacters(in: .whitespacesAndNewlines))
+      guard targets.contains(term) else { return true }
+      matched.insert(term)
+      return false
+    }
+    if matched.isEmpty { return (line, []) }
+    let rebuilt = survivors
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+      .joined(separator: ", ")
+    return (rebuilt.isEmpty ? nil : label + rebuilt, matched)
+  }
+
   // MARK: - Private
+
+  /// Splits on the commas outside parentheses, so `(not "a", "b")` stays with its term.
+  private static func listMembers(_ body: String) -> [String] {
+    var members = [""]
+    var depth = 0
+    for character in body {
+      if character == "(" { depth += 1 }
+      if character == ")" { depth = max(0, depth - 1) }
+      if character == ",", depth == 0 {
+        members.append("")
+      } else {
+        members[members.count - 1].append(character)
+      }
+    }
+    return members
+  }
 
   /// The one annotation shape. `\s*` before it is only for stripping, so the term does
   /// not keep the space that separated it from the parenthetical.

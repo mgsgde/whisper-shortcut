@@ -14,6 +14,10 @@
 //  ("Woche"/"Wache") are both known and are rejected; a real dictation misspelling is
 //  almost always a non-word ("Görde"). The typed side must NOT be required to be unknown —
 //  names like the user's own surname are often "known" via Contacts integration.
+//  The dictated word must also be unknown in German and English: when the machine wrote a
+//  correct word and the user typed a near-miss of it, the typed one is the typo. Without
+//  both dictionaries that cannot be told, so nothing is learned. For the same reason a
+//  dictated spelling already listed in the glossary is never "corrected".
 //
 
 import AppKit
@@ -59,15 +63,35 @@ final class GlossaryFastLearner {
       guard let self else { return }
       let candidates = self.capitalizedTokens(in: trimmed).prefix(self.maxCandidatesPerMessage)
       guard !candidates.isEmpty else { return }
-      let pairs = self.findMatches(candidates: Array(candidates))
+      let pairs = self.findMatches(
+        candidates: Array(candidates), transcripts: self.recentTranscriptionResults)
       guard !pairs.isEmpty else { return }
       // NSSpellChecker is not thread-safe — filter the (few) matched pairs on main.
       DispatchQueue.main.async {
-        let accepted = pairs.filter { !Self.isKnownWord($0.typed) || !Self.isKnownWord($0.transcript) }
+        let dictionariesAvailable = Self.dictationDictionariesAvailable()
+        let accepted = pairs.filter {
+          Self.acceptsLearnedPair(
+            typed: $0.typed, transcript: $0.transcript,
+            dictionariesAvailable: dictionariesAvailable,
+            isKnownWord: Self.isKnownWord,
+            isKnownWordInDictationLanguages: Self.isKnownWordInDictationLanguages)
+        }
         guard !accepted.isEmpty else { return }
         self.queue.async { self.commit(pairs: accepted) }
       }
     }
+  }
+
+  /// The spell-check guard from the file header. Lookups are passed in so tests need no
+  /// NSSpellChecker.
+  static func acceptsLearnedPair(
+    typed: String, transcript: String, dictionariesAvailable: Bool,
+    isKnownWord: (String) -> Bool,
+    isKnownWordInDictationLanguages: (String) -> Bool
+  ) -> Bool {
+    guard dictionariesAvailable else { return false }
+    guard !isKnownWord(typed) || !isKnownWord(transcript) else { return false }
+    return !isKnownWordInDictationLanguages(transcript)
   }
 
   /// Explicit correction via the chat tool `remember_dictation_term`: appends the term to the
@@ -150,19 +174,7 @@ final class GlossaryFastLearner {
       // regex than the one the prompt parses, so a broken annotation was protected here and
       // ignored everywhere else.
       if GlossaryDocument.carriesAnnotation(line) { return line }
-      // Preserve a leading `Terms:` label so the list keeps its shape when a member is dropped.
-      let label = GlossaryDocument.termsLabel(on: line)
-      let body = String(line.dropFirst(label.count))
-
-      let members = body.components(separatedBy: ",")
-      let survivors = members.filter { fold($0.trimmingCharacters(in: .whitespaces)) != target }
-      if survivors.count == members.count { return line }
-
-      let rebuilt = survivors
-        .map { $0.trimmingCharacters(in: .whitespaces) }
-        .filter { !$0.isEmpty }
-        .joined(separator: ", ")
-      return rebuilt.isEmpty ? nil : label + rebuilt
+      return GlossaryDocument.removingMembers([target], from: line).line
     }
     return kept.joined(separator: "\n")
   }
@@ -178,7 +190,9 @@ final class GlossaryFastLearner {
   }
 
   /// Fuzzy-matches typed candidates against recent transcript words (utility queue).
-  private func findMatches(candidates: [String]) -> [(typed: String, transcript: String)] {
+  func findMatches(
+    candidates: [String], transcripts loadTranscripts: () -> [String]
+  ) -> [(typed: String, transcript: String)] {
     let glossary = store.loadWhisperGlossary()
     // The merge refuses anything past `glossaryCharBudget`. Scanning past that only
     // produces terms commit cannot write.
@@ -188,7 +202,7 @@ final class GlossaryFastLearner {
     }
     let glossaryTokens = Set(tokenize(glossary).map(fold))
 
-    let transcripts = recentTranscriptionResults()
+    let transcripts = loadTranscripts()
     guard !transcripts.isEmpty else { return [] }
     // How many distinct transcripts contain each token, exact spelling.
     var transcriptCounts: [String: Int] = [:]
@@ -220,7 +234,9 @@ final class GlossaryFastLearner {
       // misspellings of what the user typed. Distance 0 after folding = pure
       // case/diacritic correction.
       let variants = properTranscriptTokens.filter { transcript in
+        // A listed spelling is a correct term, so the typed near-miss is the typo.
         guard transcript.original != candidate,
+              !glossaryTokens.contains(transcript.folded),
               transcript.folded.first == foldedCandidate.first
         else { return false }
         // Trust a 2-edit gap only for long words; short words must be a single-edit near-miss,
@@ -257,12 +273,12 @@ final class GlossaryFastLearner {
   }
 
   /// Appends accepted spellings to the glossary (utility queue).
-  /// No `PromptHistorySource` case names this learner. The terms came from typed chat
-  /// text, so the history row stays `.chat`.
-  private func commit(pairs: [(typed: String, transcript: String)]) {
+  /// History rows are marked `.glossaryLearned`, so passive learning can be told apart from
+  /// what the user asked Chat to remember.
+  func commit(pairs: [(typed: String, transcript: String)]) {
     let terms = pairs.map(\.typed)
     guard !terms.isEmpty else { return }
-    let results = store.mergeGlossary(terms, source: .chat)
+    let results = store.mergeGlossary(terms, source: .glossaryLearned)
     let added = results.reduce(0) { count, result in
       switch result {
       case .added, .learned: return count + 1

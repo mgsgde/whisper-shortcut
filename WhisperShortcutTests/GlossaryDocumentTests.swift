@@ -40,6 +40,42 @@ struct GlossaryDocumentTests {
     #expect(GlossaryDocument.termsLabel(on: "  Terms: Pia") == "  Terms: ")
   }
 
+  @Test("Removing one member keeps the rest of the comma line, the label and other lines")
+  func removeMember() {
+    let text = "Terms: Christoph, Kimi, Wianco\n  Zuhause \nHause"
+    let result = GlossaryDocument.removingEntries(["christoph"], from: text)
+    #expect(result.text == "Terms: Kimi, Wianco\n  Zuhause \nHause")
+    #expect(result.notFound.isEmpty)
+  }
+
+  @Test("An entry never matches a substring or the misheard form in an annotation")
+  func removeExactOnly() {
+    let text = "Zuhause\nWianco (not \"Vianco\")"
+    #expect(GlossaryDocument.removingEntries(["Hause"], from: text).notFound == ["Hause"])
+    #expect(GlossaryDocument.removingEntries(["Vianco"], from: text).notFound == ["Vianco"])
+    #expect(GlossaryDocument.removingEntries(["Hause"], from: "Hause, Zuhause").text == "Zuhause")
+  }
+
+  @Test("An annotated line goes by its term or by the whole line")
+  func removeAnnotated() {
+    let line = "Wianco (not \"Vianco\", \"Viancko\")"
+    #expect(GlossaryDocument.removingEntries(["Wianco"], from: "Kimi\n" + line).text == "Kimi")
+    #expect(GlossaryDocument.removingEntries([line], from: "Kimi\n" + line).text == "Kimi")
+    #expect(GlossaryDocument.removingEntries(["A"], from: "A, " + line).text == line)
+  }
+
+  @Test("Several entries go at once, every match of each")
+  func removeSeveral() {
+    let result = GlossaryDocument.removingEntries(["Woche", "Haus"], from: "Woche, Kimi\nHaus\nwoche")
+    #expect(result.text == "Kimi")
+    #expect(result.notFound.isEmpty)
+  }
+
+  @Test("An unknown entry is reported, so the whole call can be refused")
+  func removeUnknown() {
+    #expect(GlossaryDocument.removingEntries(["Kimi", "Nope"], from: "Kimi").notFound == ["Nope"])
+  }
+
   @Test("Fold matches POSIX, including the Turkish I that a Turkish locale would split")
   func foldIsLocaleIndependent() {
     #expect(GlossaryDocument.fold("I") == "i")

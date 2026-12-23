@@ -49,6 +49,48 @@ struct CitationInCodeTests {
     #expect(r.text == "See `[web:2]` now")
   }
 
+  @Test("[cite: …] markers with numbers, dotted numbers and ids are stripped")
+  func citeNumbersAndIds() {
+    let r = InlineCitationExtractor.extract(
+      from: "One [cite: 1, 3] two [cite: 1.1.3] three[cite:some-id] four", knownSources: [])
+    #expect(r.text == "One two three four")
+    #expect(r.sources.isEmpty)
+  }
+
+  @Test("no space is left before the punctuation after a [cite: …] marker")
+  func citeBeforePunctuation() {
+    let r = InlineCitationExtractor.extract(from: "A claim [cite: 2]. More [cite: 3], done", knownSources: [])
+    #expect(r.text == "A claim. More, done")
+  }
+
+  @Test("a [cite: URL] marker becomes a source")
+  func citeURL() {
+    let r = InlineCitationExtractor.extract(
+      from: "A claim [cite: https://example.com/x].", knownSources: [])
+    #expect(r.text == "A claim.")
+    #expect(r.sources.map(\.uri) == ["https://example.com/x"])
+  }
+
+  @Test("[cite: …] in inline code and as a link label stays")
+  func citeLiteral() {
+    for text in ["Gemini writes `[cite: 1]` markers", "See [cite: 1](https://example.com/x)."] {
+      #expect(InlineCitationExtractor.extract(from: text, knownSources: []).text == text)
+    }
+  }
+
+  @Test("a [cite: …] marker cut off by the stream is hidden")
+  func citePartial() {
+    #expect(InlineCitationExtractor.extract(from: "A claim [cite: 1, ", knownSources: []).text == "A claim")
+  }
+
+  @Test("copying a reply drops the markers and leaves code untouched")
+  func copyStrip() {
+    let reply = "A [cite: 1] claim [web:2].\n\n```\nx = [cite: 3] [web:4]\n```\nSee `[web:5]` [cite: https://example.com/x]."
+    #expect(
+      InlineCitationExtractor.strippingMarkers(fromReply: reply)
+        == "A claim.\n\n```\nx = [cite: 3] [web:4]\n```\nSee `[web:5]`.")
+  }
+
   @Test("code span detection")
   func spans() {
     #expect(InlineCitationExtractor.inlineCodeSpans(in: "a `b` c").count == 1)

@@ -35,7 +35,8 @@ class ChatWindowController: NSWindowController {
     static let maxHeight: CGFloat = 1600
 
     static let windowTitle = "WhisperShortcut"
-    static let frameAutosaveName = "ChatWindowV5"
+    // V6: every V5 frame had its size overwritten by the minimum, so none is worth keeping.
+    static let frameAutosaveName = "ChatWindowV6"
   }
 
   init() {
@@ -54,12 +55,20 @@ class ChatWindowController: NSWindowController {
     Self.applyLevelAndCollectionBehavior(to: window)
     window.contentMinSize = NSSize(width: Constants.minWidth, height: Constants.minHeight)
     window.contentMaxSize = NSSize(width: Constants.maxWidth, height: Constants.maxHeight)
-    window.setFrameAutosaveName(Constants.frameAutosaveName)
     window.contentViewController = hostingController
+    // After the content controller: assigning it shrinks the window to the minimum, which
+    // autosave would store over the user's size. Without a stored frame the autosave name waits
+    // for the default frame: this window is created hidden at launch, and setting the name now
+    // would store the minimum and count as the user's frame on the next start.
+    let hasStoredFrame = Self.hasStoredFrame()
+    if hasStoredFrame {
+      window.setFrameUsingName(Constants.frameAutosaveName)
+      window.setFrameAutosaveName(Constants.frameAutosaveName)
+    }
 
     super.init(window: window)
     shouldCascadeWindows = false
-    needsDefaultFrame = !hasStoredFrame()
+    needsDefaultFrame = !hasStoredFrame
     window.delegate = self
     setupCmdArrowScrollMonitor()
     resignActiveObserver = NotificationCenter.default.addObserver(
@@ -84,6 +93,8 @@ class ChatWindowController: NSWindowController {
   func showWindow() {
     if needsDefaultFrame, let window = window, let screen = NSScreen.main {
       applyDefaultFrame(on: screen, window: window)
+      window.setFrameAutosaveName(Constants.frameAutosaveName)
+      window.saveFrame(usingName: Constants.frameAutosaveName)
       needsDefaultFrame = false
     }
     ensureWindowOnCurrentScreen()
@@ -108,7 +119,7 @@ class ChatWindowController: NSWindowController {
     window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .participatesInCycle]
   }
 
-  private func hasStoredFrame() -> Bool {
+  private static func hasStoredFrame() -> Bool {
     UserDefaults.standard.object(forKey: "NSWindow Frame \(Constants.frameAutosaveName)") != nil
   }
 

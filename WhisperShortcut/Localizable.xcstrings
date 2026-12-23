@@ -28854,6 +28854,36 @@
         }
       }
     },
+    "Learned from chat" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Chat gelernt"
+          }
+        }
+      }
+    },
+    "Old full prompt (active now):" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alter kompletter Prompt (jetzt aktiv):"
+          }
+        }
+      }
+    },
+    "Additions (stored, not in effect):" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ergänzungen (gespeichert, ohne Wirkung):"
+          }
+        }
+      }
+    },
     "%@ is already being downloaded. Wait for it to finish, or cancel it, before importing." : {
       "localizations" : {
         "de" : {

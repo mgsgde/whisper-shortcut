@@ -58,6 +58,7 @@ enum ParagraphCitationBuilder {
 /// - Grok's Responses API appends `[[N]](url)` after the claim it supports; occasionally it leaks
 ///   its internal `[web:N]` / `[x:N]` search-result tokens instead.
 /// - OpenAI's web search appends a parenthesized domain link, `([nytimes.com](url?utm_source=openai))`.
+/// - Gemini sometimes writes literal `[cite: …]` markers: numbers, ids, or a URL.
 ///
 /// None of these reads well inline, and a clickable inline link would hit the SwiftUI selection
 /// hang (see `ModelReplyView`). So markers are stripped from the prose and the URLs they carry
@@ -78,9 +79,12 @@ enum InlineCitationExtractor {
   /// `[web:3]`, `[x:12]`, `[post:1]` — Grok's internal search-result tokens.
   private static let tokenMarker = try! NSRegularExpression(
     pattern: #"[ \t]*\[(?:web|x|post|news):\d+\]"#)
+  /// `[cite: 1, 3]`, `[cite: https://…]` — but not the label of a `[cite: …](url)` link.
+  private static let citeMarker = try! NSRegularExpression(
+    pattern: #"[ \t]*\[cite:[ \t]*([^\[\]\n]*)\](?!\()"#)
   /// A marker cut off by the stream (`… [[2]](https://exa`, `… ([nyt`), hidden until it completes.
   private static let partialMarker = try! NSRegularExpression(
-    pattern: #"[ \t]*(?:\[(?:\[\d*\]?\]?(?:\([^()\s]*)?|(?:web|x|post|news)(?::\d*)?)|\(\[[^\]\n]*(?:\]\([^()\s]*)?)$"#)
+    pattern: #"[ \t]*(?:\[(?:\[\d*\]?\]?(?:\([^()\s]*)?|(?:web|x|post|news)(?::\d*)?|cite:[^\[\]\n]*)|\(\[[^\]\n]*(?:\]\([^()\s]*)?)$"#)
 
   /// UTF-16 ranges of closed inline code spans (a backtick run closed by a run of the same
   /// length). An unclosed run is not a span.
@@ -112,6 +116,31 @@ enum InlineCitationExtractor {
     return spans
   }
 
+  /// A whole reply without `[web:N]` and `[cite: …]` markers, for copying. Code fences and
+  /// inline code spans stay as written.
+  static func strippingMarkers(fromReply reply: String) -> String {
+    let ns = reply as NSString
+    let fences = CodeBlockExtractor.scanFences(in: reply).map(\.range)
+    var protected = fences
+    var proseStart = 0
+    for fence in fences + [NSRange(location: ns.length, length: 0)] {
+      let prose = ns.substring(with: NSRange(location: proseStart, length: fence.location - proseStart))
+      protected += inlineCodeSpans(in: prose).map {
+        NSRange(location: $0.location + proseStart, length: $0.length)
+      }
+      proseStart = NSMaxRange(fence)
+    }
+    let whole = NSRange(location: 0, length: ns.length)
+    let removals = (tokenMarker.matches(in: reply, range: whole) + citeMarker.matches(in: reply, range: whole))
+      .map(\.range)
+      .filter { removal in !protected.contains { NSIntersectionRange($0, removal).length > 0 } }
+    let text = NSMutableString(string: reply)
+    for range in removals.sorted(by: { $0.location > $1.location }) {
+      text.deleteCharacters(in: range)
+    }
+    return text as String
+  }
+
   /// The paragraph with every marker removed, plus the cited sources in first-cited order.
   /// A URL that is also in the reply's footer list reuses that entry's title.
   static func extract(
@@ -141,6 +170,13 @@ enum InlineCitationExtractor {
       removals.append(match.range)
     }
     for match in tokenMarker.matches(in: paragraph, range: whole) {
+      removals.append(match.range)
+    }
+    for match in citeMarker.matches(in: paragraph, range: whole) {
+      let content = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespaces)
+      if content.hasPrefix("https://") || content.hasPrefix("http://"), !content.contains(" ") {
+        cited.append((match.range.location, content))
+      }
       removals.append(match.range)
     }
 

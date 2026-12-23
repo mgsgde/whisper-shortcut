@@ -329,6 +329,16 @@ enum ChatToolRegistry {
         }
       }
       updated = text
+    case "remove" where isGlossary:
+      let result = GlossaryDocument.removingEntries(
+        text.components(separatedBy: .newlines), from: current)
+      guard result.notFound.isEmpty else {
+        return .refused([
+          "ok": false, "status": "not_found",
+          "note": "Nothing was removed. No glossary entry equals: \(result.notFound.joined(separator: ", ")). Call action='read' and copy each entry exactly, one per line.",
+        ])
+      }
+      updated = result.text
     case "remove":
       let needle = text.lowercased()
       let kept = current.components(separatedBy: .newlines)
@@ -346,7 +356,8 @@ enum ChatToolRegistry {
     }
 
     let limit = isGlossary ? SystemPromptsStore.glossaryCharBudget : instructionsSectionLimit(for: section)
-    guard updated.count <= limit else {
+    // Removing glossary entries must work on a glossary a hand edit already grew past the budget.
+    guard updated.count <= limit || (isGlossary && action == "remove") else {
       return .refused([
         "error": isGlossary
           ? "That would grow the glossary to \(updated.count) characters (budget \(limit)). Add only the terms the user's recent dictations get wrong most often."
@@ -369,6 +380,7 @@ enum ChatToolRegistry {
     }
     if let legacy = SystemPromptsStore.shared.legacyFullPrompt(for: section) {
       result["legacy_full_prompt"] = legacy
+      result["note"] = legacyStillActiveNote
     }
     let warnings = SystemPromptSectionGuide.warnings(
       for: section, text: current, legacyActive: result["legacy_full_prompt"] != nil)
@@ -379,10 +391,63 @@ enum ChatToolRegistry {
   /// Before/after for the approval card; nil for everything that is not a concrete instructions edit.
   static func approvalPreview(name: String, args: [String: Any]) -> ToolApprovalPreview? {
     guard name == updateInstructionsToolName,
-          case .edit(let section, _, _, let current, let updated) = planInstructionsEdit(args: args)
+          case .edit(let section, _, let action, let current, let updated) = planInstructionsEdit(args: args)
     else { return nil }
+    let texts = instructionsPreviewTexts(
+      action: action, current: current, updated: updated,
+      legacy: SystemPromptsStore.shared.legacyFullPrompt(for: section))
     return ToolApprovalPreview(
-      title: MCPProposalWindows.displayName(section), before: current, after: updated)
+      title: MCPProposalWindows.displayName(section), before: texts.before, after: texts.after)
+  }
+
+  /// A `replace` switches an active legacy prompt off, so "before" is that prompt, not only the
+  /// additions that never took effect.
+  static func instructionsPreviewTexts(
+    action: String, current: String, updated: String, legacy: String?
+  ) -> (before: String, after: String) {
+    guard action == "replace", let legacy else { return (current, updated) }
+    var before = String(localized: "Old full prompt (active now):") + "\n" + legacy
+    if !current.isEmpty {
+      before += "\n\n" + String(localized: "Additions (stored, not in effect):") + "\n" + current
+    }
+    return (before, updated)
+  }
+
+  static let legacyStillActiveNote =
+    "The additions are NOT in effect: the user's old full prompt (legacy_full_prompt) still replaces the built-in instructions and the additions. action='replace' with the complete additions text switches it off."
+
+  /// Writes a planned edit of anything but a glossary append and builds the tool result.
+  static func applyInstructionsEdit(
+    section: SystemPromptSection, sectionKey: String, action: String, current: String,
+    updated: String, store: SystemPromptsStore = .shared
+  ) -> [String: Any] {
+    let legacyWasActive = store.legacyFullPrompt(for: section) != nil
+    let switchesLegacyOff = legacyWasActive && action == "replace"
+    // The store appends the history row (source: chat), so a chat-made change is reviewable
+    // and reversible: without it the app's behavior could drift with no trace of who changed what.
+    let wrote = switchesLegacyOff
+      ? store.replaceLegacyWithAdditions(section, content: updated, source: .chat)
+      : store.updateSection(section, content: updated, source: .chat)
+    guard wrote else {
+      return ["error": "Nothing was changed: the instructions file could not be written."]
+    }
+    DebugLogger.log(
+      "INSTRUCTIONS-EDIT: chat \(action) on \(sectionKey) (\(current.count) → \(updated.count) chars)")
+    var result: [String: Any] = [
+      "ok": true, "status": action, "section": sectionKey,
+      "instructions": updated,
+      "note": "Applied. Tell the user briefly what changed; it is editable in Settings and recorded in the prompt history.",
+    ]
+    let legacyActive = store.legacyFullPrompt(for: section) != nil
+    if switchesLegacyOff {
+      result["note"] = "Applied, and the old full prompt is switched off: the built-in instructions plus these additions are in effect. The old text is kept in the instructions history. Tell the user briefly what changed."
+    } else if legacyActive {
+      result["note"] = "Saved. " + legacyStillActiveNote + " Tell the user that."
+    }
+    let warnings = SystemPromptSectionGuide.warnings(
+      for: section, text: updated, legacyActive: legacyActive)
+    if !warnings.isEmpty { result["warnings"] = warnings }
+    return result
   }
 
   /// Base function declarations (always available).
@@ -586,7 +651,7 @@ enum ChatToolRegistry {
   private static let instructionsToolDescription: String =
         "Reads and edits WhisperShortcut's own instructions, so the user can tune how the app behaves by asking instead of editing Settings. Sections: 'dictation' (additional instructions only, on top of a fixed built-in prompt that cannot be changed: context, vocabulary, style for how speech becomes text; never restate the task or write a whole prompt), 'whisper_glossary' (names and terms the recognizer should spell right, one per line, optionally Term (not \"wrong\", \"wrong2\")), 'dictate_prompt' (additional instructions only, on top of a fixed built-in prompt that cannot be changed: context, vocabulary, style for rewriting selected text; never restate the task or write a whole prompt), 'chat' (your own system prompt in this chat). Call it when the user states a lasting preference about how a mode should behave, or asks you to fix a recurring mistake. "
         + InteractionLogTool.tuningRules
-        + " To find the mistake, call read_recent_interactions (when available); before adding a term or rule, call read_config_history so a term the user removed on purpose is not re-added. ALWAYS call action='read' on the section first and check whether an existing rule already covers or contradicts the request: then 'replace' or 'remove' that rule rather than appending a second, conflicting one. A read includes the section's purpose and any warnings, and the legacy full prompt when one replaces the built-in; heed the warnings before adding a rule. Use 'append' for one genuinely new rule or glossary term. 'remove' on whisper_glossary only when the user asked to drop that entry. Every change is shown to the user for approval. For a single dictation term, remember_dictation_term also works; for facts about the user use remember_about_user."
+        + " To find the mistake, call read_recent_interactions (when available); before adding a term or rule, call read_config_history so a term the user removed on purpose is not re-added. ALWAYS call action='read' on the section first and check whether an existing rule already covers or contradicts the request: then 'replace' or 'remove' that rule rather than appending a second, conflicting one. A read includes the section's purpose and any warnings, and the legacy full prompt when one replaces the built-in; heed the warnings before adding a rule. Use 'append' for one genuinely new rule or glossary term. 'remove' on whisper_glossary takes whole entries, one per line in `text`. Never delete glossary entries the user did not ask to delete, except through the approval card for wrong entries in a GENERAL REVIEW. Every change is shown to the user for approval. For a single dictation term, remember_dictation_term also works; for facts about the user use remember_about_user."
 
   /// Read-only history of changes to the instructions and glossary. Declared with the instructions
   /// tool (it does not depend on "Save usage data": it is the app's own configuration, not usage).
@@ -608,12 +673,12 @@ enum ChatToolRegistry {
             "type": "string",
             "enum": ["read", "append", "replace", "remove"],
             "description":
-              "'read' returns the current text (do this first). 'append' adds one rule, or one glossary line (never removes anything). 'replace' overwrites the whole section: keep every existing rule and glossary entry the user did not ask to change; a whisper_glossary replace that drops an entry is refused. 'remove' deletes every line containing the given text.",
+              "'read' returns the current text (do this first). 'append' adds one rule, or one glossary line (never removes anything). 'replace' overwrites the whole section: keep every existing rule and glossary entry the user did not ask to change; a whisper_glossary replace that drops an entry is refused. On 'dictation' and 'dictate_prompt' it also switches off an old full prompt, so `text` must hold everything to keep. 'remove' deletes every line containing the given text; on whisper_glossary it deletes only the entries equal to the lines of `text` (one entry per line, never a part of a word), and nothing if one of them is not found. Never delete glossary entries the user did not ask to delete, except through the approval card for wrong entries in a GENERAL REVIEW.",
           ],
           "text": [
             "type": "string",
             "description":
-              "For 'append': the new rule as one short imperative sentence, or for whisper_glossary one term line. For 'replace': the complete new section text. For 'remove': text identifying the line(s) to delete. Omit for 'read'.",
+              "For 'append': the new rule as one short imperative sentence, or for whisper_glossary one term line. For 'replace': the complete new section text. For 'remove': text identifying the line(s) to delete, or for whisper_glossary the exact entries, one per line. Omit for 'read'.",
           ],
         ] as [String: Any],
         "required": ["section", "action"],
@@ -1796,21 +1861,9 @@ enum ChatToolRegistry {
           if !warnings.isEmpty { result["warnings"] = warnings }
           return result
         }
-        // The store appends the history row (source: chat), so a chat-made change is reviewable
-        // and reversible: without it the app's behavior could drift with no trace of who changed what.
-        SystemPromptsStore.shared.updateSection(section, content: updated, source: .chat)
-        DebugLogger.log(
-          "INSTRUCTIONS-EDIT: chat \(action) on \(sectionKey) (\(current.count) → \(updated.count) chars)")
-        var result: [String: Any] = [
-          "ok": true, "status": action, "section": sectionKey,
-          "instructions": updated,
-          "note": "Applied. Tell the user briefly what changed; it is editable in Settings and recorded in the prompt history.",
-        ]
-        let legacyActive = SystemPromptsStore.shared.legacyFullPrompt(for: section) != nil
-        let warnings = SystemPromptSectionGuide.warnings(
-          for: section, text: updated, legacyActive: legacyActive)
-        if !warnings.isEmpty { result["warnings"] = warnings }
-        return result
+        return applyInstructionsEdit(
+          section: section, sectionKey: sectionKey, action: action, current: current,
+          updated: updated)
       }
 
     case AppSettingsChatTool.name:

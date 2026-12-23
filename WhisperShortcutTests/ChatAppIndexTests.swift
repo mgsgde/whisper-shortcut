@@ -33,6 +33,7 @@ final class ChatAppIndexTests: XCTestCase {
     let first = ChatAppIndex.head(features: features, catalog: items)
     let second = ChatAppIndex.head(features: features, catalog: items)
     XCTAssertEqual(first, second)
+    XCTAssertTrue(first.contains("You cannot see the app's code"), first)
     XCTAssertTrue(first.contains("dictation.field_hint"), first)
     XCTAssertTrue(first.contains(SettingTexts.fieldHint.englishCaption), first)
     XCTAssertTrue(SettingTexts.fieldHint.inIndex)

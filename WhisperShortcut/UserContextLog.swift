@@ -26,6 +26,8 @@ enum PromptHistorySource: String, CaseIterable {
   case glossaryShortcut
   /// A curated specialist-term starter list appended from Settings → Dictate.
   case glossaryStarterList = "glossary-starter-list"
+  /// Passive learning from text typed in the chat composer (`GlossaryFastLearner`).
+  case glossaryLearned = "glossary-learned"
   /// One-time move of a legacy full prompt into the additions sections.
   case migration
   /// Settings → Data & Reset → Import settings.
@@ -41,6 +43,7 @@ enum PromptHistorySource: String, CaseIterable {
     case .settings: return String(localized: "Settings")
     case .glossaryShortcut: return String(localized: "Glossary shortcut")
     case .glossaryStarterList: return String(localized: "Glossary Starter List")
+    case .glossaryLearned: return String(localized: "Learned from chat")
     case .migration: return "Migration"
     case .settingsImport: return "Import settings"
     }

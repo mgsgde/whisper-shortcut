@@ -23,7 +23,7 @@ enum ChatAppIndex {
   /// Stable part, goes right after the chat system prompt.
   static func head(features: [String], catalog: [MCPSetting]) -> String {
     var lines = [
-      "ABOUT THIS APP — you are the Chat inside WhisperShortcut, a macOS menu bar app. Below is the index of its features and settings. Answer app questions from it; for details or step-by-step help call read_whisper_shortcut_doc; to read or change a setting use app_settings. The Settings UI may be in German; match the user's language.",
+      "ABOUT THIS APP — you are the Chat inside WhisperShortcut, a macOS menu bar app. Below is the index of its features and settings. Answer app questions from it; for details or step-by-step help call read_whisper_shortcut_doc; to read or change a setting use app_settings. The Settings UI may be in German; match the user's language. You cannot see the app's code. State a default, a number or a reason for the app's behaviour only if this index, a doc or a tool result says it. Otherwise say in one sentence that you don't know, and offer `/feedback` when it looks like a bug. Never say you looked in the code, and never guess a value.",
       "Features:",
     ]
     lines.append(contentsOf: features.map { "- \($0)" })

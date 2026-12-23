@@ -187,6 +187,99 @@ struct FixedPromptCoreTests {
     #expect(rows.contains { $0.source == PromptHistorySource.settings.rawValue })
   }
 
+  private func legacyStore(_ dir: URL, additions: String) throws -> SystemPromptsStore {
+    let store = SystemPromptsStore(contextDirectoryURL: dir)
+    try Self.promptsFile(legacy: "My own old full prompt.", additions: additions)
+      .write(to: store.systemPromptsFileURL, atomically: true, encoding: .utf8)
+    return store
+  }
+
+  private static func promptsFile(legacy: String, additions: String) -> String {
+    SystemPromptSection.allCases.map { section -> String in
+      let body: String
+      switch section {
+      case .dictation: body = legacy
+      case .dictationAdditions: body = additions
+      default: body = "Own text of \(section.rawValue)."
+      }
+      return section.fileHeader + "\n\n" + body
+    }.joined(separator: "\n\n")
+  }
+
+  @Test(
+    "Replace with an active legacy prompt switches it off, also when the additions do not change",
+    arguments: ["", "The speaker is a physiotherapist."])
+  func replaceSwitchesLegacyOff(stored: String) throws {
+    let dir = try makeDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = try legacyStore(dir, additions: stored)
+    let text = "The speaker is a physiotherapist."
+    #expect(store.legacyFullPrompt(for: .dictationAdditions) != nil)
+
+    let result = ChatToolRegistry.applyInstructionsEdit(
+      section: .dictationAdditions, sectionKey: "dictation", action: "replace",
+      current: stored, updated: text, store: store)
+
+    #expect(result["ok"] as? Bool == true)
+    #expect(store.legacyFullPrompt(for: .dictationAdditions) == nil)
+    let file = try String(contentsOf: store.systemPromptsFileURL, encoding: .utf8)
+    #expect(file == Self.promptsFile(legacy: "", additions: text))
+    let rows = UserContextLog.decodeLines([store.historyFileURL], as: UnifiedSystemPromptHistoryEntry.self)
+    #expect(rows.contains {
+      $0.section == SystemPromptSection.dictation.rawValue && $0.content == "My own old full prompt."
+    })
+  }
+
+  @Test("Append with an active legacy prompt keeps it and says the additions are not in effect")
+  func appendKeepsLegacy() throws {
+    let dir = try makeDir()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = try legacyStore(dir, additions: "")
+    let result = ChatToolRegistry.applyInstructionsEdit(
+      section: .dictationAdditions, sectionKey: "dictation", action: "append",
+      current: "", updated: "New rule.", store: store)
+    #expect((result["note"] as? String)?.contains("NOT in effect") == true)
+    #expect(store.legacyFullPrompt(for: .dictationAdditions) == "My own old full prompt.")
+    #expect(store.loadDictationAdditions() == "New rule.")
+  }
+
+  @Test("Replace without a legacy prompt is an ordinary write, and a failed write is an error")
+  func replaceWithoutLegacyAndFailure() throws {
+    let dir = try makeDir()
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
+      try? FileManager.default.removeItem(at: dir)
+    }
+    let store = SystemPromptsStore(contextDirectoryURL: dir)
+    try Self.promptsFile(legacy: "", additions: "Old rule.")
+      .write(to: store.systemPromptsFileURL, atomically: true, encoding: .utf8)
+    func replace(_ text: String) -> [String: Any] {
+      ChatToolRegistry.applyInstructionsEdit(
+        section: .dictationAdditions, sectionKey: "dictation", action: "replace",
+        current: "Old rule.", updated: text, store: store)
+    }
+    #expect(replace("New rule.")["ok"] as? Bool == true)
+    let file = try String(contentsOf: store.systemPromptsFileURL, encoding: .utf8)
+    #expect(file == Self.promptsFile(legacy: "", additions: "New rule."))
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+    let failed = replace("Another rule.")
+    #expect(failed["ok"] == nil)
+    #expect(failed["error"] != nil)
+  }
+
+  @Test("The approval card shows the legacy prompt as what a replace takes out of effect")
+  func replacePreview() {
+    let texts = ChatToolRegistry.instructionsPreviewTexts(
+      action: "replace", current: "Stored addition.", updated: "Stored addition.", legacy: "Old prompt.")
+    #expect(texts.before.contains("Old prompt."))
+    #expect(texts.before.contains("Stored addition."))
+    #expect(texts.after == "Stored addition.")
+    let append = ChatToolRegistry.instructionsPreviewTexts(
+      action: "append", current: "a", updated: "a\nb", legacy: "Old prompt.")
+    #expect(append.before == "a")
+  }
+
   @Test("Cases 1 and 2 decline pending proposals that still target the legacy section")
   func migrationDeclinesLegacyProposals() throws {
     let env = MCPTestEnv()
