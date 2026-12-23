@@ -1,20 +1,23 @@
-## Einstellungen exportieren und importieren
-- Sie können Ihre Einstellungen, Prompts, Befehle und Ihr Glossar jetzt in eine Datei exportieren und wieder importieren, zum Beispiel auf einem anderen Mac. Sie finden die Funktion in den Einstellungen unter „Daten & Zurücksetzen".
-- Vor dem Import zeigt Ihnen eine Vorschau, was sich ändern wird. Der Schalter für den Schreibstil wird nicht mit übertragen.
+## Glossar im Chat prüfen lassen
+- Wenn Sie den Chat um eine allgemeine Überprüfung bitten, sucht er jetzt auch nach falschen Einträgen in Ihrem Glossar und schlägt vor, sie zu entfernen. Den Vorschlag sehen Sie vorher in einer Bestätigungskarte.
+- Beim Entfernen löscht der Chat nur ganze, exakt passende Glossareinträge. Wird einer davon nicht gefunden, wird nichts entfernt.
 
-## Sichereres Diktieren
-- Schlägt ein Diktat fehl oder kann nur teilweise transkribiert werden, bleibt die Aufnahme jetzt erhalten. Mit „Abgebrochene Aufnahme transkribieren" in der Menüleiste können Sie es erneut versuchen.
-- Fehlt ein Teil des Textes, erhalten Sie trotzdem den Rest, zusammen mit dem Hinweis, ihn zu prüfen.
-- Ein zweites fehlgeschlagenes oder abgebrochenes Diktat löscht nicht mehr die Aufnahme zu einem noch geöffneten Fenster mit „Erneut versuchen".
-- Ein Doppelklick auf „Erneut versuchen" startet nur noch einen neuen Versuch.
-- Übrig gebliebene Diktataufnahmen werden jetzt beim Starten und Beenden der App entfernt.
+## Besseres automatisches Lernen für das Glossar
+- Die App lernt keine Glossarwörter mehr aus dem Text, den Sie für Dictate Prompt markiert haben.
+- Eine getippte Korrektur wird nicht mehr übernommen, wenn das diktierte Wort ein bekanntes deutsches oder englisches Wort ist oder bereits in Ihrem Glossar steht.
+
+## Anweisungen über den Chat ändern
+- Falls Sie für das Diktat oder Dictate Prompt noch einen älteren vollständigen Prompt verwenden, wirkt es sich jetzt tatsächlich aus, wenn Sie den Chat Ihre Anweisungen ersetzen lassen. Die Bestätigungskarte zeigt den alten Prompt, und er bleibt im Verlauf Ihrer Anweisungen erhalten.
+- Wenn Sie den Chat diese Anweisungen ergänzen, kürzen oder vorlesen lassen, weist er Sie jetzt darauf hin, falls sie wegen des alten Prompts nicht wirksam sind.
+- Kann eine Änderung nicht gespeichert werden, meldet der Chat jetzt einen Fehler.
 
 ## Weitere Fehlerbehebungen
-- Störende Auslassungspunkte („..."), die mitten in längeren Diktaten auftauchen konnten, werden jetzt entfernt.
-- Wenn Sie das letzte Diktat erneut einfügen, während eine andere Aufgabe läuft, wird die spätere Wiederherstellung Ihrer Zwischenablage nicht mehr gestört.
-- Beim Umbenennen von Sprechern sowie beim Verwerfen oder Fortsetzen eines Meetings hängt die App nicht mehr, während die Sprecherzuordnung verarbeitet wird.
+- Das Chatfenster behält jetzt die von Ihnen eingestellte Größe und öffnet sich beim ersten Mal in der vorgesehenen Standardgröße.
+- Quellenmarkierungen wie "[cite: ...]" erscheinen nicht mehr in Antworten von Gemini. Enthaltene Weblinks werden stattdessen als Quellen angezeigt.
+- Beim Kopieren einer Antwort oder eines ganzen Chats werden Quellenmarkierungen nicht mehr mitkopiert. Code bleibt unverändert.
+- Der Chat ist jetzt angewiesen, über die interne Funktionsweise der App nicht zu spekulieren, da er den Code nicht sehen kann.
 
 ## Installation
-Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner „Programme".
+Laden Sie das DMG von der [Release-Seite](https://github.com/mgsgde/whisper-shortcut/releases), öffnen Sie es und ziehen Sie WhisperShortcut in den Ordner "Programme".
 
-**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.24...v9.25
+**Alle Änderungen:** https://github.com/mgsgde/whisper-shortcut/compare/v9.25...v9.26
