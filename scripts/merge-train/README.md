@@ -55,24 +55,27 @@ Three days or older: one line on the list (log and `stale-last-list.txt` in the 
 draft, merge conflict, red CI, CI running or not started, external author without `merge-train`,
 an `implementer/` branch, or green and waiting for the train.
 
-Fourteen days or older: the PR is closed and the branch is kept. Those lines sit in their own
-block at the top of the list. Empty list when nothing is three days old and the model audit has
+PRs from outside contributors (anyone but the repo owner and Dependabot) are mailed every Monday
+while they are open, whatever their age and drafts included. The
+train does not touch them without the `merge-train` label, so this mail is the only signal that
+somebody sent one.
+
+Nothing is closed automatically (the 14-day auto-close was removed on 2026-12-26). Empty list when nothing is three days old and the model audit has
 run within the last 40 days. If `${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run`
 is missing or older than that, the list also carries one line
 (`Modell-Audit seit N Tagen nicht gelaufen … Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh`),
-and that line alone triggers the only mail this job still sends (needs-fix). `--dry-run` prints the line. That mail goes to
+and that line triggers its own mail (needs-fix). `--dry-run` prints the line. Both mails go to
 `$AUDIT_MAIL_TO` (default `mail@magnus-goedde.de`; `~/.config/whispershortcut-implementer/env`
 is read when it exists) and a notification fires with the same subject.
 
 ```bash
-bash scripts/merge-train/stale-prs.sh --dry-run   # print the list; close nothing, send nothing
+bash scripts/merge-train/stale-prs.sh --dry-run   # print the list, send nothing
 ```
 
 ## What it never does
 
 Tag, release, submit to the App Store, touch the parent repo's submodule pointer, or touch any
-local checkout. Releases are cut by `scripts/release-nightly-job.sh`. Closing a stale PR does not
-delete its branch.
+local checkout. Releases are cut by `scripts/release-nightly-job.sh`. It never closes a PR.
 
 ## Failure handling
 
@@ -92,7 +95,7 @@ touch ~/.local/state/whispershortcut-merge-train/PAUSED   # pause the train; the
 
 State dir (`$MERGE_TRAIN_STATE`, default `~/.local/state/whispershortcut-merge-train`):
 `launchd.log`, `runs.tsv` (time, action, PR, detail; one row per train run), `stale-launchd.log`,
-`stale-runs.tsv` (time, listed, closed; listed includes the closed ones) and the run lock.
+`stale-runs.tsv` (time, listed, closed; closed is always 0 since 2026-12-26) and the run lock.
 
 ## Runner outages
 

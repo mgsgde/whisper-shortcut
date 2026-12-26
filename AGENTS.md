@@ -175,8 +175,8 @@ owner once CI is green, with no label needed. A PR that waits on a manual test o
 the label `needs-device-test`; one that needs Magnus's word first (a user-visible behaviour
 change he has not seen, a changed default) gets `hold` with his open question in the body; one
 that must not merge for another reason gets `hold` or stays a draft. Say which in the PR body. Every Monday `scripts/merge-train/stale-prs.sh` logs every PR open longer
-than 3 days with its reason (no mail since 2026-12-01) and closes those open 14 days (branch kept), so a PR nobody is
-finishing does not sit for weeks. Do not stack PRs on unmerged branches: the base merges, the
+than 3 days with its reason and mails the ones from outside contributors. It closes nothing: a PR you
+abandon stays open until somebody closes it, so close your own when it is superseded. Do not stack PRs on unmerged branches: the base merges, the
 stack does not follow.
 
 **Worktrees:** `bash scripts/worktree-prune.sh` lists worktrees that are clean and whose branch is

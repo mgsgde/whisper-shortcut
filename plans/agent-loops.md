@@ -216,7 +216,8 @@ merges every open, non-draft PR by the repo owner or Dependabot once CI is green
 `implementer/` PRs need an explicit `merge-train` label). `stale-prs.sh` logs a list of PRs open
 longer than 3 days every Monday (state dir `stale-last-list.txt`, no mail since 2026-12-01; only an
 overdue model audit or usage review, 40 days, still mails as needs-fix),
-and closes those open 14 days, branch kept. It never tags, releases or touches the submodule pointer. See
+and mails PRs from outside contributors every Monday while they are open (needs-decision). It closes
+nothing (14-day auto-close removed 2026-12-26, owner decision). It never tags, releases or touches the submodule pointer. See
 `scripts/merge-train/README.md`.
 
 **The rules that keep it honest** — all mirrored from Sabaki, all enforced in the script:

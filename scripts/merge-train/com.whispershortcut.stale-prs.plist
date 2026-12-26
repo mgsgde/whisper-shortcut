@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Stale PRs: Mondays at 08:30, mail every open PR against main that is older than 3 days
-  and close those open 14 days (branch kept). See scripts/merge-train/README.md.
+  Stale PRs: Mondays at 08:30, log every open PR against main that is older than 3 days and
+  mail the ones from outside contributors. Closes nothing. See scripts/merge-train/README.md.
 
   Install / remove (after this is on main — see the bootstrap note below):
       bash scripts/merge-train/install.sh
