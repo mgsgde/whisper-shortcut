@@ -4,7 +4,11 @@
 # Every open PR against main (drafts included) is classified by why it is still open.
 # Age is whole days since createdAt. At 3 days it goes on the list (log + state dir
 # stale-last-list.txt, no mail since 2026-12-01); at 14 days it is closed and the branch is
-# kept. Only an overdue model audit or usage review (40 days without a run) still mails, as
+# kept.
+#
+# PRs from outside contributors (anyone but the repo owner and Dependabot) are the exception: they
+# are never closed here, and every open one is mailed each Monday whatever its age, drafts
+# included. Nothing else tells the owner that somebody sent one. An overdue model audit or usage review (40 days without a run) mails too, as
 # needs-fix. Stamps: ${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run and
 # ${USAGE_REVIEW_STATE:-~/.local/state/whispershortcut-usage-review}/last-run.
 # See scripts/merge-train/README.md.
@@ -214,25 +218,39 @@ def reason_for(pr, names):
     return "grün, wartet auf den Merge-Train"
 
 
-def classify(src, dest):
+def pr_line(it):
+    return f"#{it['number']} ({it['age']} T) {it['title']} — {it['reason']} — {it['url']}"
+
+
+def classify(src, dest, external_path):
+    """Writes the list of old PRs to `dest` and the mail lines for outside PRs to `external_path`."""
     with open(src, encoding="utf-8") as f:
         prs = json.load(f)
     now = datetime.now(timezone.utc)
+    external = []
     items = []
     for pr in prs:
         created = datetime.fromisoformat(pr["createdAt"].replace("Z", "+00:00"))
         age = (now - created).days
-        if age < 3:
+        outside = not trusted(pr.get("author"))
+        if age < 3 and not outside:
             continue
         names = {l.get("name", "") for l in (pr.get("labels") or [])}
-        items.append({
+        item = {
             "number": pr["number"],
             "age": age,
             "title": " ".join((pr.get("title") or "").split()),
             "reason": " ".join(reason_for(pr, names).splitlines()),
-            "close": age >= 14,
+            "close": age >= 14 and not outside,
             "url": f"https://github.com/{REPO}/pull/{pr['number']}",
-        })
+        }
+        if outside:
+            external.append((item, (pr.get("author") or {}).get("login") or "?"))
+        if age >= 3:
+            items.append(item)
+    external.sort(key=lambda e: (-e[0]["age"], e[0]["number"]))
+    with open(external_path, "w", encoding="utf-8") as f:
+        f.writelines(f"{pr_line(it)} — von {login}\n" for it, login in external)
     with open(dest, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False)
 
@@ -260,16 +278,13 @@ def render(src, closed_path, body_path):
     rest = sorted((it for it in items if it["number"] not in closed_ids),
                   key=lambda it: (-it["age"], it["number"]))
 
-    def line(it):
-        return f"#{it['number']} ({it['age']} T) {it['title']} — {it['reason']} — {it['url']}"
-
     parts = []
     if closed:
         parts.append("Automatisch geschlossen (14 Tage):")
-        parts.extend(line(it) for it in closed)
+        parts.extend(pr_line(it) for it in closed)
         parts.append("")
     if rest:
-        parts.extend(line(it) for it in rest)
+        parts.extend(pr_line(it) for it in rest)
         parts.append("")
     parts.append(FOOTER)
     with open(body_path, "w", encoding="utf-8") as f:
@@ -279,7 +294,7 @@ def render(src, closed_path, body_path):
 
 mode = sys.argv[1]
 if mode == "classify":
-    classify(sys.argv[2], sys.argv[3])
+    classify(sys.argv[2], sys.argv[3], sys.argv[4])
 elif mode == "close-list":
     close_list(sys.argv[2])
 elif mode == "render":
@@ -288,14 +303,17 @@ else:
     sys.exit(f"unknown mode {mode}")
 PY
 
-if ! python3 "$tmp/sweep.py" classify "$tmp/prs.json" "$tmp/items.json"; then
+if ! python3 "$tmp/sweep.py" classify "$tmp/prs.json" "$tmp/items.json" "$tmp/external.txt"; then
     warn "could not classify PRs — skipping."
     bail
 fi
 
 n_items="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1], encoding="utf-8"))))' "$tmp/items.json")" \
     || { warn "could not read the classified list — skipping."; bail; }
-if [[ "$n_items" == "0" && -z "$AUDIT_LINE" ]]; then
+N_EXTERNAL="$(grep -c . "$tmp/external.txt")" || N_EXTERNAL=0
+EXTERNAL_SUBJECT="${N_EXTERNAL} offene PRs von anderen"
+[[ "$N_EXTERNAL" == "1" ]] && EXTERNAL_SUBJECT="1 offener PR von anderen"
+if [[ "$n_items" == "0" && "$N_EXTERNAL" == "0" && -z "$AUDIT_LINE" ]]; then
     record 0 0
     log "no open PR older than 3 days."
     exit 0
@@ -303,9 +321,9 @@ fi
 
 if [[ "$n_items" == "0" ]]; then
     record 0 0
-    log "no open PR older than 3 days; ${OVERDUE_LABELS} overdue."
-    subject="${OVERDUE_LABELS} überfällig"
-    printf '%s\n' "$AUDIT_LINE" >"$tmp/body.txt"
+    log "no open PR older than 3 days."
+    subject="Offene PRs: keiner älter als 3 Tage"
+    printf '%s\n' "${AUDIT_LINE:-Keine alten PRs.}" >"$tmp/body.txt"
 else
     : >"$tmp/closed.txt"
     while IFS=$'\x1f' read -r num age reason; do
@@ -345,12 +363,17 @@ fi
 if [[ "$DRY" == "1" ]]; then
     printf 'Subject: %s\n\n' "$subject"
     cat "$tmp/body.txt"
+    if [[ "$N_EXTERNAL" != "0" ]]; then
+        printf '\nMail: %s\n\n' "$EXTERNAL_SUBJECT"
+        cat "$tmp/external.txt"
+    fi
     exit 0
 fi
 
-# The list is never mailed (owner decision 2026-12-01): it goes to the log and to the state dir.
-# An overdue loop (model audit, usage review; verdict needs-fix, nothing else signals it) always
-# mails, also when PRs are listed; the mail carries only the overdue line, not the PR list.
+# The list itself is never mailed (owner decision 2026-12-01): it goes to the log and to the state
+# dir. Two things mail, each on its own: open PRs from outside contributors (needs-decision, owner
+# decision 2026-12-26) and an overdue loop (model audit, usage review; needs-fix). Nothing else
+# signals either.
 mkdir -p "$STATE"
 kept="${STATE}/stale-last-list.txt"
 { printf 'Subject: %s\n\n' "$subject"; cat "$tmp/body.txt"; } >"$kept" 2>/dev/null || true
@@ -361,20 +384,37 @@ if [[ "$n_items" != "0" ]]; then
     record "$LISTED" "$CLOSED"
 fi
 
+MAIL_TO=""
+send_mail() {  # subject body-file verdict-args…
+    local subject="$1" body="$2"
+    shift 2
+    if [[ -z "$MAIL_TO" ]]; then
+        CONFIG_FILE="${HOME}/.config/whispershortcut-implementer/env"
+        if [[ -f "$CONFIG_FILE" ]]; then
+            set -a
+            # shellcheck disable=SC1090
+            source "$CONFIG_FILE" || warn "could not read ${CONFIG_FILE}"
+            set +a
+        fi
+        MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
+    fi
+    python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "$subject" \
+        --body-file "$body" "$@" || warn "could not send mail — see ${kept}"
+}
+
+if [[ "$N_EXTERNAL" != "0" ]]; then
+    log "$EXTERNAL_SUBJECT"
+    cat "$tmp/external.txt"
+    send_mail "$EXTERNAL_SUBJECT" "$tmp/external.txt" \
+        --verdict needs-decision --verdict-count "$N_EXTERNAL" \
+        --verdict-detail "Reviewen, mergen oder schließen. Der Merge-Train nimmt sie nur mit dem Label ${LABEL} und nie als Entwurf."
+    notify "PRs von anderen" "$EXTERNAL_SUBJECT"
+fi
+
 if [[ -n "$AUDIT_LINE" ]]; then
-    CONFIG_FILE="${HOME}/.config/whispershortcut-implementer/env"
-    if [[ -f "$CONFIG_FILE" ]]; then
-        set -a
-        # shellcheck disable=SC1090
-        source "$CONFIG_FILE" || warn "could not read ${CONFIG_FILE}"
-        set +a
-    fi
-    MAIL_TO="${AUDIT_MAIL_TO:-mail@magnus-goedde.de}"
     printf '%s\n' "$AUDIT_LINE" >"$tmp/overdue.txt"
-    if ! python3 "${REPO_ROOT}/scripts/send-report-mail.py" --to "$MAIL_TO" --subject "${OVERDUE_LABELS} überfällig" --body-file "$tmp/overdue.txt" \
-        --verdict needs-fix --verdict-detail "Überfällig: ${OVERDUE_LABELS}. Nachholen wie in der Mail; nichts startet es von allein."; then
-        warn "could not send mail — see ${kept}"
-    fi
+    send_mail "${OVERDUE_LABELS} überfällig" "$tmp/overdue.txt" \
+        --verdict needs-fix --verdict-detail "Überfällig: ${OVERDUE_LABELS}. Nachholen wie in der Mail; nichts startet es von allein."
     notify "Überfällige Loops" "${OVERDUE_LABELS} überfällig"
 fi
 exit 0

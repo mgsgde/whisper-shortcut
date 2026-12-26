@@ -55,12 +55,17 @@ Three days or older: one line on the list (log and `stale-last-list.txt` in the 
 draft, merge conflict, red CI, CI running or not started, external author without `merge-train`,
 an `implementer/` branch, or green and waiting for the train.
 
-Fourteen days or older: the PR is closed and the branch is kept. Those lines sit in their own
+PRs from outside contributors (anyone but the repo owner and Dependabot) are mailed every Monday
+while they are open, whatever their age and drafts included, and are never closed by this job. The
+train does not touch them without the `merge-train` label, so this mail is the only signal that
+somebody sent one.
+
+Fourteen days or older, from the owner or Dependabot: the PR is closed and the branch is kept. Those lines sit in their own
 block at the top of the list. Empty list when nothing is three days old and the model audit has
 run within the last 40 days. If `${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run`
 is missing or older than that, the list also carries one line
 (`Modell-Audit seit N Tagen nicht gelaufen … Nachholen: cd whisper-shortcut && bash scripts/model-audit-job.sh`),
-and that line alone triggers the only mail this job still sends (needs-fix). `--dry-run` prints the line. That mail goes to
+and that line triggers its own mail (needs-fix). `--dry-run` prints the line. Both mails go to
 `$AUDIT_MAIL_TO` (default `mail@magnus-goedde.de`; `~/.config/whispershortcut-implementer/env`
 is read when it exists) and a notification fires with the same subject.
 
