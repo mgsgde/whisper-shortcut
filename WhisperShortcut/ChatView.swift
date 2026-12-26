@@ -3181,8 +3181,10 @@ class ChatViewModel: ObservableObject {
   /// transcript, so the edit is a plain file write; `summaryRevision` makes the view re-read it.
   /// The summary sidecar is left alone: a hand edit does not change which transcript the summary
   /// was built from, and rewriting it would hide a genuinely stale summary.
-  func saveSummaryEdit(_ text: String) {
-    guard let stem = session.meetingStem else { return }
+  ///
+  /// `stem` is the meeting the edit was started in, not the one on screen now: the draft must never
+  /// land in another meeting's file when the user switched tabs in between.
+  func saveSummaryEdit(_ text: String, forStem stem: String) {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
     let transcriptURL = MeetingListService.transcriptURL(forStem: stem)
@@ -3733,9 +3735,9 @@ struct ChatView: View {
   @State private var editingNoteSessionId: UUID? = nil
   @State private var noteDraft: String = ""
   @FocusState private var noteEditorFocused: Bool
-  /// Hand edit of the meeting summary. The summary is a single Markdown file, so one draft and one
-  /// flag are enough — unlike notes, it is not rendered in two places.
-  @State private var isEditingSummary: Bool = false
+  /// Meeting whose summary is being edited by hand, nil when none is. A stem and not a flag: this
+  /// view outlives a tab switch, so a flag would open the draft in whichever meeting is shown next.
+  @State private var editingSummaryStem: String? = nil
   @State private var summaryDraft: String = ""
   @FocusState private var summaryEditorFocused: Bool
   /// Session id currently being renamed via the context-menu alert.
@@ -4353,6 +4355,9 @@ struct ChatView: View {
         if let editingSession = editingNoteSessionId, editingSession != viewModel.currentSessionId {
           cancelNoteEdit()
         }
+        if let editingStem = editingSummaryStem, editingStem != viewModel.currentMeetingStem {
+          cancelSummaryEdit()
+        }
         DispatchQueue.main.async {
           restoreSavedScroll(proxy: proxy)
           suppressAnchorSave = false
@@ -4916,8 +4921,8 @@ struct ChatView: View {
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         if let summary, !summary.isEmpty {
-          if isEditingSummary {
-            summaryEditor()
+          if let editingStem = editingSummaryStem, editingStem == viewModel.currentMeetingStem {
+            summaryEditor(stem: editingStem)
           } else {
             HStack(alignment: .top, spacing: 8) {
               // The summary is Markdown (headings, bullets, tables), so it goes through the same
@@ -4988,7 +4993,7 @@ struct ChatView: View {
   /// Inline editor for the meeting summary. Markdown is edited as source, which is the honest
   /// mapping to the `.summary.md` file; the rendered view is one click away. ⌘↩ saves, Esc
   /// cancels — the same contract as the note editor and the chat's message editor.
-  private func summaryEditor() -> some View {
+  private func summaryEditor(stem: String) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       TextEditor(text: $summaryDraft)
         .font(.system(size: 13, design: .monospaced))
@@ -5000,7 +5005,7 @@ struct ChatView: View {
       HStack(spacing: 8) {
         Button("Cancel") { cancelSummaryEdit() }
           .keyboardShortcut(.cancelAction)
-        Button("Save") { commitSummaryEdit() }
+        Button("Save") { commitSummaryEdit(stem: stem) }
           .keyboardShortcut(.return, modifiers: .command)
         Text("Markdown. ⌘↩ saves, Esc cancels.")
           .font(.system(size: 10))
@@ -5021,23 +5026,24 @@ struct ChatView: View {
   }
 
   private func beginSummaryEdit() {
+    guard let stem = viewModel.currentMeetingStem else { return }
     summaryDraft = viewModel.endedMeetingSummary ?? ""
-    isEditingSummary = true
+    editingSummaryStem = stem
     summaryEditorFocused = true
   }
 
   private func cancelSummaryEdit() {
-    isEditingSummary = false
+    editingSummaryStem = nil
     summaryDraft = ""
     summaryEditorFocused = false
   }
 
-  private func commitSummaryEdit() {
+  private func commitSummaryEdit(stem: String) {
     let draft = summaryDraft
-    isEditingSummary = false
+    editingSummaryStem = nil
     summaryDraft = ""
     summaryEditorFocused = false
-    viewModel.saveSummaryEdit(draft)
+    viewModel.saveSummaryEdit(draft, forStem: stem)
   }
 
   /// Transient strip above the composer. Error and notice differ only in icon and tint,
