@@ -3,17 +3,18 @@
 #
 # Every open PR against main (drafts included) is classified by why it is still open.
 # Age is whole days since createdAt. At 3 days it goes on the list (log + state dir
-# stale-last-list.txt, no mail since 2026-12-01); at 14 days it is closed and the branch is
-# kept.
+# stale-last-list.txt, no mail since 2026-12-01). Nothing is ever closed here: the 14-day
+# auto-close was removed on 2026-12-26 (owner decision); closing a PR is his call.
 #
-# PRs from outside contributors (anyone but the repo owner and Dependabot) are the exception: they
-# are never closed here, and every open one is mailed each Monday whatever its age, drafts
-# included. Nothing else tells the owner that somebody sent one. An overdue model audit or usage review (40 days without a run) mails too, as
+# PRs from outside contributors (anyone but the repo owner and Dependabot) are also mailed, every
+# Monday while they are open, whatever their age, drafts included: the merge train skips them, so
+# nothing else tells the owner that somebody sent one. An overdue model audit or usage review (40
+# days without a run) mails too, as
 # needs-fix. Stamps: ${MODEL_AUDIT_STATE:-~/.local/state/whispershortcut-model-audit}/last-run and
 # ${USAGE_REVIEW_STATE:-~/.local/state/whispershortcut-usage-review}/last-run.
 # See scripts/merge-train/README.md.
 #
-#     stale-prs.sh [--dry-run]   print the list, close nothing, send nothing
+#     stale-prs.sh [--dry-run]   print the list, send nothing
 #
 # The train's PAUSED file does not suppress this list. State dir: $MERGE_TRAIN_STATE,
 # default ~/.local/state/whispershortcut-merge-train.
@@ -49,11 +50,11 @@ notify() {
     qtext="$(printf '%s' "$text" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     osascript -e "display notification \"${qtext}\" with title \"${qtitle}\"" >/dev/null 2>&1 || true
 }
-record() {  # listed closed — listed is everyone in the mail, closed is the subset closed this run
+record() {  # listed — the closed column stays for old rows, always 0 since 2026-12-26
     [[ "$DRY" == "1" ]] && return 0
     mkdir -p "$STATE"
     [[ -f "$RUNS" ]] || printf 'time\tlisted\tclosed\n' >"$RUNS"
-    printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$1" "$2" >>"$RUNS"
+    printf '%s\t%s\t0\n' "$(date -u +%FT%TZ)" "$1" >>"$RUNS"
 }
 
 # loop_overdue_line <label> <state-dir> <redo-hint>: one line for the overdue mail when that loop
@@ -241,7 +242,6 @@ def classify(src, dest, external_path):
             "age": age,
             "title": " ".join((pr.get("title") or "").split()),
             "reason": " ".join(reason_for(pr, names).splitlines()),
-            "close": age >= 14 and not outside,
             "url": f"https://github.com/{REPO}/pull/{pr['number']}",
         }
         if outside:
@@ -255,50 +255,19 @@ def classify(src, dest, external_path):
         json.dump(items, f, ensure_ascii=False)
 
 
-def close_list(src):
+def render(src, body_path):
     with open(src, encoding="utf-8") as f:
         items = json.load(f)
-    for it in items:
-        if it["close"]:
-            sys.stdout.write(f"{it['number']}\x1f{it['age']}\x1f{it['reason']}\n")
-
-
-def render(src, closed_path, body_path):
-    with open(src, encoding="utf-8") as f:
-        items = json.load(f)
-    closed_ids = set()
-    if os.path.exists(closed_path):
-        with open(closed_path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    closed_ids.add(int(line))
-    closed = sorted((it for it in items if it["number"] in closed_ids),
-                    key=lambda it: (-it["age"], it["number"]))
-    rest = sorted((it for it in items if it["number"] not in closed_ids),
-                  key=lambda it: (-it["age"], it["number"]))
-
-    parts = []
-    if closed:
-        parts.append("Automatisch geschlossen (14 Tage):")
-        parts.extend(pr_line(it) for it in closed)
-        parts.append("")
-    if rest:
-        parts.extend(pr_line(it) for it in rest)
-        parts.append("")
-    parts.append(FOOTER)
+    items.sort(key=lambda it: (-it["age"], it["number"]))
     with open(body_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(parts) + "\n")
-    print(f"{len(items)} {len(closed)}")
+        f.write("\n".join([*(pr_line(it) for it in items), "", FOOTER]) + "\n")
 
 
 mode = sys.argv[1]
 if mode == "classify":
     classify(sys.argv[2], sys.argv[3], sys.argv[4])
-elif mode == "close-list":
-    close_list(sys.argv[2])
 elif mode == "render":
-    render(sys.argv[2], sys.argv[3], sys.argv[4])
+    render(sys.argv[2], sys.argv[3])
 else:
     sys.exit(f"unknown mode {mode}")
 PY
@@ -314,43 +283,22 @@ N_EXTERNAL="$(grep -c . "$tmp/external.txt")" || N_EXTERNAL=0
 EXTERNAL_SUBJECT="${N_EXTERNAL} offene PRs von anderen"
 [[ "$N_EXTERNAL" == "1" ]] && EXTERNAL_SUBJECT="1 offener PR von anderen"
 if [[ "$n_items" == "0" && "$N_EXTERNAL" == "0" && -z "$AUDIT_LINE" ]]; then
-    record 0 0
+    record 0
     log "no open PR older than 3 days."
     exit 0
 fi
 
 if [[ "$n_items" == "0" ]]; then
-    record 0 0
+    record 0
     log "no open PR older than 3 days."
     subject="Offene PRs: keiner älter als 3 Tage"
     printf '%s\n' "${AUDIT_LINE:-Keine alten PRs.}" >"$tmp/body.txt"
 else
-    : >"$tmp/closed.txt"
-    while IFS=$'\x1f' read -r num age reason; do
-        [[ -n "${num:-}" ]] || continue
-        comment="Closed automatically after 14 days open (reason: ${reason}). The branch is kept; reopen this PR or open a new one from it when it is picked up again."
-        if [[ "$DRY" == "1" ]]; then
-            printf '%s\n' "$num" >>"$tmp/closed.txt"
-            continue
-        fi
-        if out="$(gh pr close "$num" --repo "$REPO" --comment "$comment" 2>&1)"; then
-            log "#${num}: closed after ${age} days."
-            printf '%s\n' "$num" >>"$tmp/closed.txt"
-        else
-            warn "#${num}: could not close — $(printf '%s' "$out" | head -n 2 | tr '\n' ' ')"
-        fi
-    done < <(python3 "$tmp/sweep.py" close-list "$tmp/items.json")
-
-    if ! read -r LISTED CLOSED < <(python3 "$tmp/sweep.py" render "$tmp/items.json" "$tmp/closed.txt" "$tmp/body.txt"); then
-        warn "could not render the mail — skipping."
+    if ! python3 "$tmp/sweep.py" render "$tmp/items.json" "$tmp/body.txt"; then
+        warn "could not render the list — skipping."
         bail
     fi
-    [[ -n "${LISTED:-}" && -n "${CLOSED:-}" ]] || { warn "could not render the mail — skipping."; bail; }
-
-    subject="Offene PRs: ${LISTED} älter als 3 Tage"
-    if [[ "$CLOSED" =~ ^[0-9]+$ ]] && (( CLOSED > 0 )); then
-        subject="${subject}, ${CLOSED} geschlossen"
-    fi
+    subject="Offene PRs: ${n_items} älter als 3 Tage"
     if [[ -n "$AUDIT_LINE" ]]; then
         {
             printf '%s\n\n' "$AUDIT_LINE"
@@ -381,7 +329,7 @@ log "$subject"
 cat "$tmp/body.txt"
 
 if [[ "$n_items" != "0" ]]; then
-    record "$LISTED" "$CLOSED"
+    record "$n_items"
 fi
 
 MAIL_TO=""

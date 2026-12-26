@@ -55,10 +55,11 @@ class StalePrs(unittest.TestCase):
         read = lambda n: (root / n).read_text() if (root / n).exists() else ""
         return out.stdout, read("gh.log"), read("mail.log")
 
-    def test_outside_pr_is_mailed_and_never_closed(self):
-        _, gh, mail = self.run_script([pr(1, "guest", 20, draft=True), pr(2, "o", 20)])
-        self.assertIn("pr close 2 ", gh)
-        self.assertNotIn("pr close 1 ", gh)
+    def test_outside_pr_is_mailed_and_nothing_is_closed(self):
+        out, gh, mail = self.run_script([pr(1, "guest", 20, draft=True), pr(2, "o", 20)])
+        self.assertNotIn("pr close", gh)
+        self.assertIn("Offene PRs: 2 älter als 3 Tage", out)
+        self.assertIn("#2 (20 T) PR 2", out)
         self.assertIn("--subject 1 offener PR von anderen", mail)
         self.assertIn("#1 (20 T) PR 1 — Draft — https://github.com/o/r/pull/1 — von guest", mail)
         self.assertNotIn("#2 ", mail)
@@ -71,7 +72,7 @@ class StalePrs(unittest.TestCase):
     def test_own_and_dependabot_prs_do_not_mail(self):
         _, gh, mail = self.run_script([pr(1, "o", 5), pr(2, "app/dependabot", 15)])
         self.assertNotIn("von anderen", mail)
-        self.assertIn("pr close 2 ", gh)
+        self.assertNotIn("pr close", gh)
 
     def test_dry_run_changes_nothing(self):
         out, gh, mail = self.run_script([pr(1, "guest", 20), pr(2, "o", 20)], "--dry-run")
