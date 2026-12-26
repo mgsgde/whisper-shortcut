@@ -599,7 +599,7 @@ Transcript:
     RULES:
     1. Start with 2–3 sentences of plain prose: what the meeting was about and what came out of it.
     2. Then only the sections that have real content, in this order: ## Decisions, ## Action Items, ## Open Questions.
-    3. Use - for every bullet. At most 8 bullets in total across all sections. Each bullet is one line, at most ~20 words.
+    3. Use - for every bullet. Each bullet is one line, at most ~20 words. Usually at most 8 bullets in total across all sections; a long meeting with many outcomes may take up to 15. Never drop a decision or an action item just to stay under 8.
     4. Include only what changes something: decisions, owners, deadlines, blockers, numbers, next steps. Leave out small talk, greetings, logistics, repetitions, and anything that was merely mentioned.
     5. Name people, products and systems exactly as the transcript does. Never invent facts, owners, or dates.
     6. Write in the same language as the transcript. Output only the Markdown, no preamble.
@@ -617,7 +617,7 @@ Transcript:
 
     Keep the summary short and outcome-focused. The same rules as the original summary apply:
     1. 2–3 sentences of plain prose at the top, then only the sections that have real content (## Decisions, ## Action Items, ## Open Questions).
-    2. Use - for every bullet. At most 8 bullets in total. Each bullet is one line, at most ~20 words.
+    2. Use - for every bullet. Each bullet is one line, at most ~20 words. Usually at most 8 bullets in total; a long meeting with many outcomes may take up to 15. Never drop a decision or an action item just to stay under 8.
     3. Only what changes something. Leave out small talk, logistics, repetitions, and mere mentions.
     4. Name people, products and systems exactly as the transcript does. Never invent facts, owners, or dates.
     5. Write in the same language as the transcript. Output only the Markdown, no preamble.
