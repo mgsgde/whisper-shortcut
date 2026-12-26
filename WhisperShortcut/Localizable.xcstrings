@@ -16888,6 +16888,16 @@
         }
       }
     },
+    "Preparing the sample…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hörprobe wird vorbereitet…"
+          }
+        }
+      }
+    },
     "Press a key…" : {
       "localizations" : {
         "de" : {
