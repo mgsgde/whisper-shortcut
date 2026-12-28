@@ -169,9 +169,9 @@ struct LeakedThoughtStripTests {
 
   @Test("A glue point accepts Unicode uppercase letters")
   func gluePointAcceptsUnicodeUppercase() {
-    #expect(LeakedPlanningStrip.strip(parts: ["Task: note.Ähne"]) == "Ähne")
-    #expect(LeakedPlanningStrip.strip(parts: ["Task: note.Öl"]) == "Öl")
-    #expect(LeakedPlanningStrip.strip(parts: ["Task: note.Übung"]) == "Übung")
+    #expect(LeakedPlanningStrip.strip(parts: ["Check constraints: note.Ähne"]) == "Ähne")
+    #expect(LeakedPlanningStrip.strip(parts: ["Check constraints: note.Öl"]) == "Öl")
+    #expect(LeakedPlanningStrip.strip(parts: ["Check constraints: note.Übung"]) == "Übung")
   }
 
   @Test("The Dictate Prompt agent reply drops a Plan / The user block")
@@ -199,15 +199,19 @@ struct LeakedThoughtStripTests {
     #expect(LeakedPlanningStrip.strip(parts: [usOffice]) == usOffice)
     let doctor = "Details: call Dr.Meyer tomorrow"
     #expect(LeakedPlanningStrip.strip(parts: [doctor]) == doctor)
+    let clearOffice = "Selected text: Ship it to the U.S.Office today"
+    #expect(LeakedPlanningStrip.strip(parts: [clearOffice]) == clearOffice)
+    let clearDoctor = "Check constraints: call Dr.Meyer tomorrow"
+    #expect(LeakedPlanningStrip.strip(parts: [clearDoctor]) == clearDoctor)
   }
 
   @Test("A glued leak after a lowercase word or a digit still cuts")
   func gluedLeakAfterWordOrDigitCuts() {
     #expect(
-      LeakedPlanningStrip.strip(parts: ["Task: rewrite the email politely.Hello Anna, thanks"])
+      LeakedPlanningStrip.strip(parts: ["Check constraints: rewrite the email politely.Hello Anna, thanks"])
         == "Hello Anna, thanks")
     #expect(
-      LeakedPlanningStrip.strip(parts: ["Plan: list 2025.Results follow"]) == "Results follow")
+      LeakedPlanningStrip.strip(parts: ["Selected text: list 2025.Results follow"]) == "Results follow")
   }
 
   private static let kathrinPlanning = """
@@ -260,7 +264,7 @@ struct LeakedThoughtStripTests {
 
   @Test("Two bulleted planning labels are dropped and the answer is kept")
   func twoBulletedLabelsDropPlanning() {
-    let raw = "- Task: Reply politely.\n- Output: the reply.\n\nHallo Anna,\n\ndanke dir!"
+    let raw = "- Selected text: a mail.\n- Task: Reply politely.\n\nHallo Anna,\n\ndanke dir!"
     #expect(LeakedPlanningStrip.strip(parts: [raw]) == "Hallo Anna,\n\ndanke dir!")
   }
 
@@ -287,7 +291,7 @@ struct LeakedThoughtStripTests {
   @Test("Two variants without a draft header are both kept")
   func twoVariantsWithoutDraftHeaderKept() {
     let raw = """
-      - Task: two variants.
+      - Selected text: two variants.
       - Output: both.
 
       Hallo Kathrin,
@@ -308,6 +312,43 @@ struct LeakedThoughtStripTests {
       Variante zwei.
       """
     #expect(LeakedPlanningStrip.strip(parts: [raw]) == kept)
+  }
+
+  @Test(
+    "A real answer that only resembles planning stays whole",
+    arguments: [
+      "The user cannot log in since the last update.\n\nSteps to reproduce: open the app and press login.",
+      "The user interface is slow.\n\nPlease check the settings page first.",
+      "Task: Fix the login on Safari.\nDetails: It fails since Monday.\n\nPlease reply by Friday.",
+      "Content: Quarterly report\nFormatting: A4\n\nPlease print it twice.",
+      "Plan: Kontrolle in zwei Wochen.Medikation: Ibuprofen",
+      "Plan: Kontrolle in zwei Wochen, Labor.\n\nMedikation: Ibuprofen",
+      "Details: siehe Anhang.\n\nViele Grüße",
+      "- Task: Angebot schreiben\n- Output: PDF\n\nBitte bis Freitag.",
+      "Draft: Vertrag Nord.\n\nBitte prüfen.",
+    ])
+  func realAnswersStayWhole(text: String) {
+    #expect(SpeechService.cleanedDictatePromptText(parts: [text]) == text)
+  }
+
+  @Test("Separate parts with only weak labels are joined unchanged")
+  func weakSeparatePartsJoined() {
+    let parts = ["Plan: Kontrolle in zwei Wochen.\n\n", "Medikation: Ibuprofen"]
+    #expect(LeakedPlanningStrip.strip(parts: parts) == parts.joined())
+  }
+
+  @Test("A glue-like spot inside the answer never cuts it")
+  func glueInsideAnswerNeverCuts() {
+    let answer = "Hallo Anna,\n\nTermin:Montag 10 Uhr"
+    #expect(LeakedPlanningStrip.strip(parts: ["The user wants a note.\n\n" + answer]) == answer)
+    let drafted = "- Selected text: a mail.\n- Task: reply.\n\nDrafting:\n" + answer
+    #expect(LeakedPlanningStrip.strip(parts: [drafted]) == answer)
+  }
+
+  @Test("A glue point inside the planning notes still cuts")
+  func glueInsideNotesCuts() {
+    let raw = "Check constraints:\n- Return ONLY plain text.Hallo Herr Irion,\n\nbis morgen."
+    #expect(LeakedPlanningStrip.strip(parts: [raw]) == "Hallo Herr Irion,\n\nbis morgen.")
   }
 
   private static func decodeResponse(_ json: String) throws -> GeminiChatResponse {
