@@ -36,13 +36,20 @@ nonisolated enum LeakedThoughtStrip {
 /// Gemini sometimes returns its Dictate Prompt plan as visible text: its own response part, or
 /// glued onto the answer with no space. Nonisolated so the speech service can call it.
 nonisolated enum LeakedPlanningStrip {
-  /// English planning labels. A line matches only when the label is followed by ":".
-  private static let labels = [
+  /// Labels a real answer would hardly carry. Only these (or a "The user <verb>" line) cost text.
+  private static let clearLabels = [
     "Notice from the audio",
     "User voice style",
     "Voice style",
     "Check prompt constraints",
     "Check constraints",
+    "Selected text",
+    "Voice instruction",
+  ]
+
+  /// English planning labels. A line matches only when the label is followed by ":".
+  /// The weak ones mark a paragraph as planning-shaped but never cost text on their own.
+  private static let labels = clearLabels + [
     "Constraints",
     "Formatting",
     "Details",
@@ -51,11 +58,15 @@ nonisolated enum LeakedPlanningStrip {
     "Draft",
     "Drafting",
     "Instruction",
-    "Voice instruction",
-    "Selected text",
     "Task",
     "Output",
     "Final answer",
+  ]
+
+  /// What follows "The user " in a planning header. Without one of these it is a normal sentence.
+  private static let planningVerbs = [
+    "wants", "asks", "asked", "dictates", "dictated", "requests", "requested", "instructs",
+    "instructed", "is asking", "is dictating", "is requesting", "would like",
   ]
 
   /// One leading list marker. A bulleted label counts only inside a paragraph that has two of them.
@@ -67,7 +78,7 @@ nonisolated enum LeakedPlanningStrip {
   private static let gluePunctuation: Set<Character> = [".", "!", "?", ":", ")"]
 
   /// True when the first non-empty line is an English planning header.
-  /// "The user " is case-sensitive. Labels are case-insensitive and may have text after the colon.
+  /// "The user <verb>" is case-sensitive. Labels are case-insensitive and may have text after the colon.
   /// A bulleted label counts only when its paragraph has at least two bulleted label lines.
   static func looksLikePlanning(_ text: String) -> Bool {
     var lineStart = text.startIndex
@@ -75,7 +86,7 @@ nonisolated enum LeakedPlanningStrip {
       let lineEnd = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
       let line = text[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
       if !line.isEmpty {
-        if line.hasPrefix("The user ") { return true }
+        if isUserHeader(line) { return true }
         return isLabelLine(line, in: paragraph(containing: lineStart, in: text))
       }
       if lineEnd == text.endIndex { return false }
@@ -84,32 +95,85 @@ nonisolated enum LeakedPlanningStrip {
   }
 
   /// Drops a leaked planning block from non-thought text parts, in order.
-  /// Separate planning parts are dropped whole. A plan glued to the answer is cut at the glue
-  /// point. Text we cannot separate is returned unchanged.
+  /// Nothing is dropped unless the planning has a clear header. Separate planning parts are
+  /// dropped whole. A plan glued to the answer is cut at the glue point, searched only in the
+  /// leading planning paragraphs. Text we cannot separate is returned unchanged.
   static func strip(parts: [String]) -> String {
     let joined = parts.joined()
     if parts.count >= 2, looksLikePlanning(parts[0]) {
-      guard let start = parts.indices.dropFirst().first(where: { !looksLikePlanning(parts[$0]) }) else {
-        return joined
-      }
+      guard let start = parts.indices.dropFirst().first(where: { !looksLikePlanning(parts[$0]) }),
+        parts[..<start].contains(where: hasClearHeader)
+      else { return joined }
       let kept = parts[start...].joined()
       logIfDropped(from: joined, to: kept, parts: parts)
       return kept
     }
     guard looksLikePlanning(joined) else { return joined }
-    if let cut = gluedAnswerStart(in: joined) {
+    let notes = leadingPlanningParagraphs(in: joined)
+    guard let lastNote = notes.last, notes.contains(where: { hasClearHeader(String($0)) }) else {
+      return joined
+    }
+    // Lines under a bare "Drafting:" header are the answer, so no glue search then.
+    if answerBelowHeaderOnlyLabel(in: String(lastNote)) == nil,
+      let cut = gluedAnswerStart(in: joined[..<lastNote.endIndex])
+    {
       let kept = String(joined[cut...])
       logIfDropped(from: joined, to: kept, parts: parts)
       return kept
     }
     // One agent reply is a single string: planning paragraphs, a blank line, then the answer.
     // Separate response parts take the branch above this function. One paragraph with no glue
-    // stays whole (`Formatting: keep this whole note.`).
+    // stays whole (`Selected text: keep this whole note.`).
     if let kept = answerAfterBlankLine(in: joined) {
       logIfDropped(from: joined, to: kept, parts: parts)
       return kept
     }
     return joined
+  }
+
+  /// True when some line is a "The user <verb>" header or a label line with a clear label.
+  private static func hasClearHeader(_ notes: String) -> Bool {
+    var lineStart = notes.startIndex
+    while true {
+      let lineEnd = notes[lineStart...].firstIndex(of: "\n") ?? notes.endIndex
+      let line = notes[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
+      if isUserHeader(line)
+        || isLabelLine(line, in: paragraph(containing: lineStart, in: notes), among: clearLabels)
+      {
+        return true
+      }
+      if lineEnd == notes.endIndex { return false }
+      lineStart = notes.index(after: lineEnd)
+    }
+  }
+
+  /// "The user " followed by a planning verb as a whole word.
+  private static func isUserHeader(_ trimmedLine: String) -> Bool {
+    let prefix = "The user "
+    guard trimmedLine.hasPrefix(prefix) else { return false }
+    let rest = trimmedLine.dropFirst(prefix.count)
+    return planningVerbs.contains { verb in
+      guard rest.hasPrefix(verb) else { return false }
+      guard let next = rest.dropFirst(verb.count).first else { return true }
+      return !next.isLetter && !next.isNumber
+    }
+  }
+
+  /// The leading non-empty paragraphs that look like planning, as slices of `text`.
+  private static func leadingPlanningParagraphs(in text: String) -> [Substring] {
+    var notes: [Substring] = []
+    var start = text.startIndex
+    while true {
+      let separator = text.range(of: "\n\n", range: start..<text.endIndex)
+      let paragraph = text[start..<(separator?.lowerBound ?? text.endIndex)]
+      if !paragraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        guard looksLikePlanning(String(paragraph)) else { break }
+        notes.append(paragraph)
+      }
+      guard let separator else { break }
+      start = separator.upperBound
+    }
+    return notes
   }
 
   /// Drops leading planning paragraphs once a later paragraph is not planning.
@@ -192,18 +256,22 @@ nonisolated enum LeakedPlanningStrip {
     return String(finalText)
   }
 
-  /// A planning label line. A leading "- ", "* " or "• " counts only when `paragraph` has at least
-  /// two bulleted label lines. A label with no marker always counts.
-  private static func isLabelLine(_ trimmedLine: some StringProtocol, in paragraph: String) -> Bool {
-    let line = String(trimmedLine)
-    if matchesLabelPrefix(line) { return true }
-    guard let rest = textAfterOneListMarker(line), matchesLabelPrefix(rest) else { return false }
+  /// A planning label line, its label taken from `candidates`. A leading "- ", "* " or "• " counts
+  /// only when `paragraph` has at least two bulleted label lines (any label).
+  /// A label with no marker always counts.
+  private static func isLabelLine(
+    _ line: String, in paragraph: String, among candidates: [String] = labels
+  ) -> Bool {
+    if matchesLabelPrefix(line, among: candidates) { return true }
+    guard let rest = textAfterOneListMarker(line), matchesLabelPrefix(rest, among: candidates) else {
+      return false
+    }
     return bulletedLabelLineCount(in: paragraph) >= 2
   }
 
-  private static func matchesLabelPrefix(_ line: String) -> Bool {
+  private static func matchesLabelPrefix(_ line: String, among candidates: [String] = labels) -> Bool {
     let lower = line.lowercased()
-    for label in labels where lower.hasPrefix(label.lowercased() + ":") {
+    for label in candidates where lower.hasPrefix(label.lowercased() + ":") {
       return true
     }
     return false
@@ -259,38 +327,16 @@ nonisolated enum LeakedPlanningStrip {
     }
   }
 
-  /// Start of the last planning header line: a known label line, or the first non-empty line
-  /// when it starts with "The user ".
-  private static func lastPlanningLineStart(in text: String) -> String.Index? {
-    var anchor: String.Index?
-    var isFirstNonEmpty = true
-    var lineStart = text.startIndex
-    while true {
-      let lineEnd = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
-      let trimmed = text[lineStart..<lineEnd].trimmingCharacters(in: .whitespacesAndNewlines)
-      if !trimmed.isEmpty {
-        let paragraph = paragraph(containing: lineStart, in: text)
-        if isLabelLine(trimmed, in: paragraph) || (isFirstNonEmpty && trimmed.hasPrefix("The user ")) {
-          anchor = lineStart
-        }
-        isFirstNonEmpty = false
-      }
-      if lineEnd == text.endIndex { break }
-      lineStart = text.index(after: lineEnd)
-    }
-    return anchor
-  }
-
   /// Index of the uppercase letter that starts the answer, where punctuation is glued to it.
+  /// Searches `notes` only, a slice sharing its indices with the full text.
   /// The word before the punctuation must be at least 3 characters and end in a lowercase letter
   /// or digit, so "U.S.", "Dr.Meyer" and similar abbreviations never cut a real answer.
-  private static func gluedAnswerStart(in text: String) -> String.Index? {
-    guard let anchor = lastPlanningLineStart(in: text) else { return nil }
-    var index = anchor
-    while index < text.endIndex {
-      let next = text.index(after: index)
-      if next < text.endIndex, gluePunctuation.contains(text[index]), text[next].isUppercase,
-        isGlueWord(endingBefore: index, in: text, from: anchor)
+  private static func gluedAnswerStart(in notes: Substring) -> String.Index? {
+    var index = notes.startIndex
+    while index < notes.endIndex {
+      let next = notes.index(after: index)
+      if next < notes.endIndex, gluePunctuation.contains(notes[index]), notes[next].isUppercase,
+        isGlueWord(endingBefore: index, in: notes)
       {
         return next
       }
@@ -299,15 +345,13 @@ nonisolated enum LeakedPlanningStrip {
     return nil
   }
 
-  private static func isGlueWord(
-    endingBefore punctuation: String.Index, in text: String, from anchor: String.Index
-  ) -> Bool {
+  private static func isGlueWord(endingBefore punctuation: String.Index, in notes: Substring) -> Bool {
     var count = 0
     var cursor = punctuation
     var last: Character?
-    while cursor > anchor {
-      let previous = text.index(before: cursor)
-      let character = text[previous]
+    while cursor > notes.startIndex {
+      let previous = notes.index(before: cursor)
+      let character = notes[previous]
       guard character.isLetter || character.isNumber else { break }
       if last == nil { last = character }
       count += 1
