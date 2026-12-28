@@ -751,7 +751,7 @@
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.11.0;
+				minimumVersion = 2.11.1;
 			};
 		};
 		BFA8E0012F08A10100E00040 /* XCRemoteSwiftPackageReference "mlx-audio-swift" */ = {
