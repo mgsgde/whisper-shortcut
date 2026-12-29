@@ -14,6 +14,14 @@
 #   If main moved during the tests, the version bump is cherry-picked onto the new tip for main
 #   and the tag still points at the tested commit.
 #
+# Tag build watch (every tick, also outside the night window and inside the 20 h gap; not while
+# on hold): for the newest v* tag without a published GitHub release, look at its "Build and
+# Release" run. A hosted-runner outage (scripts/merge-train/runner_outage.py, its back-off and
+# attempt cap) re-runs the whole run; any other failure mails once per tag. A draft release is
+# left alone. No new tag is cut while that build is running or was just re-run, or, between
+# outage retries, while its run is younger than 12 h; after that the next release supersedes it.
+# --force ignores that wait and never re-runs.
+#
 # Mail policy (owner decision 2026-12-01): only failures (verdict needs-fix) are mailed; "Released
 # <tag>" and the weekly hold reminder are logged only (report_out keeps the body file).
 #
@@ -30,6 +38,9 @@
 #   pushed-untagged  "<version> <sha>": the release commit is on main but the tag is missing; the
 #                 next ticks only retry create-release.sh for it (never bump again)
 #   hold-mailed   ISO week the hold reminder was last logged
+#   published-tag     newest tag seen with a published release (no further API calls for it)
+#   build-red-mailed  tag whose broken build was already mailed
+#   lib/          runner_outage.py taken from origin/main
 #   src/          the detached release worktree
 #   lock.d/       single-run lock (a stale pid is taken over)
 # Log: build/logs/release-nightly.log
@@ -158,6 +169,7 @@ prepare_worktree() {
 retry_tag() {
   local sha="$2" tag="v$1"
   if git -C "$MAIN_ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    if [[ "$DRY" == 1 ]]; then log "[dry-run] tag $tag exists already, would clear pushed-untagged."; return 0; fi
     log "tag $tag exists already, clearing pushed-untagged."
     rm -f "$STATE/pushed-untagged"
     git -C "$MAIN_ROOT" update-ref -d "refs/release-nightly/$tag" 2>/dev/null || true
@@ -181,6 +193,122 @@ retry_tag() {
   FAIL_SHA="$sha" record_failure tag "Nightly release: tag $tag still failing" needs-fix \
     "The version commit ${sha} is on main, but create-release.sh failed to tag $tag (retry)." "" \
     "Tag by hand from a checkout of that commit: bash scripts/create-release.sh --tag $tag --yes --skip-tests --allow-dirty"
+  return 0
+}
+
+# ------------------------------------------------------------------ tag build watch
+BUILD_BUSY=""                    # why no new tag may be cut in this tick
+MAX_RETRY_HOLD_SECONDS=43200     # 12 h: then a new release may supersede a build awaiting retry
+RERUN_STUCK_SECONDS=86400        # 24 h: a re-run GitHub still refuses is reported
+
+# Path of runner_outage.py. The launchd copy of this script has no merge-train/ next to it and
+# the main checkout may lag, so take the helper from origin/main (same as train.sh).
+outage_helper() {
+  if [[ -f "$_here/merge-train/runner_outage.py" ]]; then
+    echo "$_here/merge-train/runner_outage.py"
+    return 0
+  fi
+  local dir="$STATE/lib"
+  if [[ "$DRY" == 1 ]]; then dir="$(mktemp -d -t rn-lib)"; else mkdir -p "$dir"; fi
+  if git -C "$MAIN_ROOT" show origin/main:scripts/merge-train/runner_outage.py >"$dir/new" 2>/dev/null \
+       && [[ -s "$dir/new" ]]; then
+    mv "$dir/new" "$dir/runner_outage.py"
+  fi
+  rm -f "$dir/new"
+  [[ -s "$dir/runner_outage.py" ]] && echo "$dir/runner_outage.py"
+}
+
+# mail_broken_build <tag> <run_id> <what> — once per tag
+mail_broken_build() {
+  local tag="$1" url="$REPO_URL/actions/runs/$2"
+  if [[ "$(cat "$STATE/build-red-mailed" 2>/dev/null || true)" == "$tag" ]]; then
+    log "$tag: $3, already mailed ($url)."
+    return 0
+  fi
+  log "$tag: $3 ($url)"
+  mail_text "Release build of $tag failed" needs-fix \
+    "The tag $tag has no published GitHub release: $3." "" "Run: $url" "" \
+    "After fixing: gh run rerun $2 --repo $GH_REPO (or release a newer version)."
+  if [[ "$DRY" == 0 ]]; then echo "$tag" > "$STATE/build-red-mailed"; fi
+}
+
+check_release_build() {
+  local tag drafts info run_id status conclusion age helper verdict attempt
+  tag="$(git -C "$MAIN_ROOT" tag --list 'v*' --sort=-v:refname | head -n1)"
+  [[ -n "$tag" ]] || return 0
+  [[ "$(cat "$STATE/published-tag" 2>/dev/null || true)" == "$tag" ]] && return 0
+
+  # The list, not releases/tags/<tag>: that endpoint hides drafts.
+  if ! drafts="$(gh api "repos/$GH_REPO/releases?per_page=100" \
+                   --jq ".[] | select(.tag_name == \"$tag\") | .draft" 2>/dev/null)"; then
+    BUILD_BUSY="could not list releases to check $tag"
+    log "$BUILD_BUSY, retry next tick."
+    return 0
+  fi
+  if grep -qx false <<<"$drafts"; then
+    if [[ "$DRY" == 0 ]]; then echo "$tag" > "$STATE/published-tag"; fi
+    return 0
+  fi
+  if grep -qx true <<<"$drafts"; then
+    log "$tag has a draft release, leaving it alone."
+    return 0
+  fi
+
+  if ! info="$(gh run list --repo "$GH_REPO" --workflow release.yml --branch "$tag" --event push --limit 1 \
+                 --json databaseId,status,conclusion,createdAt \
+                 --jq '.[] | "\(.databaseId) \(.status) \(if (.conclusion // "") == "" then "-" else .conclusion end) \((now - (.createdAt | fromdate)) | floor)"' \
+                 2>/dev/null)"; then
+    BUILD_BUSY="could not list the build runs of $tag"
+    log "$BUILD_BUSY, retry next tick."
+    return 0
+  fi
+  if [[ -z "$info" ]]; then log "$tag: no release, and no build run found."; return 0; fi
+  read -r run_id status conclusion age <<<"$info"
+
+  if [[ "$status" != completed ]]; then
+    BUILD_BUSY="the build of $tag is $status (run $run_id)"
+    log "$BUILD_BUSY."
+    return 0
+  fi
+  if [[ "$conclusion" == success ]]; then
+    log "$tag: build run $run_id succeeded but no release is listed, nothing to do."
+    return 0
+  fi
+
+  helper="$(outage_helper)"
+  if [[ -z "$helper" ]]; then log "$tag: runner_outage.py not available, retry next tick."; return 0; fi
+  read -r verdict attempt <<<"$(PYTHONDONTWRITEBYTECODE=1 python3 "$helper" check "$GH_REPO" "$run_id" 2>/dev/null)"
+  # "red 0" is the helper's answer to any API error: neither a failure nor an outage.
+  if [[ -z "${verdict:-}" || "${attempt:-0}" == 0 ]]; then
+    log "$tag: could not judge build run $run_id, retry next tick."
+    return 0
+  fi
+
+  case "$verdict" in
+    rerun)
+      # Full re-run, not --failed: the build job reads the result of "Hermetic tests" from the
+      # same run, so that job must run again whenever it was the one cancelled.
+      if [[ "$FORCE" == 1 ]]; then
+        log "$tag: runner outage (attempt $attempt), not re-running with --force."
+      elif [[ "$DRY" == 1 ]]; then
+        BUILD_BUSY="the build of $tag would be re-run"
+        log "[dry-run] would run: gh run rerun $run_id (runner outage, attempt $attempt)"
+      elif gh run rerun "$run_id" --repo "$GH_REPO" >/dev/null 2>&1; then
+        BUILD_BUSY="the build of $tag was just re-run"
+        log "$tag: runner outage (attempt $attempt), re-running run $run_id."
+      elif (( age >= RERUN_STUCK_SECONDS )); then
+        mail_broken_build "$tag" "$run_id" "the runner outage re-run keeps being refused"
+      else
+        log "$tag: gh run rerun $run_id failed, retry next tick."
+      fi
+      ;;
+    wait|pending)
+      log "$tag: runner outage, next re-run after back-off (attempt $attempt)."
+      if (( age < MAX_RETRY_HOLD_SECONDS )); then BUILD_BUSY="the build of $tag awaits a re-run"; fi
+      ;;
+    red) mail_broken_build "$tag" "$run_id" "the build failed (attempt $attempt)" ;;
+    *) log "$tag: unexpected verdict '$verdict', retry next tick." ;;
+  esac
   return 0
 }
 
@@ -218,6 +346,8 @@ if [[ -f "$STATE/hold" ]]; then
   exit 0
 fi
 
+check_release_build
+
 if [[ "$FORCE" == 0 ]]; then
   HOUR=$((10#$(date +%H)))
   if (( HOUR < 21 && HOUR >= 9 )); then
@@ -231,6 +361,11 @@ if [[ "$FORCE" == 0 ]]; then
       exit 0
     fi
   fi
+fi
+
+if [[ -n "$BUILD_BUSY" && "$FORCE" == 0 ]]; then
+  log "holding the next release: $BUILD_BUSY."
+  exit 0
 fi
 
 log "=== nightly release check started (dry=$DRY force=$FORCE skip_tests=$SKIP_TESTS) ==="
