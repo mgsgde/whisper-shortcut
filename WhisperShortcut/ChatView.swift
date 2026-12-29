@@ -5160,7 +5160,14 @@ struct ChatView: View {
   /// Plain-words status in the user's terms: with or without a headset. Automatic says what it
   /// detected ("Headset detected") so the user can tell at a glance whether the detection got it
   /// right; manual says so, because a forgotten override is the failure mode.
+  private var isMeetingMacSoundUnavailable: Bool {
+    liveStore.audioRouting.isSystemAudioUnavailable(
+      isCapturing: liveStore.isCapturingSystemAudio,
+      isRecording: liveStore.isSessionActive && !liveStore.isFinishing)
+  }
+
   private var meetingAudioStatus: (icon: String, label: LocalizedStringKey) {
+    if isMeetingMacSoundUnavailable { return ("mic", "Microphone only · Mac sound unavailable") }
     switch liveStore.audioRouting {
     case .headphones: return ("headphones", "Headset · microphone + Mac sound")
     case .speakers: return ("speaker.wave.2", "No headset · microphone only")
@@ -5171,6 +5178,9 @@ struct ChatView: View {
   }
 
   private var meetingAudioStatusHelp: LocalizedStringKey {
+    if isMeetingMacSoundUnavailable {
+      return "Only your microphone is recorded, because the sound your Mac plays can't be captured right now."
+    }
     switch liveStore.audioRouting {
     case .headphones, .manualMix:
       return "With a headset your microphone can't hear the other participants, so the sound your Mac plays is recorded too (everything except WhisperShortcut)."

@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import CoreAudio
+import Testing
 import XCTest
 
 @testable import WhisperShortcut_AppStore
@@ -627,5 +628,42 @@ final class EffectiveSampleRateTests: XCTestCase {
           streamRate: c.stream, actualRate: c.actual, nominalRate: c.nominal),
         c.expected, c.label)
     }
+  }
+}
+
+@MainActor
+@Suite("Mac sound unavailable in a meeting")
+struct MeetingSystemAudioUnavailableTests {
+
+  @Test("Only a recording meeting that should mix Mac sound and doesn't is flagged")
+  func statusDecision() {
+    for routing in [MeetingAudioRouting.headphones, .manualMix] {
+      #expect(routing.isSystemAudioUnavailable(isCapturing: false, isRecording: true))
+      #expect(!routing.isSystemAudioUnavailable(isCapturing: true, isRecording: true))
+      #expect(!routing.isSystemAudioUnavailable(isCapturing: false, isRecording: false))
+    }
+    for routing in [MeetingAudioRouting.speakers, .noOutputDevice, .manualMicrophoneOnly] {
+      #expect(!routing.isSystemAudioUnavailable(isCapturing: false, isRecording: true))
+    }
+  }
+
+  @Test("Used-up rebuild retries warn once per meeting")
+  func exhaustedRetriesWarnOnce() {
+    var alerts = 0
+    let session = LiveMeetingSession(
+      transcribeChunk: { _ in "" },
+      cleanUpAudioFile: { _ in },
+      appStateIsRecordingMeeting: { false },
+      onStopping: {},
+      onFinished: {},
+      onBacklogChanged: {},
+      presentSystemAudioUnavailableAlert: { alerts += 1 })
+
+    for _ in 1...3 { session.scheduleSystemAudioRebuildRetry() }
+    #expect(alerts == 0)
+    session.scheduleSystemAudioRebuildRetry()
+    #expect(alerts == 1)
+    session.scheduleSystemAudioRebuildRetry()
+    #expect(alerts == 1)
   }
 }
