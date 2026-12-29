@@ -174,7 +174,8 @@ enum UsageReport {
     }
       .count
     if cancels > 0 {
-      parts.append("\(cancels) cancelled while processing (\(pct(cancels, of: total)))")
+      // A cancelled job never becomes a logged run, so the runs alone are not the denominator.
+      parts.append("\(cancels) cancelled while processing (\(pct(cancels, of: total + cancels)))")
     }
     let screenshots = runs.filter { $0.hadScreenshot == true }.count
     if screenshots > 0 { parts.append("screenshot attached in \(pct(screenshots, of: total))") }

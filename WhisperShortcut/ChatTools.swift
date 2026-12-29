@@ -2279,6 +2279,10 @@ enum ChatToolRegistry {
       guard let matching = args["matching"] as? String else {
         return ["error": "Missing required argument: matching"]
       }
+      let minimum = WorkspaceMapStore.minimumForgetCharacters
+      guard matching.filter({ !$0.isWhitespace }).count >= minimum else {
+        return ["error": "Give at least \(minimum) characters of the entry to forget."]
+      }
       let removed = WorkspaceMapStore.shared.forget(matching: matching)
       return ["ok": true, "removed": removed]
 

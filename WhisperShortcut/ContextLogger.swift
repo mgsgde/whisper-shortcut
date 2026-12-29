@@ -405,6 +405,7 @@ class ContextLogger {
   /// every usage analysis. Tests that read back what they logged keep working — every reader goes
   /// through `directoryURL`.
   private lazy var contextDirectoryURL: URL = {
+    if let directoryOverride { return directoryOverride }
     if TestHost.isActive {
       return FileManager.default.temporaryDirectory
         .appendingPathComponent("WhisperShortcutTests-\(ProcessInfo.processInfo.processIdentifier)")
@@ -414,7 +415,11 @@ class ContextLogger {
       .appendingPathComponent(contextDirectoryName)
   }()
 
-  private init() {
+  private let directoryOverride: URL?
+
+  /// `directory` is a test seam; the app uses `shared`.
+  init(directory: URL? = nil) {
+    directoryOverride = directory
     ensureDirectoryExists()
     performRotation()
   }
@@ -436,11 +441,27 @@ class ContextLogger {
   /// Removes the entire UserContext directory (user-context.md, suggested prompts, interaction logs).
   /// The directory will be recreated on next use. Use for "Reset to Defaults".
   func deleteAllContextData() throws {
-    let fm = FileManager.default
-    guard fm.fileExists(atPath: contextDirectoryURL.path) else { return }
-    try fm.removeItem(at: contextDirectoryURL)
-    DebugLogger.closeContextErrorLogHandles()
-    DebugLogger.log("USER-CONTEXT: Deleted all context data at \(contextDirectoryURL.path)")
+    forgetInMemoryInteractions()
+    // On the write queue, behind every append already queued, so none of them lands afterwards.
+    try queue.sync {
+      let fm = FileManager.default
+      guard fm.fileExists(atPath: contextDirectoryURL.path) else { return }
+      try fm.removeItem(at: contextDirectoryURL)
+      DebugLogger.closeContextErrorLogHandles()
+      DebugLogger.log("USER-CONTEXT: Deleted all context data at \(contextDirectoryURL.path)")
+    }
+  }
+
+  /// Drops what is remembered about earlier interactions, so no later signal refers to a
+  /// deleted row or compares against deleted text.
+  private func forgetInMemoryInteractions() {
+    lastInteractionLock.lock()
+    defer { lastInteractionLock.unlock() }
+    lastInteractions = [:]
+    lastPromptSelectionHash = nil
+    lastPromptAt = nil
+    lastPromptResponseWordHashes = nil
+    lastPromptResponseAt = nil
   }
 
   // MARK: - Logging Guard

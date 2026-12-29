@@ -140,6 +140,19 @@ struct UsageReportTests {
 
   // MARK: - Arithmetic
 
+  @Test("The prompt cancel rate counts cancelled jobs in the denominator")
+  func promptCancelRateStaysWithinOneHundredPercent() throws {
+    let run = """
+      {"ts":"2026-08-01T11:00:00.000Z","mode":"prompt","model":"Gemini Pro"}
+      """
+    let cancel = """
+      {"ts":"2026-08-01T11:01:00.000Z","kind":"cancelledWhileProcessing","mode":"prompt"}
+      """
+    let text = try report(interactions: [run], signals: [cancel, cancel, cancel])
+
+    #expect(text.contains("3 cancelled while processing (75%)"), "\(text)")
+  }
+
   @Test("Delivery and restart rates match hand-computed fixtures")
   func ratesAreCorrect() throws {
     let text = try report(

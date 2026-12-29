@@ -36,11 +36,21 @@ final class WorkspaceMapStore {
   private let maxEntries = 40
   private let maxNoteLength = 200
 
-  private var fileURL: URL { AppSupportPaths.userContextURL().appendingPathComponent(Self.fileName) }
+  /// Shortest text (whitespace not counted) `forget(matching:)` acts on: a single letter would
+  /// match nearly every entry and wipe the map.
+  static let minimumForgetCharacters = 3
+
+  private let fileURLOverride: URL?
+  private var fileURL: URL {
+    fileURLOverride ?? AppSupportPaths.userContextURL().appendingPathComponent(Self.fileName)
+  }
 
   var mapFileURL: URL { fileURL }
 
-  private init() {}
+  /// `fileURL` is a test seam; the app uses `shared`.
+  init(fileURL: URL? = nil) {
+    fileURLOverride = fileURL
+  }
 
   // MARK: - Read
 
@@ -87,9 +97,10 @@ final class WorkspaceMapStore {
   /// correcting itself must not leave both versions behind).
   @discardableResult
   func remember(path rawPath: String, note rawNote: String) -> Bool {
-    let path = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
-    var note = rawNote.trimmingCharacters(in: .whitespacesAndNewlines)
-      .replacingOccurrences(of: "\n", with: " ")
+    let path = rawPath.components(separatedBy: .newlines).joined(separator: " ")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    var note = rawNote.components(separatedBy: .newlines).joined(separator: " ")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
     guard !path.isEmpty, !note.isEmpty else { return false }
     if note.count > maxNoteLength { note = String(note.prefix(maxNoteLength)) }
 
@@ -105,7 +116,7 @@ final class WorkspaceMapStore {
   @discardableResult
   func forget(matching needle: String) -> Int {
     let trimmed = needle.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return 0 }
+    guard trimmed.filter({ !$0.isWhitespace }).count >= Self.minimumForgetCharacters else { return 0 }
     let existing = entries()
     let kept = existing.filter {
       $0.path.range(of: trimmed, options: .caseInsensitive) == nil
