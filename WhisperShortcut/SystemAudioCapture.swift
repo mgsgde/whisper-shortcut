@@ -393,11 +393,26 @@ enum SystemAudioCaptureError: Error {
   /// The tap was running and a device change (Bluetooth connect/drop) made the rebuild fail even
   /// after the retries. Not a permission problem: the next route change may try again.
   case rebuildFailed(underlying: Error)
+  /// There is no default output device to tap (or its UID could not be read).
+  case noOutputDevice
+  /// A Core Audio call failed while the capture was being set up.
+  case coreAudio(Stage, OSStatus)
+
+  enum Stage {
+    case outputListener, ownProcess, createTap, tapFormat, createAggregateDevice, createIOProc,
+      startDevice
+  }
 
   /// Whether the "System Audio Is Off … turn it on in Privacy & Security" alert fits this failure.
-  /// A failed rebuild after a device change says nothing about the permission.
-  static func suggestsMissingPermission(_ error: Error) -> Bool {
-    !(error is SystemAudioCaptureError)
+  /// Only the two calls macOS gates behind the permission (creating the tap, starting the device)
+  /// or an explicit permission status qualify. A missing output device, any other setup step and
+  /// a failed rebuild say nothing about the permission, and neither does any failure once the tap
+  /// has run in this meeting. A denial that lets the calls succeed delivers silence and is caught
+  /// by `SystemAudioPermissionHeuristic`.
+  static func suggestsMissingPermission(_ error: Error, tapHasRun: Bool = false) -> Bool {
+    guard !tapHasRun, case .coreAudio(let stage, let status) = error as? SystemAudioCaptureError
+    else { return false }
+    return stage == .createTap || stage == .startDevice || status == kAudioDevicePermissionsError
   }
 
   /// Seconds to wait before rebuild retry number `attempt + 1` (0-based `attempt` = failures so
@@ -421,6 +436,8 @@ final class SystemAudioCapture {
   /// Main thread. Fired when the tap could not be started or restarted; the capture has already
   /// stopped itself.
   var onStartFailed: ((Error) -> Void)?
+  /// Main thread. Fired when the tap came up after `start()`.
+  var onStarted: (() -> Void)?
   private(set) var isRunning = false
 
   private let queue = DispatchQueue(
@@ -540,7 +557,7 @@ final class SystemAudioCapture {
     guard listenerStatus == noErr else {
       DebugLogger.logError(
         "SYSTEM-AUDIO: AudioObjectAddPropertyListenerBlock failed (\(listenerStatus))")
-      let error = NSError(domain: "SystemAudioCapture", code: Int(listenerStatus))
+      let error = SystemAudioCaptureError.coreAudio(.outputListener, listenerStatus)
       stop()
       DispatchQueue.main.async { [weak self] in self?.onStartFailed?(error) }
       return
@@ -576,6 +593,7 @@ final class SystemAudioCapture {
           _ = self.peakMeter.takeAndReset()
           let elapsed = String(format: "%.2f", Date().timeIntervalSince(startedAt))
           DebugLogger.logAudio("SYSTEM-AUDIO: started tap \(summary) after \(elapsed)s")
+          self.onStarted?()
         }
       } catch {
         // Already logged inside setUpCaptureGraph().
@@ -625,6 +643,7 @@ final class SystemAudioCapture {
     rebuildRetryWork?.cancel()
     rebuildRetryWork = nil
     restartPending = false
+    restartInProgress = false
 
     controlQueue.async { [weak self] in
       self?.teardownCaptureGraph()
@@ -655,7 +674,7 @@ final class SystemAudioCapture {
       UInt32(MemoryLayout<pid_t>.size), &ownPID, &size, &ownProcessObject)
     guard status == noErr else {
       DebugLogger.logError("SYSTEM-AUDIO: TranslatePIDToProcessObject failed (\(status))")
-      throw NSError(domain: "SystemAudioCapture", code: Int(status))
+      throw SystemAudioCaptureError.coreAudio(.ownProcess, status)
     }
     ownProcessObjectID = ownProcessObject
 
@@ -670,7 +689,7 @@ final class SystemAudioCapture {
     status = AudioHardwareCreateProcessTap(tapDescription, &newTapID)
     guard status == noErr else {
       DebugLogger.logError("SYSTEM-AUDIO: AudioHardwareCreateProcessTap failed (\(status))")
-      throw NSError(domain: "SystemAudioCapture", code: Int(status))
+      throw SystemAudioCaptureError.coreAudio(.createTap, status)
     }
     processTapID = newTapID
 
@@ -685,19 +704,19 @@ final class SystemAudioCapture {
     guard status == noErr else {
       DebugLogger.logError("SYSTEM-AUDIO: read tap format failed (\(status))")
       teardownCaptureGraph()
-      throw NSError(domain: "SystemAudioCapture", code: Int(status))
+      throw SystemAudioCaptureError.coreAudio(.tapFormat, status)
     }
     tapFormat = readTapFormat
 
     guard let outputDeviceID = OutputRoute.readDefaultOutputDevice() else {
       DebugLogger.logError("SYSTEM-AUDIO: no default output device")
       teardownCaptureGraph()
-      throw NSError(domain: "SystemAudioCapture", code: Int(kAudioHardwareUnknownPropertyError))
+      throw SystemAudioCaptureError.noOutputDevice
     }
     guard let outputUID = OutputRoute.readDeviceUID(outputDeviceID) else {
       DebugLogger.logError("SYSTEM-AUDIO: read output device UID failed")
       teardownCaptureGraph()
-      throw NSError(domain: "SystemAudioCapture", code: Int(kAudioHardwareUnknownPropertyError))
+      throw SystemAudioCaptureError.noOutputDevice
     }
     outputDeviceNameAtStart = OutputRoute.current()?.deviceName ?? ""
 
@@ -725,7 +744,7 @@ final class SystemAudioCapture {
     guard status == noErr else {
       DebugLogger.logError("SYSTEM-AUDIO: AudioHardwareCreateAggregateDevice failed (\(status))")
       teardownCaptureGraph()
-      throw NSError(domain: "SystemAudioCapture", code: Int(status))
+      throw SystemAudioCaptureError.coreAudio(.createAggregateDevice, status)
     }
     aggregateDeviceID = newAggregateDeviceID
 
@@ -830,7 +849,7 @@ final class SystemAudioCapture {
     guard status == noErr, let newIOProcID else {
       DebugLogger.logError("SYSTEM-AUDIO: AudioDeviceCreateIOProcIDWithBlock failed (\(status))")
       teardownCaptureGraph()
-      throw NSError(domain: "SystemAudioCapture", code: Int(status))
+      throw SystemAudioCaptureError.coreAudio(.createIOProc, status)
     }
     ioProcID = newIOProcID
 
@@ -841,7 +860,7 @@ final class SystemAudioCapture {
     guard status == noErr else {
       DebugLogger.logError("SYSTEM-AUDIO: AudioDeviceStart failed (\(status))")
       teardownCaptureGraph()
-      throw NSError(domain: "SystemAudioCapture", code: Int(status))
+      throw SystemAudioCaptureError.coreAudio(.startDevice, status)
     }
   }
 
@@ -981,8 +1000,8 @@ final class SystemAudioCapture {
         try self.setUpCaptureGraph()
         let ownObject = self.ownProcessObjectID
         DispatchQueue.main.async {
-          self.restartInProgress = false
           guard gen == self.generation, self.isRunning else { return }
+          self.restartInProgress = false
           self.ownProcessObjectIDMain = ownObject
           self.tapActive = true
           self.lastPeakLog = Date()
@@ -996,8 +1015,8 @@ final class SystemAudioCapture {
       } catch {
         // Already logged inside setUpCaptureGraph().
         DispatchQueue.main.async {
-          self.restartInProgress = false
           guard gen == self.generation, self.isRunning else { return }
+          self.restartInProgress = false
           // The device is often half-gone for a moment during a Bluetooth connect or drop.
           if let delay = SystemAudioCaptureError.rebuildRetryDelay(afterFailures: attempt) {
             DebugLogger.logWarning(

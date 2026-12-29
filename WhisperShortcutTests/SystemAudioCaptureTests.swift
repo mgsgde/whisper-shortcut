@@ -290,11 +290,32 @@ final class OutputRouteTests: XCTestCase {
       OutputRoute.isLikelySpeaker(transportType: kAudioDeviceTransportTypeUSB, dataSource: nil))
   }
 
+  func testOnlyPermissionShapedFailuresSuggestAMissingPermission() {
+    struct Boom: Error {}
+    let suggests = { (error: Error) in SystemAudioCaptureError.suggestsMissingPermission(error) }
+    XCTAssertFalse(suggests(SystemAudioCaptureError.noOutputDevice))
+    XCTAssertFalse(suggests(Boom()))
+    XCTAssertFalse(suggests(NSError(domain: "SystemAudioCapture", code: 1)))
+    let status = kAudioHardwareUnspecifiedError
+    let other: [SystemAudioCaptureError.Stage] = [
+      .outputListener, .ownProcess, .tapFormat, .createAggregateDevice, .createIOProc,
+    ]
+    for stage in other {
+      XCTAssertFalse(suggests(SystemAudioCaptureError.coreAudio(stage, status)), "\(stage)")
+      XCTAssertTrue(
+        suggests(SystemAudioCaptureError.coreAudio(stage, kAudioDevicePermissionsError)), "\(stage)")
+    }
+    for stage: SystemAudioCaptureError.Stage in [.createTap, .startDevice] {
+      let error = SystemAudioCaptureError.coreAudio(stage, status)
+      XCTAssertTrue(suggests(error), "\(stage)")
+      XCTAssertFalse(
+        SystemAudioCaptureError.suggestsMissingPermission(error, tapHasRun: true), "\(stage)")
+    }
+  }
+
   func testRebuildFailureIsNotAPermissionProblemAndRetriesThreeTimes() {
     struct Boom: Error {}
     XCTAssertFalse(SystemAudioCaptureError.suggestsMissingPermission(SystemAudioCaptureError.rebuildFailed(underlying: Boom())))
-    XCTAssertTrue(SystemAudioCaptureError.suggestsMissingPermission(Boom()))
-    XCTAssertTrue(SystemAudioCaptureError.suggestsMissingPermission(NSError(domain: "SystemAudioCapture", code: 1)))
     XCTAssertEqual(SystemAudioCaptureError.rebuildRetryDelay(afterFailures: 0), 0.5)
     XCTAssertEqual(SystemAudioCaptureError.rebuildRetryDelay(afterFailures: 1), 1)
     XCTAssertEqual(SystemAudioCaptureError.rebuildRetryDelay(afterFailures: 2), 2)

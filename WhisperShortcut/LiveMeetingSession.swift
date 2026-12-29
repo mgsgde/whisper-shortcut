@@ -115,6 +115,8 @@ final class LiveMeetingSession: NSObject {
   /// The tap failed to start during this meeting. Reconcile must not start it again until the
   /// meeting starts over or the user changes the preference.
   private var systemAudioStartFailed = false
+  /// The tap came up at least once in this meeting, so the permission is not what is missing.
+  private var systemAudioTapHasRun = false
   private var didShowSystemAudioAlert = false
   /// A rebuild failure is not a permission failure, and the next route change may never come.
   /// Three attempts per meeting (10s, 30s, 60s). A successful start is not observable here —
@@ -170,15 +172,20 @@ final class LiveMeetingSession: NSObject {
         if suspected { self?.showSystemAudioBlockedAlert() }
       }
     }
+    capture.onStarted = { [weak self, weak capture] in
+      guard let self, let capture, self.systemCapture === capture else { return }
+      self.systemAudioTapHasRun = true
+    }
     // start() returns at once; the tap comes up off the main thread and a failure arrives via
     // onStartFailed. Never abort the meeting: it keeps recording from the microphone.
     capture.onStartFailed = { [weak self, weak capture] error in
       guard let self, let capture, self.systemCapture === capture else { return }
-      guard SystemAudioCaptureError.suggestsMissingPermission(error) else {
-        // The tap ran and only a rebuild after an output-device change failed. That says nothing
-        // about the permission, so no alert and no latch. A route change may never come, so a
+      guard SystemAudioCaptureError.suggestsMissingPermission(error, tapHasRun: self.systemAudioTapHasRun)
+      else {
+        // Nothing here points at the permission (no output device, a device still settling, a
+        // failed rebuild), so no alert and no latch. A route change may never come, so a
         // bounded retry starts it again while this meeting is still recording.
-        DebugLogger.logError("LIVE-MEETING: System audio rebuild after a device change failed: \(error)")
+        DebugLogger.logError("LIVE-MEETING: System audio capture unavailable for now: \(error)")
         self.recorder?.systemAudio = nil
         self.systemCapture = nil
         store.isCapturingSystemAudio = false
@@ -456,6 +463,7 @@ final class LiveMeetingSession: NSObject {
     SleepAssertion.begin(.meeting)
     didShowSystemAudioAlert = false
     systemAudioStartFailed = false
+    systemAudioTapHasRun = false
     startOutputRouteMonitor()
 
     // Update state
