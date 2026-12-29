@@ -26,12 +26,18 @@ final class ChatMemoryStore {
   /// Max characters per fact (longer facts are truncated) — keeps single entries from bloating.
   private let maxFactLength = 300
 
-  private var fileURL: URL { AppSupportPaths.userContextURL().appendingPathComponent(Self.fileName) }
+  private let fileURLOverride: URL?
+  private var fileURL: URL {
+    fileURLOverride ?? AppSupportPaths.userContextURL().appendingPathComponent(Self.fileName)
+  }
 
   /// URL of the memory file (e.g. for opening in Finder).
   var memoryFileURL: URL { fileURL }
 
-  private init() {}
+  /// `fileURL` is a test seam; the app uses `shared`.
+  init(fileURL: URL? = nil) {
+    fileURLOverride = fileURL
+  }
 
   // MARK: - Read
 
@@ -65,9 +71,10 @@ final class ChatMemoryStore {
   /// Adds a fact (deduped case-insensitively, newest wins). Returns false if empty or a duplicate.
   @discardableResult
   func addFact(_ rawFact: String) -> Bool {
-    var fact = rawFact.trimmingCharacters(in: .whitespacesAndNewlines)
-    // Collapse to a single line — memory is one fact per line.
-    fact = fact.replacingOccurrences(of: "\n", with: " ")
+    // Collapse to a single line — memory is one fact per line, and a bare \r or U+2028 reads as a
+    // new line in the prompt it is injected into.
+    var fact = rawFact.components(separatedBy: .newlines).joined(separator: " ")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
     if fact.hasPrefix("- ") { fact.removeFirst(2) }
     guard !fact.isEmpty else { return false }
     if fact.count > maxFactLength { fact = String(fact.prefix(maxFactLength)) }

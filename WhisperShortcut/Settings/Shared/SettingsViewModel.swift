@@ -767,6 +767,7 @@ class SettingsViewModel: ObservableObject {
   func deleteInteractionData() {
     do {
       try ContextLogger.shared.deleteAllContextData()
+      QuickActionStore.shared.clear()
       SystemPromptsStore.shared.resetSystemPromptsToDefaults()
       DebugLogger.log("RESET: Deleted context data and reset system prompts to defaults")
     } catch {

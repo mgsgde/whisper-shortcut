@@ -131,7 +131,19 @@ final class QuickActionStore {
   /// Normalized key → uses in the last `lookbackDays`. Every key, including a single use.
   private var cachedCounts: [String: Int]
 
-  private init() {
+  private let defaults: UserDefaults
+  private let savingUsageData: () -> Bool
+  private let instructions: () -> [String]
+
+  /// The parameters are test seams; the app uses `shared`.
+  init(
+    defaults: UserDefaults = .standard,
+    savingUsageData: @escaping () -> Bool = { ContextLoggingPreference.storedFlag },
+    instructions: (() -> [String])? = nil
+  ) {
+    self.defaults = defaults
+    self.savingUsageData = savingUsageData
+    self.instructions = instructions ?? { Self.promptInstructions(lastDays: Self.lookbackDays) }
     cachedLearned = []
     cachedForceFallback = false
     cachedCounts = [:]
@@ -139,14 +151,29 @@ final class QuickActionStore {
 
   /// Cache and UserDefaults only. Safe on the ⌘2 path — never reads the log.
   func current() -> [QuickAction] {
+    let saving = savingUsageData()
     cacheLock.lock()
     defer { cacheLock.unlock() }
     return Self.combined(
-      custom: Self.storedCustomTexts(),
-      learned: cachedLearned,
+      custom: Self.storedCustomTexts(in: defaults),
+      // The cache can predate switching "Save usage data" off: learned prompts are usage data
+      // and may name people, so they are checked at display time, not only at refresh.
+      learned: saving ? cachedLearned : [],
       forceFallback: cachedForceFallback,
-      includeLearned: Self.learnedEnabled,
+      includeLearned: Self.learnedEnabled(in: defaults),
       counts: cachedCounts)
+  }
+
+  /// Forgets everything derived from usage: the learned cache and the prompts last run from the
+  /// card. The user's own prompts stay. Call after the usage data was deleted.
+  func clear() {
+    cacheLock.lock()
+    cachedLearned = []
+    cachedCounts = [:]
+    cacheLock.unlock()
+    defaults.removeObject(forKey: UserDefaultsKeys.dictatePromptRecentQuickActions)
+    defaults.removeObject(forKey: UserDefaultsKeys.dictatePromptQuickActionSlots)
+    defaults.removeObject(forKey: UserDefaultsKeys.dictatePromptPreselectRecent)
   }
 
   /// What the ⌘2 card lists, and which entry it opens on. Cache and UserDefaults only.
@@ -286,7 +313,7 @@ final class QuickActionStore {
 
   /// Re-reads the interaction log and replaces the cached learned list. Call off the main thread.
   func refresh() {
-    let instructions = Self.promptInstructions(lastDays: Self.lookbackDays)
+    let instructions = self.instructions()
     let forceFallback = !ContextLoggingPreference.isEnabled || OfflineMode.isEnabled
     let learned = Self.rankLearned(from: instructions)
     let counts = Self.usageCounts(from: instructions)
@@ -300,14 +327,16 @@ final class QuickActionStore {
   }
 
   /// Also show prompts learned from usage. Unset → true.
-  static var learnedEnabled: Bool {
-    UserDefaults.standard.object(
+  static var learnedEnabled: Bool { learnedEnabled(in: .standard) }
+
+  private static func learnedEnabled(in defaults: UserDefaults) -> Bool {
+    defaults.object(
       forKey: UserDefaultsKeys.dictatePromptLearnedQuickActionsEnabled) as? Bool ?? true
   }
 
   /// The user's own quick prompts in display order. May include blanks still being edited.
-  static func storedCustomTexts() -> [String] {
-    UserDefaults.standard.stringArray(forKey: UserDefaultsKeys.dictatePromptCustomQuickActions) ?? []
+  static func storedCustomTexts(in defaults: UserDefaults = .standard) -> [String] {
+    defaults.stringArray(forKey: UserDefaultsKeys.dictatePromptCustomQuickActions) ?? []
   }
 
   /// Groups prompt instructions, drops same-kind single-word duplicates across languages
@@ -378,8 +407,9 @@ final class QuickActionStore {
   /// whether that key is in `current()`. `current()` runs before the lock: NSLock does not re-enter.
   func usageSummary() -> [[String: Any]] {
     let onCard = Set(current().map(\.key))
+    let saving = savingUsageData()
     cacheLock.lock()
-    let learned = cachedLearned
+    let learned = saving ? cachedLearned : []
     let counts = cachedCounts
     cacheLock.unlock()
 
@@ -399,7 +429,7 @@ final class QuickActionStore {
         text: action.text, uses: counts[action.key] ?? 0, own: own,
         onCard: onCard.contains(action.key), index: rows.count))
     }
-    for action in Self.customActions(from: Self.storedCustomTexts()) { append(action, own: true) }
+    for action in Self.customActions(from: Self.storedCustomTexts(in: defaults)) { append(action, own: true) }
     for action in learned { append(action, own: false) }
     rows.sort { lhs, rhs in
       if lhs.uses != rhs.uses { return lhs.uses > rhs.uses }
