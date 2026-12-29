@@ -25,6 +25,8 @@ import sys
 from datetime import datetime, timezone
 
 OUTAGE_MARKER = "was not acquired by Runner"
+# release.yml's build job fails on purpose when the outage cancelled "Hermetic tests" next to it.
+SECONDARY_MARKER = "Hermetic tests finished with conclusion 'cancelled'; not publishing."
 MAX_RERUNS = 2
 BACKOFF_MIN = 60
 MAX_OUTAGE_ATTEMPTS = 12
@@ -32,19 +34,26 @@ NON_RED = {"success", "skipped", "neutral", "cancelled"}
 RUN_ID_RE = re.compile(r"/actions/runs/(\d+)")
 
 
+def _annotated(job, marker):
+    return any(marker in (m or "") for m in (job.get("annotations") or []))
+
+
 def is_runner_outage(jobs):
-    """jobs: list of {"conclusion": str|None, "annotations": [messages]}."""
+    """jobs: list of {"conclusion": str|None, "annotations": [messages]}.
+
+    Every cancelled job must carry the outage marker. The only failure tolerated next to them is
+    the release build's "my test job was cancelled" one (SECONDARY_MARKER).
+    """
     if not jobs:
         return False
     cancelled = [j for j in jobs if j.get("conclusion") == "cancelled"]
     if not cancelled:
         return False
-    if any(j.get("conclusion") not in NON_RED for j in jobs):
+    if any(j.get("conclusion") not in NON_RED
+           and not (j.get("conclusion") == "failure" and _annotated(j, SECONDARY_MARKER))
+           for j in jobs):
         return False
-    return all(
-        any(OUTAGE_MARKER in (m or "") for m in (j.get("annotations") or []))
-        for j in cancelled
-    )
+    return all(_annotated(j, OUTAGE_MARKER) for j in cancelled)
 
 
 def is_undecided(status, jobs):
@@ -108,20 +117,24 @@ def fetch(repo, run_id):
     """Returns (run_attempt, jobs, updated_at, status) for the latest attempt.
 
     updated_at is the run's finish time and moves forward with each attempt. Annotations are
-    fetched only for cancelled jobs.
+    fetched for cancelled jobs, and for failed jobs only if a cancelled one lost its runner.
     """
     run = _gh_json(f"repos/{repo}/actions/runs/{run_id}")
     attempt = int(run.get("run_attempt") or 0)
     updated_at = run.get("updated_at")
     data = _gh_json(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
-    jobs = []
-    for j in data.get("jobs") or []:
-        conclusion = j.get("conclusion")
-        messages = []
-        if conclusion == "cancelled":
-            ann = _gh_json(f"repos/{repo}/check-runs/{j['id']}/annotations")
-            messages = [a.get("message") or "" for a in ann or []]
-        jobs.append({"conclusion": conclusion, "annotations": messages})
+    raw = data.get("jobs") or []
+    jobs = [{"conclusion": j.get("conclusion"), "annotations": []} for j in raw]
+
+    def annotate(conclusion):
+        for j, out in zip(raw, jobs):
+            if out["conclusion"] == conclusion:
+                ann = _gh_json(f"repos/{repo}/check-runs/{j['id']}/annotations")
+                out["annotations"] = [a.get("message") or "" for a in ann or []]
+
+    annotate("cancelled")
+    if any(_annotated(j, OUTAGE_MARKER) for j in jobs):
+        annotate("failure")
     return attempt, jobs, updated_at, run.get("status")
 
 

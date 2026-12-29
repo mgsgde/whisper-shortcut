@@ -109,3 +109,10 @@ again once the latest attempt is at least `MERGE_TRAIN_OUTAGE_BACKOFF_MIN` minut
 60), up to `MERGE_TRAIN_MAX_OUTAGE_ATTEMPTS` (default 12). A run inside that gap is `wait` (not
 red, not merged); past the cap it counts red as before. A PR whose only red checks are cancelled
 shows as pending in `stale-prs.sh`.
+
+**Release tag builds.** The train only watches PRs and `main`. The `v*` tag build ("Build and
+Release") is watched by `scripts/release-nightly-job.sh` on every tick, with the same helper:
+an outage re-runs the whole run (not only the failed jobs, because the build job depends on the
+"Hermetic tests" result of the same run), any other failure mails once per tag. The helper also
+counts the build job's "Hermetic tests finished with conclusion 'cancelled'" failure as part of
+the outage. Details are in that script's header.

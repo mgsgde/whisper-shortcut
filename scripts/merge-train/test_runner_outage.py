@@ -46,6 +46,65 @@ class IsRunnerOutage(unittest.TestCase):
             [job("skipped"), job("neutral"), job("cancelled", MARKED)]))
 
 
+SECONDARY = ["Process completed with exit code 1.",
+             "Hermetic tests finished with conclusion 'cancelled'; not publishing."]
+
+
+class ReleaseBuildShapes(unittest.TestCase):
+    def test_tests_cancelled_build_failed_on_it(self):
+        self.assertTrue(ro.is_runner_outage([job("cancelled", MARKED), job("failure", SECONDARY)]))
+
+    def test_both_cancelled(self):
+        self.assertTrue(ro.is_runner_outage([job("cancelled", MARKED), job("cancelled", MARKED)]))
+
+    def test_tests_passed_build_cancelled(self):
+        self.assertTrue(ro.is_runner_outage([job("success"), job("cancelled", MARKED)]))
+
+    def test_secondary_failure_without_outage_marker(self):
+        self.assertFalse(ro.is_runner_outage([job("cancelled", NOTICE), job("failure", SECONDARY)]))
+
+    def test_secondary_failure_without_cancelled_job(self):
+        self.assertFalse(ro.is_runner_outage([job("success"), job("failure", SECONDARY)]))
+
+    def test_tests_really_failed(self):
+        failed_wait = ["Hermetic tests finished with conclusion 'failure'; not publishing."]
+        self.assertFalse(ro.is_runner_outage([job("failure"), job("failure", failed_wait)]))
+
+    def test_genuine_failure_next_to_secondary(self):
+        self.assertFalse(ro.is_runner_outage(
+            [job("cancelled", MARKED), job("failure", SECONDARY),
+             job("failure", ["Process completed with exit code 65."])]))
+
+
+class FetchAnnotations(unittest.TestCase):
+    def run_fetch(self, jobs, annotations):
+        asked = []
+
+        def fake(path):
+            if path.endswith("/annotations"):
+                job_id = int(path.split("/")[-2])
+                asked.append(job_id)
+                return [{"message": m} for m in annotations.get(job_id, [])]
+            if "/jobs" in path:
+                return {"jobs": [{"id": i, "conclusion": c} for i, c in jobs]}
+            return {"run_attempt": 1, "status": "completed", "updated_at": "2026-12-01T22:00:00Z"}
+
+        original, ro._gh_json = ro._gh_json, fake
+        try:
+            return ro.check("o/r", 1, now=NOW), asked
+        finally:
+            ro._gh_json = original
+
+    def test_secondary_failure_is_read_from_the_annotations(self):
+        verdict, asked = self.run_fetch([(1, "cancelled"), (2, "failure")],
+                                        {1: MARKED, 2: SECONDARY})
+        self.assertEqual((verdict, asked), ("rerun 1", [1, 2]))
+
+    def test_failed_jobs_are_not_asked_without_an_outage(self):
+        verdict, asked = self.run_fetch([(1, "success"), (2, "failure")], {})
+        self.assertEqual((verdict, asked), ("red 1", []))
+
+
 class Decide(unittest.TestCase):
     def test_attempts_1_and_2_rerun_regardless_of_time(self):
         for attempt in (1, 2):
