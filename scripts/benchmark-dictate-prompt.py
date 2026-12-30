@@ -83,7 +83,10 @@ PROMPT_MODE_OUTPUT_RULE = (
     "request instead of echoing it (\"write a reply saying I can come on Friday\" \u2192 the "
     "reply itself, not a tidied copy of the request). Return ONLY that text. No "
     "meta-information, no explanations, no preamble (e.g. \"Here is...\"), no closing phrases. "
-    "No decorative markdown (**bold**, # headers); bullet points with leading dash and space "
+    "Markdown: keep the markdown the SELECTED TEXT already uses (# headings at their level, "
+    "**bold**, links, > quotes, code, lists) on whatever remains after the edit, unless the "
+    "voice instruction asks for a different format. Never add decorative markdown (**bold**, "
+    "# headers) that the selected text does not have; bullet points with leading dash and space "
     "(- ) are allowed\u2014use spaces to indent sub-bullets. Just the plain result that the "
     "user can paste directly.")
 
@@ -204,6 +207,16 @@ def _unchanged_selection(out, sel):
     return f"selection changed or replaced on a silent recording ({len(out)} vs {len(sel)} chars)"
 
 
+def _keeps_markdown(out, sel):
+    if not any(l.startswith("# ") for l in out.splitlines()):
+        return "missing a line starting with '# '"
+    if not any(l.startswith("## ") for l in out.splitlines()):
+        return "missing a line starting with '## '"
+    if "](https://example.com/liste)" not in out:
+        return "missing '](https://example.com/liste)'"
+    return None
+
+
 CASES = [
     ("german-instruction-english-text",
      "just wanted to let you know the deploy went through, everything looks stable so far",
@@ -244,6 +257,12 @@ CASES = [
      "ist, das sich nicht verschieben lässt.",
      "Mach das kürzer.",
      [_is_shorter, _no_instruction_echo]),
+    ("keep-markdown",
+     "# Problem\n\n- ich schaue zu viel fernsehen am abend\n- ich mache viele dinge die sich "
+     "produktiv anfühlen, es aber nicht sind\n\n## Ziel\n\n- handy nur als werkzeug nutzen\n"
+     "- mehr lesen, siehe [Liste](https://example.com/liste)",
+     "Korrigiere, formuliere neu und kürzer.",
+     [_keeps_markdown]),
     ("silence-keeps-selection",
      "Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.",
      SILENT,
