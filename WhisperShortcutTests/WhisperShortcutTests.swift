@@ -21,18 +21,41 @@ struct LLMProviderRoundtripTests {
 
     private static let prompt = "Reply with exactly the word: pong"
 
+    /// Runs a live chat roundtrip and asserts a non-empty reply, but treats a provider quota or
+    /// rate-limit answer as "not run" rather than a failure, same as
+    /// `TranscriptionRoundtripTests.expectTranscript`.
+    private static func expectReply(
+        _ label: String,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        _ generate: () async throws -> String
+    ) async throws {
+        do {
+            let reply = try await generate()
+            #expect(!reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    "\(label) returned an empty reply", sourceLocation: sourceLocation)
+        } catch let error as TranscriptionError {
+            switch error {
+            case .rateLimited, .quotaExceeded, .billingRequired:
+                print("SKIP: \(label) roundtrip — provider quota/rate limit (\(error)), not a code failure")
+            default:
+                throw error
+            }
+        }
+    }
+
     @Test(
         "Gemini provider returns a non-empty reply",
         .enabled(if: KeychainManager.shared.hasNonEmpty(.google),
                  "No Google API key (env WHISPERSHORTCUT_GOOGLE_API_KEY or Keychain)")
     )
     func gemini() async throws {
-        let reply = try await GeminiChatProvider.shared.generateText(
-            // Track the shipped chat/Dictate Prompt default rather than a pinned tier.
-            model: SettingsDefaults.selectedChatModel.rawValue,
-            prompt: Self.prompt
-        )
-        #expect(!reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        try await Self.expectReply("Gemini") {
+            try await GeminiChatProvider.shared.generateText(
+                // Track the shipped chat/Dictate Prompt default rather than a pinned tier.
+                model: SettingsDefaults.selectedChatModel.rawValue,
+                prompt: Self.prompt
+            )
+        }
     }
 
     @Test(
@@ -41,11 +64,12 @@ struct LLMProviderRoundtripTests {
                  "No OpenAI API key (env WHISPERSHORTCUT_OPENAI_API_KEY or Keychain)")
     )
     func openai() async throws {
-        let reply = try await OpenAIChatProvider.shared.generateText(
-            model: PromptModel.openaiGPT5Mini.rawValue,
-            prompt: Self.prompt
-        )
-        #expect(!reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        try await Self.expectReply("OpenAI") {
+            try await OpenAIChatProvider.shared.generateText(
+                model: PromptModel.openaiGPT5Mini.rawValue,
+                prompt: Self.prompt
+            )
+        }
     }
 
     @Test(
@@ -54,10 +78,11 @@ struct LLMProviderRoundtripTests {
                  "No xAI API key (env WHISPERSHORTCUT_XAI_API_KEY or Keychain)")
     )
     func grok() async throws {
-        let reply = try await GrokChatProvider.shared.generateText(
-            model: PromptModel.grok43.rawValue,
-            prompt: Self.prompt
-        )
-        #expect(!reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        try await Self.expectReply("Grok") {
+            try await GrokChatProvider.shared.generateText(
+                model: PromptModel.grok43.rawValue,
+                prompt: Self.prompt
+            )
+        }
     }
 }
