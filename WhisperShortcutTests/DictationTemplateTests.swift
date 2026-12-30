@@ -475,6 +475,14 @@ struct DictationTemplateTests {
     #expect(!prompt.contains(AppConstants.dictatePromptScreenshotSelectionSystemPrompt))
   }
 
+  @Test("The output rule keeps the selection's markdown and adds none")
+  func outputRuleKeepsSelectionMarkdown() {
+    let rule = AppConstants.promptModeOutputRule
+    #expect(rule.contains("keep the markdown the SELECTED TEXT already uses"))
+    #expect(rule.contains("Never add decorative markdown"))
+    #expect(!rule.contains("No decorative markdown"))
+  }
+
   @Test("A template turn sends no history and records none")
   func templateTurnHasNoHistory() {
     let turn = praxisTurn()
