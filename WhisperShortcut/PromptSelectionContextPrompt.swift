@@ -54,7 +54,11 @@ enum PromptSelectionContextPrompt {
     // No Return key on Allow: the dialog can appear while the user is typing, and a line break
     // must not count as consent.
     alert.addButton(withTitle: String(localized: "Allow")).keyEquivalent = ""
-    alert.addButton(withTitle: String(localized: "Only Without Selection")).keyEquivalent = "\u{1b}"
+    let decline = alert.addButton(withTitle: String(localized: "Only Without Selection"))
+    decline.keyEquivalent = "\u{1b}"
+    // With keyboard navigation on, Space presses the focused button: that must not be Allow either.
+    alert.layout()
+    alert.window.initialFirstResponder = decline
     return alert
   }
 
