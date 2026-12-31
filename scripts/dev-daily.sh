@@ -6,8 +6,10 @@
 # A Debug build ("WhisperShortcut Dev", com.magnusgoedde.whispershortcut.dev) is installed at
 # ~/Applications/WhisperShortcut Dev.app and used like the release (hotkeys, Fn key, MCP). The
 # launchd job com.whispershortcut.dev-daily runs `update` every 10 minutes: it fetches origin/main,
-# picks the newest main commit whose CI push run is green (gate; `touch build/dev-daily/no-ci-gate`
-# or no green run found = plain origin/main), builds it in a detached worktree (build/dev-daily/src, via rebuild-and-restart.sh --build-only),
+# picks the newest main commit whose code passed CI (gate: main's own push run is green, or a
+# merged PR's run was green on exactly the same code; `touch build/dev-daily/no-ci-gate` or no
+# green run found = plain origin/main; `touch build/dev-daily/strict-ci-gate` = always wait for
+# main's own run), builds it in a detached worktree (build/dev-daily/src, via rebuild-and-restart.sh --build-only),
 # stages the product and swaps it into place. A running Dev instance is only replaced when no
 # meeting records (meeting-guard.sh --dev-only) and the user has been idle for 90 s. A build that
 # does not survive 20 s after launch is rolled back and its SHA is remembered in bad-sha.
@@ -45,17 +47,53 @@ log() { echo "$(date '+%Y-%m-%d %H:%M:%S') dev-daily: $*"; }
 notify() { osascript -e "display notification \"$1\" with title \"WhisperShortcut Dev\"" >/dev/null 2>&1 || true; }
 read_state() { [[ -r "$STATE/$1" ]] && head -n1 "$STATE/$1" || true; }
 short() { echo "${1:0:8}"; }
-# green_sha: newest main commit whose CI push run succeeded; empty when unknown (no gh, offline,
+# gate_repo: GitHub nameWithOwner for MAIN_ROOT; empty when gh cannot answer.
+gate_repo() {
+  local repo
+  repo=$(cd "$MAIN_ROOT" && gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || return 0
+  [[ -n "$repo" ]] && echo "$repo"
+  return 0
+}
+# push_green_sha: newest main commit whose CI push run succeeded; empty when unknown (no gh, offline,
 # no push run yet) or when the kill switch $STATE/no-ci-gate exists.
-green_sha() {
+push_green_sha() {
   [[ -e "$STATE/no-ci-gate" ]] && return 0
   command -v gh >/dev/null 2>&1 || return 0
   local repo sha
-  repo=$(cd "$MAIN_ROOT" && gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || return 0
+  repo=$(gate_repo)
   [[ -n "$repo" ]] || return 0
   sha=$(gh run list --repo "$repo" --workflow CI --branch main --event push --status success --limit 1 \
     --json headSha -q '.[0].headSha' 2>/dev/null) || return 0
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] && echo "$sha"
+  return 0
+}
+# After a green push sha is known: unless $STATE/strict-ci-gate exists, a newer origin/main merge
+# whose PR CI already covered the same tree. When the push sha already equals origin/main, no extra
+# gh call. Prints the push sha when the shortcut does not apply.
+prefer_pr_verified() {
+  local sha="$1" origin_now verified repo
+  [[ -n "$sha" ]] || return 0
+  if [[ -e "$STATE/strict-ci-gate" ]]; then echo "$sha"; return 0; fi
+  origin_now=$(git -C "$MAIN_ROOT" rev-parse origin/main 2>/dev/null || true)
+  if [[ -z "$origin_now" || "$sha" == "$origin_now" ]]; then
+    echo "$sha"
+    return 0
+  fi
+  repo=$(gate_repo)
+  if [[ -z "$repo" ]]; then
+    echo "$sha"
+    return 0
+  fi
+  verified=$(pr_verified_sha "$MAIN_ROOT" "$repo" "$sha")
+  if [[ "$verified" =~ ^[0-9a-f]{40}$ ]]; then echo "$verified"; else echo "$sha"; fi
+  return 0
+}
+# green_sha: newest main commit whose code passed CI (push run, or a PR-verified merge of the same
+# tree). Empty when push_green_sha is empty. Stdout is the sha only.
+green_sha() {
+  local sha
+  sha=$(push_green_sha)
+  prefer_pr_verified "$sha"
   return 0
 }
 
@@ -182,7 +220,7 @@ cmd_status() {
     st_green=$(green_sha); st_head=$(origin_sha)
     if [[ -n "$st_green" && -n "$st_head" && "$st_green" != "$st_head" ]]; then
       st_behind=$(git -C "$MAIN_ROOT" rev-list --count "$st_green..$st_head" 2>/dev/null || true)
-      [[ -n "$st_behind" ]] && echo "held back:    $st_behind commit(s) (origin/main not green yet)"
+      [[ -n "$st_behind" ]] && echo "held back:    $st_behind commit(s) (their code has not passed CI yet)"
     fi
   fi
   echo "bad shas:     $(cat "$STATE/bad-sha" 2>/dev/null | tr '\n' ' ')"
@@ -196,8 +234,9 @@ cmd_update() {
   acquire_lock || exit 0
   git -C "$MAIN_ROOT" fetch -q origin main || { log "fetch failed"; exit 1; }
   local target installed was_running=false old_installed idle
-  local green
-  green=$(green_sha)
+  local green push
+  push=$(push_green_sha)
+  green=$(prefer_pr_verified "$push")
   if [[ -n "$green" ]] && { git -C "$MAIN_ROOT" cat-file -e "$green^{commit}" 2>/dev/null \
       || { git -C "$MAIN_ROOT" fetch -q origin "$green" 2>/dev/null && git -C "$MAIN_ROOT" cat-file -e "$green^{commit}" 2>/dev/null; }; }; then
     target="$green"
@@ -226,6 +265,11 @@ cmd_update() {
   fi
   if grep -qx "$target" "$STATE/bad-sha" 2>/dev/null; then exit 0; fi
 
+  if [[ -n "$push" && "$target" == "$green" && "$green" != "$push" ]]; then
+    if [[ "$(read_state staged-sha)" != "$target" || ! -d "$STATE/staged.app" ]]; then
+      log "PR CI already covered $(short "$target"), not waiting for main's own run"
+    fi
+  fi
   local brc=0
   build_target "$target" || brc=$?
   [[ "$brc" -eq 75 ]] && exit 0

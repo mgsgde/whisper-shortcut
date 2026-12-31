@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The merge train — every 20 minutes under launchd.
+# The merge train — every 5 minutes under launchd.
 #
 # Why: a finished PR with green CI should not wait for somebody to click merge. Dependabot PRs
 # sat open for a week; implementer and session PRs wait the same way. Ported from a sibling
@@ -15,7 +15,8 @@
 #
 # Why drain instead of one-at-a-time: two green PRs can still conflict semantically once both are
 # on main. That is caught by CI on main (ci.yml runs on push to main), and the Dev app only
-# installs green main commits (scripts/dev-daily.sh). The safety net is therefore a main-CI
+# installs main commits whose code passed CI (scripts/dev-daily.sh: main's own run green, or
+# the merged PR's run green on exactly the same code). The safety net is therefore a main-CI
 # brake: before merging anything, the newest completed CI push run on main is looked up; if it
 # is red, nothing is merged this tick, a notification fires and ONE mail per red sha goes out.
 # A run whose jobs were only cancelled by a GitHub hosted-runner outage is not red. The train

@@ -210,7 +210,7 @@ Both switches must be `1` in `~/.config/whispershortcut-implementer/env` before 
 does anything: `IMPLEMENTER_ENABLED` (master) and `IMPLEMENTER_TICK_ENABLED` (schedule only).
 Tick log: `build/logs/implementer/tick-<date>.log`.
 
-**Merge train (separate, not an agent):** `scripts/merge-train/train.sh`, every 20 min under launchd,
+**Merge train (separate, not an agent):** `scripts/merge-train/train.sh`, every 5 min under launchd,
 merges every open, non-draft PR by the repo owner or Dependabot once CI is green, every green candidate each tick
 (opt-out since 2026-11-10: labels `hold` / `needs-device-test` keep a PR out; external and
 `implementer/` PRs need an explicit `merge-train` label). `stale-prs.sh` logs a list of PRs open

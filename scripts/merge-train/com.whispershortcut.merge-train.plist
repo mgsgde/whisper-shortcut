@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Merge train: every 20 minutes, merge open non-draft PRs into main once CI is green.
+  Merge train: every 5 minutes, merge open non-draft PRs into main once CI is green.
   Opt-out: hold, needs-device-test, merge-train-failed, drafts, implementer/ branches and
   other authors unless labelled merge-train. See scripts/merge-train/README.md.
 
@@ -35,7 +35,7 @@ fi
 exec bash scripts/merge-train/train.sh</string>
     </array>
     <key>StartInterval</key>
-    <integer>1200</integer>
+    <integer>300</integer>
     <key>RunAtLoad</key>
     <false/>
     <key>StandardOutPath</key>

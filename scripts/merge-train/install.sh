@@ -52,7 +52,7 @@ if (( ${#missing[@]} > 0 )); then
 fi
 
 mkdir -p "$AGENTS" "$STATE"
-install_plist "com.whispershortcut.merge-train" "every 20 minutes"
+install_plist "com.whispershortcut.merge-train" "every 5 minutes"
 install_plist "com.whispershortcut.stale-prs" "Mondays at 08:30"
 echo
 echo "Pause:    touch ${STATE}/PAUSED    # the train only; the Monday list still runs"
