@@ -146,10 +146,10 @@ merges or releases by hand, and there is no deployment session to hand over to. 
    <the test classes your change touches>`, output quoted in the PR body. The full plan is CI's
    job and the nightly job's, not yours: a full local run holds the Mac's one build slot for
    minutes and every other session waits on it.
-2. **Merge train** (`scripts/merge-train/`, every 20 min): merges every green, conflict-free PR of
+2. **Merge train** (`scripts/merge-train/`, every 5 min): merges every green, conflict-free PR of
    the repo owner in one tick, without updating branches first. CI runs again on `main` after
    each push; while `main` is red the train pauses and mails.
-3. **Dev app** (`scripts/dev-daily.sh`): installs only `main` commits whose CI run is green.
+3. **Dev app** (`scripts/dev-daily.sh`): installs only `main` commits whose code passed CI: main's own run is green, or the merged PR's run was green on exactly the same code.
 4. **Nightly release** (`scripts/release-nightly-job.sh`, launchd): once a night, if `main`
    changed since the last tag and its CI is green, it runs the full live test plan, writes the
    release notes, bumps the version, tags, and the GitHub release reaches **Latest**. Stable

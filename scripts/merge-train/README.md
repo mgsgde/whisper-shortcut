@@ -1,12 +1,13 @@
 # Merge train
 
 A finished PR with green CI should not wait for someone to click merge. Dependabot PRs sat open
-for a week. The merge train is a plain bash script under launchd (every 20 minutes) that merges
+for a week. The merge train is a plain bash script under launchd (every 5 minutes) that merges
 open, non-draft PRs against `main` on GitHub once their CI is green, unless the PR is opted out.
 Each tick drains the queue: every green, mergeable PR is merged, also when it is behind `main`. The
 train never updates branches. Two green PRs that clash semantically are caught by CI on `main`
 (`ci.yml` runs on push), a main-CI brake pauses the train while main is red, and the Dev app only
-installs green main commits.
+installs `main` commits whose code passed CI: main's own run is green, or the merged PR's run was
+green on exactly the same code.
 
 ## What qualifies
 

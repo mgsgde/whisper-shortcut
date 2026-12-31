@@ -109,3 +109,37 @@ daily_app_or() {
     echo "$1"
   fi
 }
+
+# The pull_request run tests the merge of the PR with main; when P1 is already contained in P2
+# and the trees match, that is byte for byte what main now holds, so waiting for the push run
+# only repeats it. PRs that were behind main do not qualify and still wait for main's own run.
+# Lives here because install_runner of an already installed updater copies only dev-daily.sh
+# and lib/daily-app.sh.
+# pr_verified_sha GIT_DIR_ROOT REPO GREEN_SHA
+# Newest commit on origin/main that is newer than GREEN_SHA and whose exact code already passed
+# CI as a pull request; prints nothing otherwise. Always returns 0.
+pr_verified_sha() {
+  local root="${1:-}" repo="${2:-}" green="${3:-}"
+  local commits m p1 p2 nparents tree_m tree_p2 pr_ok push_conc
+  [[ -n "$root" && -n "$repo" && -n "$green" ]] || return 0
+  commits=$(git -C "$root" rev-list --first-parent --max-count=10 origin/main 2>/dev/null) || return 0
+  for m in $commits; do
+    [[ "$m" == "$green" ]] && break
+    # a-c before any gh call. Any git/gh error means "does not qualify".
+    nparents=$(git -C "$root" rev-list --parents -n 1 "$m" 2>/dev/null | awk '{print NF-1}') || continue
+    [[ "$nparents" == 2 ]] || continue
+    p1=$(git -C "$root" rev-parse "$m^1" 2>/dev/null) || continue
+    p2=$(git -C "$root" rev-parse "$m^2" 2>/dev/null) || continue
+    git -C "$root" merge-base --is-ancestor "$p1" "$p2" 2>/dev/null || continue
+    tree_m=$(git -C "$root" rev-parse "$m^{tree}" 2>/dev/null) || continue
+    tree_p2=$(git -C "$root" rev-parse "$p2^{tree}" 2>/dev/null) || continue
+    [[ "$tree_m" == "$tree_p2" ]] || continue
+    pr_ok=$(gh run list --repo "$repo" --workflow CI --event pull_request --commit "$p2" --status success --limit 1 --json databaseId -q length 2>/dev/null) || continue
+    [[ "$pr_ok" == 1 ]] || continue
+    push_conc=$(gh run list --repo "$repo" --workflow CI --event push --commit "$m" --limit 1 --json conclusion -q '.[0].conclusion // ""' 2>/dev/null) || continue
+    [[ "$push_conc" == failure || "$push_conc" == timed_out ]] && continue
+    echo "$m"
+    break
+  done
+  return 0
+}
