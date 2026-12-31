@@ -4387,6 +4387,14 @@ class MenuBarController: NSObject {
           styleExamples: isTemplate ? nil : self.speechService.lastPromptStyleExamples,
           styleContext: isTemplate ? nil : self.speechService.lastPromptStyleContext,
           memoryStyleRules: isTemplate ? nil : self.speechService.lastPromptMemoryStyleRules)
+        #if !APP_STORE
+        if !isTemplate, self.speechService.lastPromptSelectionCaptured == true {
+          PromptSelectionContextPrompt.scheduleAfterEditRun { [weak self] in
+            guard let self else { return true }
+            return self.appState.isBusy || self.appState == .speaking || self.isLiveMeetingActive
+          }
+        }
+        #endif
         // A spoken result is not a writing sample and is not kept as a template recording.
         guard !speakResult else { return }
         // Keep the audio when this run was a template turn. A meeting segment has no job.

@@ -10,6 +10,8 @@ struct SpeechToPromptSettingsTab: View {
   @FocusState.Binding var focusedField: SettingsFocusField?
   /// Live Screen Recording status for the caption under Front window picture.
   @State private var screenRecordingStatus = PermissionStatusChecker.status(for: .screenRecording)
+  /// Screen context was switched on before it covered selected text, and the user has not agreed yet.
+  @State private var selectionConsentPending = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -182,6 +184,7 @@ struct SpeechToPromptSettingsTab: View {
         isOn: $viewModel.data.promptSendsFocusedFieldText,
         alertTitle: "Send the text around the cursor?",
         alertMessage: MCPSettingsCatalog.consentText(for: "dictate_prompt.field_text_context") ?? "",
+        onAllow: { PromptSelectionContextConsent.grant(.fieldText) },
         save: { Task { await viewModel.saveSettings() } }
       )
 
@@ -201,6 +204,7 @@ struct SpeechToPromptSettingsTab: View {
         alertTitle: "Send a picture of the front window?",
         alertMessage: MCPSettingsCatalog.consentText(for: "dictate_prompt.screenshot_context") ?? "",
         onAllow: {
+          PromptSelectionContextConsent.grant(.windowImage)
           Task {
             do {
               _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -222,12 +226,34 @@ struct SpeechToPromptSettingsTab: View {
       if viewModel.data.screenshotInPromptMode {
         screenRecordingStatusRow
       }
+
+      if selectionConsentPending,
+        viewModel.data.promptSendsFocusedFieldText || viewModel.data.screenshotInPromptMode
+      {
+        HStack(spacing: 8) {
+          Text("Used only when nothing is selected.")
+            .font(.callout)
+            .foregroundColor(.secondary)
+          Button("Also Use With Selected Text…") {
+            PromptSelectionContextPrompt.present(onFinish: refreshSelectionConsent)
+          }
+          .buttonStyle(.bordered)
+          .controlSize(.small)
+          .pointerCursorOnHover()
+        }
+      }
       #endif
     }
-    .onAppear(perform: refreshScreenRecordingStatus)
+    .onAppear {
+      refreshScreenRecordingStatus()
+      refreshSelectionConsent()
+    }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       refreshScreenRecordingStatus()
+      refreshSelectionConsent()
     }
+    .onChange(of: viewModel.data.promptSendsFocusedFieldText) { refreshSelectionConsent() }
+    .onChange(of: viewModel.data.screenshotInPromptMode) { refreshSelectionConsent() }
   }
 
   /// Live Screen Recording status, plus Allow… while it is not granted.
@@ -252,6 +278,10 @@ struct SpeechToPromptSettingsTab: View {
 
   private func refreshScreenRecordingStatus() {
     screenRecordingStatus = PermissionStatusChecker.status(for: .screenRecording)
+  }
+
+  private func refreshSelectionConsent() {
+    selectionConsentPending = !PromptSelectionContextConsent.pendingKinds().isEmpty
   }
 
   // MARK: - Usage Instructions

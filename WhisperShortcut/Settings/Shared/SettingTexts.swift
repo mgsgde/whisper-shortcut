@@ -86,7 +86,7 @@ enum SettingTexts {
   static let fieldTextContext = SettingText(
     id: "dictate_prompt.field_text_context",
     title: LocalizedStringResource("Text around cursor:"),
-    caption: LocalizedStringResource("When nothing is selected, sends the text of the field you are writing in, up to 3,000 characters before the cursor and 1,000 after, so the result fits what is already there. Never from password fields or password managers."),
+    caption: LocalizedStringResource("Sends the text of the field you are writing in, up to 3,000 characters before the cursor or selection and 1,000 after, so the result fits what is already there. Never from password fields or password managers."),
     inIndex: true)
 
   static let dictatePromptModel = SettingText(
@@ -98,7 +98,7 @@ enum SettingTexts {
   static let screenshotContext = SettingText(
     id: "dictate_prompt.screenshot_context",
     title: LocalizedStringResource("Front window picture:"),
-    caption: LocalizedStringResource("When nothing is selected, sends a picture of the front window, never the whole screen, unless the text around the cursor already gives enough to go on. Never for password fields or password managers."),
+    caption: LocalizedStringResource("Sends a picture of the front window, never the whole screen, unless the text around the cursor already gives enough to go on. Never for password fields or password managers."),
     inIndex: true)
 
   static let temperature = SettingText(
