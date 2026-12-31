@@ -1,8 +1,9 @@
 import Foundation
 
 /// Anthropic Claude implementation of `LLMChatProvider` via the Messages API.
-/// Chat-only: no Dictate Prompt / TTS path. Docs:
-/// https://platform.claude.com/docs/en/api/messages
+/// Chat stays on Sonnet 5.5. Dictate Prompt uses Sonnet 5.6 on the transcribe-first
+/// text path (`SpeechService.executePromptWithLocal`); Claude hears no audio. No TTS path.
+/// Docs: https://platform.claude.com/docs/en/api/messages
 final class AnthropicChatProvider: LLMChatProvider {
   static let shared = AnthropicChatProvider()
 

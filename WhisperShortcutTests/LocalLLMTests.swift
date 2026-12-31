@@ -92,6 +92,16 @@ struct LocalLLMTests {
     #expect(Qwen3ModelType.voiceDesign.minimumPhysicalMemoryGB == 32)
   }
 
+  @Test("Dictate Prompt finish reasons: length and max_tokens truncate; refusal is distinct")
+  func localPromptFinishReasons() {
+    #expect(SpeechService.localPromptFinish(from: "length") == .truncated)
+    #expect(SpeechService.localPromptFinish(from: "max_tokens") == .truncated)
+    #expect(SpeechService.localPromptFinish(from: "refusal") == .refused)
+    #expect(SpeechService.localPromptFinish(from: "stop") == .complete)
+    #expect(SpeechService.localPromptFinish(from: "end_turn") == .complete)
+    #expect(SpeechService.localPromptFinish(from: nil) == .complete)
+  }
+
   @Test("Gemma 4 26B A4B is a Dictate Prompt option that needs 32 GB")
   func gemma426BA4BNeeds32GB() {
     #expect(PromptModel.forLocalLLMModel(.gemma426BA4B) == .localMLXGemma426BA4B)

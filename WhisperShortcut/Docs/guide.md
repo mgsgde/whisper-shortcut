@@ -224,7 +224,7 @@ In Settings → Privacy & Permissions, check that **Save usage data** is on (new
   - **OpenAI**: GPT Transcribe (the default dictation model), GPT chat models, GPT Audio Dictate Prompt
   - **Google Gemini**: transcription, Dictate Prompt, chat, Read Aloud, the Writing Style profile, live meetings, YouTube videos in chat
   - **xAI**: Grok Speech-to-Text, Grok chat models (with X search), Grok Voice TTS
-  - **Anthropic**: Claude chat models
+  - **Anthropic**: Claude chat models, and Claude Sonnet 5.6 for Dictate Prompt (your voice is transcribed first with your Dictate model)
   - **OpenRouter**: connect with one click during onboarding or in Settings → Accounts (no key to copy; the flow creates the account if you do not have one; the same connection covers Dictate and Chat), or paste a key manually
   - **Your own server**: any OpenAI-compatible endpoint (LiteLLM, Azure OpenAI, Vertex AI) for Dictate, Dictate Prompt, Chat and Read Aloud
   - **ChatGPT plan**: Chat only, GitHub download only, no key (see ChatGPT plan in Chat)

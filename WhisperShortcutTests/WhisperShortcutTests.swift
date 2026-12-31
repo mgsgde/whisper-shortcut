@@ -16,7 +16,7 @@ import Foundation
 /// xcodebuild command line, falling back to the Keychain — env injection avoids
 /// the macOS Keychain ACL prompt that the `xctest` binary would otherwise
 /// trigger on every run.
-@Suite("LLM provider roundtrip (live)", .tags(.liveNetwork), .enabled(if: !TestRun.isHermetic))
+@Suite("LLM provider roundtrip (live)", .serialized, .tags(.liveNetwork), .enabled(if: !TestRun.isHermetic))
 struct LLMProviderRoundtripTests {
 
     private static let prompt = "Reply with exactly the word: pong"
@@ -83,6 +83,49 @@ struct LLMProviderRoundtripTests {
                 model: PromptModel.grok43.rawValue,
                 prompt: Self.prompt
             )
+        }
+    }
+
+    @Test(
+        "Claude Sonnet 5.6 rewrites a selection in Dictate Prompt",
+        .enabled(if: KeychainManager.shared.hasNonEmpty(.anthropic),
+                 "No Anthropic API key (env WHISPERSHORTCUT_ANTHROPIC_API_KEY or Keychain)")
+    )
+    func claudeSonnet56DictatePrompt() async throws {
+        // `SpeechService.getPromptModel()` reads this key; restore the developer's pick afterwards.
+        let promptKey = UserDefaultsKeys.selectedPromptModel
+        let previousPromptModel = UserDefaults.standard.object(forKey: promptKey)
+        defer {
+            if let previousPromptModel {
+                UserDefaults.standard.set(previousPromptModel, forKey: promptKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: promptKey)
+            }
+        }
+        UserDefaults.standard.set(PromptModel.claudeSonnet56.rawValue, forKey: promptKey)
+
+        // Offline Mode blocks the Anthropic request (`OfflineModeURLProtocol`); same save/restore
+        // as `ChatModelLineupTests`.
+        let previousOffline = OfflineMode.isEnabled
+        defer { OfflineMode.setEnabled(previousOffline) }
+        OfflineMode.setEnabled(false)
+
+        // A typed instruction is a quick action: `performPrompt` skips the speech gate and
+        // `validateAudioFileFormat`, and `executePromptWithLocal` uses the text instead of
+        // transcribing. Later duration probes catch a missing file and return nil.
+        let audioURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dictate-prompt-unused-\(UUID().uuidString).wav")
+
+        try await Self.expectReply("Claude Sonnet 5.6 Dictate Prompt") {
+            let reply = try await SpeechService().executePrompt(
+                audioURL: audioURL,
+                instruction: "Korrigiere die Rechtschreibung",
+                selectedText: "Der Export hengt noch manchmal, wen man zwei Fenster offen hat."
+            )
+            #expect(reply.contains("hängt"), "reply should correct hengt → hängt: \(reply)")
+            #expect(reply.contains("wenn man"), "reply should correct wen man → wenn man: \(reply)")
+            #expect(!reply.contains("hengt"), "reply should not keep the misspelling hengt: \(reply)")
+            return reply
         }
     }
 }

@@ -41,7 +41,7 @@ enum APIKeyProvider: CaseIterable {
     case .xai:
       return "Add an xAI API key to use Grok models in the chat window. Get a key from the xAI console (link below)."
     case .anthropic:
-      return "Add an Anthropic API key to use Claude models in the chat window. Get a key from the Anthropic Console (link below)."
+      return "Add an Anthropic API key to use Claude models in Chat and Dictate Prompt. Get a key from the Anthropic Console (link below)."
     }
   }
 

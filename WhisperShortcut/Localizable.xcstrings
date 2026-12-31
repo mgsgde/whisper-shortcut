@@ -4134,12 +4134,12 @@
         }
       }
     },
-    "Add an Anthropic API key to use Claude models in the chat window. Get a key from the Anthropic Console (link below)." : {
+    "Add an Anthropic API key to use Claude models in Chat and Dictate Prompt. Get a key from the Anthropic Console (link below)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tragen Sie einen API-Schlüssel von Anthropic ein, um Claude-Modelle im Chat zu nutzen. Einen Schlüssel bekommen Sie in der Anthropic Console (Link unten)."
+            "value" : "Tragen Sie einen API-Schlüssel von Anthropic ein, um Claude-Modelle im Chat und in Dictate Prompt zu nutzen. Einen Schlüssel bekommen Sie in der Anthropic Console (Link unten)."
           }
         }
       }
@@ -4330,6 +4330,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ins Glossar:"
+          }
+        }
+      }
+    },
+    "Add your Anthropic API key in Settings → Accounts to use Dictate Prompt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tragen Sie unter Einstellungen → Konten Ihren Anthropic-API-Schlüssel ein, um Dictate Prompt zu nutzen."
           }
         }
       }
@@ -5000,6 +5010,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Sonnet 5.5 von Anthropic • Beste Balance aus Tempo und Intelligenz • Text + Bilder • 1 Mio. Kontext • Braucht API-Schlüssel von Anthropic"
+          }
+        }
+      }
+    },
+    "Anthropic's Claude Sonnet 5.6 • Stays close to your text when rewriting • Your voice is transcribed first • Needs an Anthropic API key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Sonnet 5.6 von Anthropic • Bleibt beim Umschreiben nah am Text • Ihre Stimme wird zuerst transkribiert • Braucht API-Schlüssel von Anthropic"
           }
         }
       }
@@ -6981,16 +7001,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude und andere Apps, die mit dem aktuellen Schlüssel eingerichtet sind, verlieren den Zugriff, bis Sie die neue Einrichtung dort einfügen."
-          }
-        }
-      }
-    },
-    "Claude can't process audio directly. Pick a Gemini, OpenAI GPT-Audio, or local model for Dictate Prompt." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude kann Audio nicht direkt verarbeiten. Wählen Sie für Dictate Prompt ein Gemini-, OpenAI-GPT-Audio- oder lokales Modell."
           }
         }
       }
