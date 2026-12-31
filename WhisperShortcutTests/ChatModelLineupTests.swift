@@ -131,12 +131,14 @@ struct ChatModelLineupTests {
         == "low")
   }
 
-  @Test("Claude Sonnet 5.6 is Dictate Prompt only; chat stays on 5.5")
-  func claudeSonnet56IsDictatePromptOnly() {
+  @Test("Claude Sonnet 5.6 is offered in Chat and Dictate Prompt; 5.5 stays the default")
+  func claudeSonnet56IsOfferedInChatAndDictatePrompt() {
     let sonnet56 = PromptModel.claudeSonnet56
     #expect(sonnet56.rawValue == "claude-sonnet-5-6")
     #expect(sonnet56.provider == .anthropic)
+    #expect(sonnet56.supportsTextChat)
     #expect(sonnet56.supportsDictatePrompt)
+    #expect(sonnet56.supportsGrounding)
     #expect(!sonnet56.dictatePromptUsesScreenshotSelection)
     #expect(sonnet56.shortAlias == "claudesonnet56")
     #expect(Set(PromptModel.allCases.map(\.shortAlias)).count == PromptModel.allCases.count)
@@ -144,12 +146,34 @@ struct ChatModelLineupTests {
     #expect(!PromptModel.claudeSonnet55.supportsDictatePrompt)
     #expect(!PromptModel.claudeOpus55.supportsDictatePrompt)
     #expect(SettingsDefaults.selectedPromptModel == .gemini38Flash)
+    #expect(ChatModelProvider.anthropic.defaultChatModel == .claudeSonnet55)
     let previousOffline = OfflineMode.isEnabled
     defer { OfflineMode.setEnabled(previousOffline) }
     OfflineMode.setEnabled(false)
     #expect(PromptModel.dictatePromptCapableModels.contains(.claudeSonnet56))
-    #expect(!PromptModel.chatModels.contains(.claudeSonnet56))
-    #expect(!PromptModel.textChatModels.contains(.claudeSonnet56))
+    #expect(PromptModel.chatModels.contains(.claudeSonnet56))
+    #expect(PromptModel.textChatModels.contains(.claudeSonnet56))
     #expect(PromptModel.chatModels.contains(.claudeSonnet55))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "sonnet 5.5", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeSonnet55))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "sonnet", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeSonnet56))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "claude 5.6", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeSonnet56))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "claude", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeSonnet55))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "opus", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeOpus55))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "claude fable", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeOpus55))
+    #expect(
+      ChatModelCommandResolver.resolve(argument: "haiku", currentSelection: .claudeSonnet55)
+        == .applied(model: .claudeHaiku55))
   }
 }

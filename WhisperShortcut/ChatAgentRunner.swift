@@ -135,6 +135,9 @@ final class ChatAgentRunner {
     // instead of burning another provider round trip per repeat (see ChatToolTurnMemo).
     let toolMemo = ChatToolTurnMemo()
     var lastRoundText = ""
+    // The system prompt must stay byte-identical within a tool loop (Claude rejects replayed
+    // thinking otherwise; every provider's prompt cache benefits).
+    let turnSystemInstruction = systemInstruction()
 
     toolLoop: for round in 0..<(maxToolRounds + 1) {
       // Final round: drop tools so the model has to answer from what it already gathered,
@@ -160,7 +163,7 @@ final class ChatAgentRunner {
       let stream = provider.sendChatStream(
         model: model,
         contents: currentContents,
-        systemInstruction: systemInstruction(),
+        systemInstruction: turnSystemInstruction,
         tools: roundTools,
         options: roundOptions)
       for try await event in stream {

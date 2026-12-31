@@ -18,6 +18,7 @@ struct ChatAgentRunnerTests {
     /// When the script runs out, repeat the last round (to model a model that never stops).
     var repeatLast = false
     private(set) var requests: [(contents: [[String: Any]], toolCount: Int, disableBuiltIns: Bool)] = []
+    private(set) var systemInstructions: [[String: Any]?] = []
 
     init(_ rounds: [[ChatStreamEvent]]) { self.rounds = rounds }
 
@@ -26,6 +27,7 @@ struct ChatAgentRunnerTests {
       tools: [LLMToolDeclaration], options: ChatRequestOptions
     ) -> AsyncThrowingStream<ChatStreamEvent, Error> {
       requests.append((contents, tools.count, options.disableBuiltInTools))
+      systemInstructions.append(systemInstruction)
       let events: [ChatStreamEvent]
       if !rounds.isEmpty && !(repeatLast && rounds.count == 1) {
         events = rounds.removeFirst()
@@ -53,7 +55,8 @@ struct ChatAgentRunnerTests {
     extraTools: [String] = [],
     handlers: [String: ChatToolContext.Handler] = [:],
     approve: @escaping (String, String, ToolApprovalPreview?, UUID) async -> Bool = { _, _, _, _ in true },
-    configGuard: @escaping (String) async -> WeakModelGuardDecision = { _ in .proceed }
+    configGuard: @escaping (String) async -> WeakModelGuardDecision = { _ in .proceed },
+    systemInstruction: @escaping () -> [String: Any] = { ["parts": [["text": "sys"]]] }
   ) -> ChatAgentRunner {
     ChatAgentRunner(
       provider: provider, model: "test-model",
@@ -62,7 +65,7 @@ struct ChatAgentRunnerTests {
       },
       maxToolRounds: maxToolRounds,
       steps: ToolStepsBuffer(),
-      systemInstruction: { ["parts": [["text": "sys"]]] },
+      systemInstruction: systemInstruction,
       options: { isFinal in ChatRequestOptions(disableBuiltInTools: isFinal) },
       toolContext: { ChatToolContext(sessionHandlers: handlers) },
       approve: approve,
@@ -368,5 +371,29 @@ struct ChatAgentRunnerTests {
     #expect(responses.count == 3)
     let ids = responses.map { ($0["functionResponse"] as? [String: Any])?["id"] as? String }
     #expect(ids == ["a", "b", "c"])
+  }
+
+  @Test("Every round of one turn gets the same system instruction")
+  func systemInstructionIsStableAcrossRounds() async throws {
+    let provider = ScriptedProvider([
+      [.functionCall(name: "fake_lookup", args: ["q": "x"], thoughtSignature: nil)],
+      [.textDelta("Found it.")],
+    ])
+    var calls = 0
+    let runner = makeRunner(
+      provider,
+      handlers: ["fake_lookup": { _ in ChatToolOutcome(response: ["ok": true]) }],
+      systemInstruction: {
+        calls += 1
+        return ["parts": [["text": "sys-\(calls)"]]]
+      })
+    _ = try await runner.run(contents: [["role": "user", "parts": [["text": "find"]]]])
+
+    #expect(provider.requests.count == 2)
+    #expect(calls == 1)
+    let first = provider.systemInstructions[0]?["parts"] as? [[String: Any]]
+    let second = provider.systemInstructions[1]?["parts"] as? [[String: Any]]
+    #expect(first?.first?["text"] as? String == "sys-1")
+    #expect(second?.first?["text"] as? String == "sys-1")
   }
 }

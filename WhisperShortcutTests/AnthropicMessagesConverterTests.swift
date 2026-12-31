@@ -127,27 +127,27 @@ struct AnthropicMessagesConverterTests {
   struct FinalRound: Sendable {
     let note: String
     let isFinalRound: Bool
-    let clientToolCount: Int
+    let toolCount: Int
     /// Nil means `messagesToolChoice` returns nil.
     let choiceType: String?
   }
 
   @Test(
-    "tool_choice none is only the final round when client tools are present, and the body keeps those tools",
+    "tool_choice none is only the final round when any tool is present, and the body keeps those tools",
     arguments: [
-      FinalRound(note: "final round with client tools", isFinalRound: true, clientToolCount: 3, choiceType: "none"),
-      FinalRound(note: "earlier round stays callable", isFinalRound: false, clientToolCount: 3, choiceType: nil),
-      FinalRound(note: "final round without client tools", isFinalRound: true, clientToolCount: 0, choiceType: nil),
+      FinalRound(note: "final round with client tools", isFinalRound: true, toolCount: 3, choiceType: "none"),
+      FinalRound(note: "earlier round stays callable", isFinalRound: false, toolCount: 3, choiceType: nil),
+      FinalRound(note: "final round without tools", isFinalRound: true, toolCount: 0, choiceType: nil),
     ])
   func finalRoundUsesToolChoiceNone(_ row: FinalRound) throws {
     let choice = AnthropicChatProvider.messagesToolChoice(
-      isFinalRound: row.isFinalRound, clientToolCount: row.clientToolCount)
+      isFinalRound: row.isFinalRound, toolCount: row.toolCount)
     if let choiceType = row.choiceType {
       #expect(choice?["type"] as? String == choiceType, "\(row.note)")
     } else {
       #expect(choice == nil, "\(row.note)")
     }
-    guard row.clientToolCount > 0 else { return }
+    guard row.toolCount > 0 else { return }
 
     let tool = LLMToolDeclaration(
       name: "fake_lookup", description: "Look something up",
@@ -214,5 +214,77 @@ struct AnthropicMessagesConverterTests {
 
     let responses = OpenAIResponsesAPIConverter.input(from: contents)
     #expect(responses.contains { ($0["type"] as? String) == "function_call" })
+  }
+
+  @Test("Web search stays on for a grounded final round and stays off for Dictate Prompt")
+  func shouldIncludeWebSearchByRound() {
+    let normal = ChatRequestOptions(useGrounding: true)
+    #expect(
+      AnthropicChatProvider.shouldIncludeWebSearch(
+        options: normal, enabledInSettings: true, rejected: false))
+
+    let final = ChatRequestOptions(
+      useGrounding: true, disableBuiltInTools: true, isFinalRound: true)
+    #expect(
+      AnthropicChatProvider.shouldIncludeWebSearch(
+        options: final, enabledInSettings: true, rejected: false))
+
+    let dictatePrompt = ChatRequestOptions(useGrounding: true, disableBuiltInTools: true)
+    #expect(
+      !AnthropicChatProvider.shouldIncludeWebSearch(
+        options: dictatePrompt, enabledInSettings: true, rejected: false))
+  }
+
+  @Test("A normal round and the final round send equal tools; the final round sets tool_choice none")
+  func finalRoundKeepsToolsAndSetsNone() throws {
+    let tool = LLMToolDeclaration(
+      name: "fake_lookup", description: "Look something up",
+      parameters: ["type": "object", "properties": [:] as [String: Any]])
+    let contents: [[String: Any]] = [
+      ["role": "user", "parts": [["text": "Find it"]]],
+    ]
+    func body(isFinal: Bool, tools: [LLMToolDeclaration], search: Bool) -> [String: Any] {
+      AnthropicChatProvider.requestBody(
+        model: "claude-sonnet-5-6",
+        contents: contents,
+        systemInstruction: nil,
+        tools: tools,
+        options: ChatRequestOptions(
+          useGrounding: search, disableBuiltInTools: isFinal, isFinalRound: isFinal),
+        includesWebSearch: search)
+    }
+
+    let normal = body(isFinal: false, tools: [tool], search: true)
+    let final = body(isFinal: true, tools: [tool], search: true)
+    let normalTools = try #require(normal["tools"] as? [[String: Any]])
+    let finalTools = try #require(final["tools"] as? [[String: Any]])
+    #expect(NSArray(array: normalTools).isEqual(finalTools))
+    #expect(normal["tool_choice"] == nil)
+    let finalChoice = try #require(final["tool_choice"] as? [String: Any])
+    #expect(finalChoice["type"] as? String == "none")
+
+    let searchOnlyNormal = body(isFinal: false, tools: [], search: true)
+    let searchOnlyFinal = body(isFinal: true, tools: [], search: true)
+    let searchNormalTools = try #require(searchOnlyNormal["tools"] as? [[String: Any]])
+    let searchFinalTools = try #require(searchOnlyFinal["tools"] as? [[String: Any]])
+    #expect(NSArray(array: searchNormalTools).isEqual(searchFinalTools))
+    #expect(searchOnlyNormal["tool_choice"] == nil)
+    let searchFinalChoice = try #require(searchOnlyFinal["tool_choice"] as? [String: Any])
+    #expect(searchFinalChoice["type"] as? String == "none")
+  }
+
+  @Test("requestBody carries the drop_block thinking safety net")
+  func requestBodyCarriesDropBlockThinking() throws {
+    let body = AnthropicChatProvider.requestBody(
+      model: "claude-sonnet-5-6",
+      contents: [["role": "user", "parts": [["text": "Hi"]]]],
+      systemInstruction: nil,
+      tools: [],
+      options: ChatRequestOptions(),
+      includesWebSearch: false)
+    let thinking = try #require(body["thinking"] as? [String: Any])
+    #expect(thinking["type"] as? String == "adaptive")
+    let binding = try #require(thinking["block_binding"] as? [String: Any])
+    #expect(binding["prefix_mismatch_behavior"] as? String == "drop_block")
   }
 }

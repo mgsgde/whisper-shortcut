@@ -201,8 +201,8 @@ enum PromptModel: String, CaseIterable {
   /// forced `tool_choice` — see `AnthropicChatProvider` for the thinking round-trip and
   /// structured-output path.
   case claudeSonnet55 = "claude-sonnet-5-5"
-  /// $2/$10 per 1M, same as 5.5. Dictate Prompt only; chat stays on 5.5 until multi-round
-  /// tool chats are tested on 5.6 (stricter check on replayed thinking blocks).
+  /// $2/$10 per 1M, same as 5.5. Chat and Dictate Prompt; 5.5 stays selectable and stays the
+  /// provider default.
   case claudeSonnet56 = "claude-sonnet-5-6"
   case claudeOpus55 = "claude-opus-5-5"
 
@@ -369,7 +369,7 @@ enum PromptModel: String, CaseIterable {
     case .claudeSonnet55:
       return String(localized: "Anthropic's Claude Sonnet 5.5 • Best speed/intelligence balance • Text + images • 1M context • Needs an Anthropic API key")
     case .claudeSonnet56:
-      return String(localized: "Anthropic's Claude Sonnet 5.6 • Stays close to your text when rewriting • Your voice is transcribed first • Needs an Anthropic API key")
+      return String(localized: "Anthropic's Claude Sonnet 5.6 • Newest Sonnet, stays close to your text when rewriting • Text + images • 1M context • In Dictate Prompt your voice is transcribed first • Needs an Anthropic API key")
     case .claudeOpus55:
       return String(localized: "Anthropic's Claude Opus 5.5 • Deeper reasoning for hard questions • Text + images • 1M context • Needs an Anthropic API key")
     case .claudeHaiku55:
@@ -606,9 +606,6 @@ enum PromptModel: String, CaseIterable {
     // In-process MLX models power Dictate Prompt and Chat. The HTTP local server stays
     // Dictate-Prompt-only until its chat tool-calling path is validated separately.
     case .localModel:
-      return false
-    // Dictate Prompt only until multi-round tool chats are tested on 5.6.
-    case .claudeSonnet56:
       return false
     case .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return true

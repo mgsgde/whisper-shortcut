@@ -73,7 +73,7 @@ struct ImproveModelTests {
     #expect(preferred.isSubset(of: ChatViewModel.improveCapable))
     // A new strong model must be added to improvePreferred or knowingly to this list.
     let knownNotPreferred: Set<PromptModel> = [
-      .gemini4Neon, .gemini4Hydrogen, .claudeOpus55, .openaiGPT61Terra, .grok47,
+      .gemini4Neon, .gemini4Hydrogen, .claudeSonnet56, .claudeOpus55, .openaiGPT61Terra, .grok47,
     ]
     #expect(ChatViewModel.improveCapable == preferred.union(knownNotPreferred))
   }

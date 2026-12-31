@@ -5014,12 +5014,12 @@
         }
       }
     },
-    "Anthropic's Claude Sonnet 5.6 • Stays close to your text when rewriting • Your voice is transcribed first • Needs an Anthropic API key" : {
+    "Anthropic's Claude Sonnet 5.6 • Newest Sonnet, stays close to your text when rewriting • Text + images • 1M context • In Dictate Prompt your voice is transcribed first • Needs an Anthropic API key" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Sonnet 5.6 von Anthropic • Bleibt beim Umschreiben nah am Text • Ihre Stimme wird zuerst transkribiert • Braucht API-Schlüssel von Anthropic"
+            "value" : "Claude Sonnet 5.6 von Anthropic • Neuestes Sonnet, bleibt beim Umschreiben nah am Text • Text + Bilder • 1 Mio. Kontext • Bei Dictate Prompt wird Ihre Stimme zuerst transkribiert • Braucht API-Schlüssel von Anthropic"
           }
         }
       }
@@ -7081,6 +7081,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude hat mitten in der Antwort aufgehört: %@"
+          }
+        }
+      }
+    },
+    "Claude's structured reply did not match the expected format. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die strukturierte Antwort von Claude entsprach nicht dem erwarteten Format. Versuchen Sie es erneut."
           }
         }
       }
