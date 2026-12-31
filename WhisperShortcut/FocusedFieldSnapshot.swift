@@ -90,9 +90,9 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
     text: String, utf16Location: Int?, utf16Length: Int?
   ) -> String? {
     guard let utf16Location, let utf16Length, utf16Location >= 0, utf16Length > 0 else { return nil }
-    let end = utf16Location + utf16Length
     let units = text.utf16
-    guard end <= units.count else { return nil }
+    guard utf16Location <= units.count, utf16Length <= units.count - utf16Location else { return nil }
+    let end = utf16Location + utf16Length
     let unitIndex = units.index(units.startIndex, offsetBy: end)
     guard let index = unitIndex.samePosition(in: text) else { return nil }
     return String(text[index...])

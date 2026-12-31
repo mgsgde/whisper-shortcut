@@ -54,6 +54,8 @@ struct FocusedFieldSnapshotTests {
     #expect(FocusedFieldSnapshot.textAfterSelectionEnd(text: "abcdef", utf16Location: 2, utf16Length: 0) == nil)
     #expect(FocusedFieldSnapshot.textAfterSelectionEnd(text: "abcdef", utf16Location: 2, utf16Length: 99) == nil)
     #expect(FocusedFieldSnapshot.textAfterSelectionEnd(text: "abcdef", utf16Location: -1, utf16Length: 2) == nil)
+    #expect(FocusedFieldSnapshot.textAfterSelectionEnd(text: "abcdef", utf16Location: Int.max, utf16Length: 5) == nil)
+    #expect(FocusedFieldSnapshot.textAfterSelectionEnd(text: "abcdef", utf16Location: 1, utf16Length: Int.max) == nil)
 
     let emoji = "a😀b"
     #expect(FocusedFieldSnapshot.textAfterSelectionEnd(text: emoji, utf16Location: 1, utf16Length: 2) == "b")
