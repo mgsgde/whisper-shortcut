@@ -12,8 +12,29 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
   let textBeforeCaret: String
   /// At most 1000 characters, cut at the end (the start, nearest the caret, is kept).
   let textAfterCaret: String
+  /// Text after the END of the selection, clipped to `afterLimit`. Nil when the Accessibility
+  /// range is unreadable, has length 0, or its end is out of range / inside a surrogate pair.
+  let textAfterSelection: String?
+
+  init(
+    appName: String?, textBeforeCaret: String, textAfterCaret: String,
+    textAfterSelection: String? = nil
+  ) {
+    self.appName = appName
+    self.textBeforeCaret = textBeforeCaret
+    self.textAfterCaret = textAfterCaret
+    self.textAfterSelection = textAfterSelection
+  }
 
   var totalCount: Int { textBeforeCaret.count + textAfterCaret.count }
+
+  /// Characters of surrounding field text for this turn. Compose: `totalCount`. Edit: before
+  /// the caret plus after the selection, or nil when the selection end is unknown.
+  func contextCount(isComposeTurn: Bool) -> Int? {
+    if isComposeTurn { return totalCount }
+    guard let textAfterSelection else { return nil }
+    return textBeforeCaret.count + textAfterSelection.count
+  }
 
   static let beforeLimit = 3000
   static let afterLimit = 1000
@@ -61,6 +82,20 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
     let unitIndex = units.index(units.startIndex, offsetBy: utf16Location)
     guard let index = unitIndex.samePosition(in: text) else { return (text, "") }
     return (String(text[..<index]), String(text[index...]))
+  }
+
+  /// Text after the end of a UTF-16 selection. Nil when the range is unreadable, has length 0,
+  /// a negative location, or its end is out of range or inside a surrogate pair.
+  static func textAfterSelectionEnd(
+    text: String, utf16Location: Int?, utf16Length: Int?
+  ) -> String? {
+    guard let utf16Location, let utf16Length, utf16Location >= 0, utf16Length > 0 else { return nil }
+    let end = utf16Location + utf16Length
+    let units = text.utf16
+    guard end <= units.count else { return nil }
+    let unitIndex = units.index(units.startIndex, offsetBy: end)
+    guard let index = unitIndex.samePosition(in: text) else { return nil }
+    return String(text[index...])
   }
 
   /// The focused field, or nil when it cannot be read. Never throws. Safe off the main thread.
@@ -113,17 +148,25 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
       return ReadResult(snapshot: nil, bundleID: bundleID, reason: "value not text", allowsWindowImage: true)
     }
 
+    let range = selectedTextRange(of: element)
     let caret: Int? = {
-      guard let range = selectedTextRange(of: element), range.location >= 0 else { return nil }
+      guard let range, range.location >= 0 else { return nil }
       return range.location
     }()
     let split = splitAtCaret(text: text, utf16Location: caret)
     let clipped = clip(before: split.before, after: split.after)
+    let afterSelection: String? = {
+      guard let raw = textAfterSelectionEnd(
+        text: text, utf16Location: range?.location, utf16Length: range?.length)
+      else { return nil }
+      return raw.count > afterLimit ? String(raw.prefix(afterLimit)) : raw
+    }()
     return ReadResult(
       snapshot: FocusedFieldSnapshot(
         appName: frontmost?.localizedName,
         textBeforeCaret: clipped.before,
-        textAfterCaret: clipped.after),
+        textAfterCaret: clipped.after,
+        textAfterSelection: afterSelection),
       bundleID: bundleID,
       reason: "field",
       allowsWindowImage: true)
@@ -164,13 +207,14 @@ struct FocusedFieldSnapshot: Equatable, Sendable {
   }
 }
 
-/// Whether a Dictate Prompt compose turn still needs a picture of the front window, and the
+/// Whether a Dictate Prompt turn still needs a picture of the front window, and the
 /// text block that replaces that picture when the field already has text.
 enum PromptScreenContextDecision {
   static let minimumFieldChars = 200
 
-  /// True only for a compose turn that is not a template, with the setting on, a model that
-  /// accepts images, and a field that is missing or shorter than `minimumFieldChars`.
+  /// True when the turn is not a template, the setting is on, the model accepts images, and
+  /// the field is missing or shorter than `minimumFieldChars`. The field counts as missing
+  /// when `contextCount` is nil.
   static func wantsWindowImage(
     isComposeTurn: Bool,
     field: FocusedFieldSnapshot?,
@@ -178,8 +222,12 @@ enum PromptScreenContextDecision {
     modelAcceptsImages: Bool,
     isTemplate: Bool
   ) -> Bool {
-    guard isComposeTurn, !isTemplate, settingEnabled, modelAcceptsImages else { return false }
-    if let field, field.totalCount >= minimumFieldChars { return false }
+    guard !isTemplate, settingEnabled, modelAcceptsImages else { return false }
+    if let field, let count = field.contextCount(isComposeTurn: isComposeTurn),
+      count >= minimumFieldChars
+    {
+      return false
+    }
     return true
   }
 
@@ -188,16 +236,24 @@ enum PromptScreenContextDecision {
     fieldTextEnabled ? field : nil
   }
 
-  /// Context block for a compose turn whose field has text. Nil on a template turn (a template
-  /// writes a fixed format from what was spoken; the field must not leak into it), an edit turn,
-  /// with no field, or when the field is empty.
+  /// Context block for a turn whose field has text. Nil on a template turn (a template
+  /// writes a fixed format from what was spoken; the field must not leak into it), with no
+  /// field, or when the field is empty. On an edit turn, also nil when the selection end is
+  /// unknown or the surrounding count is 0.
   /// Also nil when the user has not opted in to sending field text (`fieldTextEnabled`).
   static func fieldBlock(
     _ field: FocusedFieldSnapshot?, isComposeTurn: Bool, isTemplate: Bool, fieldTextEnabled: Bool
   ) -> String? {
-    guard fieldTextEnabled, !isTemplate, isComposeTurn, let field, field.totalCount > 0 else { return nil }
+    guard fieldTextEnabled, !isTemplate, let field else { return nil }
     let trimmed = field.appName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let app = trimmed.isEmpty ? "unknown" : trimmed
-    return "TEXT FIELD THE RESULT WILL BE INSERTED INTO (app: \(app)). Context only: match its language, tone and names, and continue or answer it. Do not repeat it. [CURSOR] marks where the result goes:\n\(field.textBeforeCaret)[CURSOR]\(field.textAfterCaret)"
+    if isComposeTurn {
+      guard field.totalCount > 0 else { return nil }
+      return "TEXT FIELD THE RESULT WILL BE INSERTED INTO (app: \(app)). Context only: match its language, tone and names, and continue or answer it. Do not repeat it. [CURSOR] marks where the result goes:\n\(field.textBeforeCaret)[CURSOR]\(field.textAfterCaret)"
+    }
+    guard let after = field.textAfterSelection, let count = field.contextCount(isComposeTurn: false),
+      count > 0
+    else { return nil }
+    return "TEXT AROUND THE SELECTION (app: \(app)). Context only. The text to edit is the SELECTED TEXT below; it sits at [SELECTED TEXT]. Use the surrounding text only when the voice instruction refers to it (\"like the bullet above\") and to match its format, names and terms. Never edit it, never return it and never add facts from it that the instruction does not ask for:\n\(field.textBeforeCaret)[SELECTED TEXT]\(after)"
   }
 }

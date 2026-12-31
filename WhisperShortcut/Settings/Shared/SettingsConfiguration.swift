@@ -2631,10 +2631,12 @@ struct SettingsDefaults {
   // MARK: - Screenshot Settings
   /// Explicit opt-in: nothing from the screen except the user's own selection may leave the Mac
   /// without consent. When on and the focused field is empty, short or unreadable, Dictate Prompt
-  /// attaches a picture of the front window, never the whole screen. The key is unchanged.
+  /// attaches a picture of the front window, never the whole screen. Compose turns use this as
+  /// soon as the setting is on; edit turns also need renewed selection consent. The key is unchanged.
   static let screenshotInPromptMode = false
   /// Explicit opt-in (same reason): Dictate Prompt sends the text around the cursor of the focused
-  /// field (up to 3000 characters before, 1000 after) to the model.
+  /// field (up to 3000 characters before, 1000 after) to the model. Compose turns use this as soon
+  /// as the setting is on; edit turns also need renewed selection consent.
   static let promptSendsFocusedFieldText = false
   static let screenshotSaveEnabled = false
 

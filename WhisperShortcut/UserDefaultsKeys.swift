@@ -152,6 +152,14 @@ enum UserDefaultsKeys {
   static let screenshotInPromptMode = "screenshotInPromptMode"
   /// Bool: Dictate Prompt sends the text around the cursor of the focused field to the model. Absent → off.
   static let promptSendsFocusedFieldText = "promptSendsFocusedFieldText"
+  /// Bool: field-text context is waiting for renewed consent before it may be sent on an edit turn.
+  static let promptFieldTextSelectionConsentPending = "promptFieldTextSelectionConsentPending"
+  /// Bool: window-image context is waiting for renewed consent before it may be sent on an edit turn.
+  static let promptWindowImageSelectionConsentPending = "promptWindowImageSelectionConsentPending"
+  /// Bool: `PromptSelectionContextConsent.migrateIfNeeded` has run once. Absent → not yet migrated.
+  static let didMigratePromptSelectionContextConsent = "didMigratePromptSelectionContextConsent"
+  /// Bool: the user has already been asked to renew selection-context consent. Absent → not asked.
+  static let askedPromptSelectionContextConsent = "askedPromptSelectionContextConsent"
   /// When true, captured screenshots (the Screenshot shortcut and the in-chat button) are also written
   /// as PNG files into the user-selected folder, in addition to the clipboard.
   static let screenshotSaveEnabled = "screenshotSaveEnabled"

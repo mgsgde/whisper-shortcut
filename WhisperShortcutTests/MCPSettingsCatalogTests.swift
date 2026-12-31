@@ -167,6 +167,27 @@ struct MCPSettingsCatalogTests {
     #expect(env.box.writingStyleToggles == [true])
   }
 
+  @Test("Applying a Dictate Prompt context setting grants selection consent for that kind")
+  func applyingContextSettingGrantsSelectionConsent() throws {
+    let env = MCPTestEnv(level: .apply)
+    PromptSelectionContextConsent.migrateIfNeeded(in: env.testDefaults)
+    env.testDefaults.set(true, forKey: UserDefaultsKeys.promptSendsFocusedFieldText)
+    env.testDefaults.set(true, forKey: UserDefaultsKeys.promptFieldTextSelectionConsentPending)
+    env.testDefaults.set(true, forKey: UserDefaultsKeys.screenshotInPromptMode)
+    env.testDefaults.set(true, forKey: UserDefaultsKeys.promptWindowImageSelectionConsentPending)
+    #expect(!PromptSelectionContextConsent.coversSelection(.fieldText, in: env.testDefaults))
+    #expect(!PromptSelectionContextConsent.coversSelection(.windowImage, in: env.testDefaults))
+
+    let field = try #require(env.settingsCatalog.first { $0.id == "dictate_prompt.field_text_context" })
+    try field.apply(true)
+    #expect(PromptSelectionContextConsent.coversSelection(.fieldText, in: env.testDefaults))
+    #expect(!PromptSelectionContextConsent.coversSelection(.windowImage, in: env.testDefaults))
+
+    let window = try #require(env.settingsCatalog.first { $0.id == "dictate_prompt.screenshot_context" })
+    try window.apply(true)
+    #expect(PromptSelectionContextConsent.coversSelection(.windowImage, in: env.testDefaults))
+  }
+
   @Test("update_settings is a no-op when the value already matches")
   func updateNoOp() {
     let env = MCPTestEnv(level: .apply)

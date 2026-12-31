@@ -1340,6 +1340,9 @@ enum MCPSettingsCatalog {
       key: UserDefaultsKeys.promptSendsFocusedFieldText,
       defaultValue: SettingsDefaults.promptSendsFocusedFieldText,
       proposalOnly: true,
+      afterApply: { on in
+        if on { PromptSelectionContextConsent.grant(.fieldText, in: defaults) }
+      },
       consentText: consentText(for: "dictate_prompt.field_text_context")))
 
     // MARK: dictate_prompt.screenshot_context — on needs Screen Recording already granted.
@@ -1352,6 +1355,9 @@ enum MCPSettingsCatalog {
         deps.hasScreenRecordingPermission()
           ? nil
           : "Grant Screen Recording in Settings → Permissions first."
+      },
+      afterApply: { on in
+        if on { PromptSelectionContextConsent.grant(.windowImage, in: defaults) }
       },
       readValue: { DictationPreferences.screenshotInPromptModeEnabled(in: defaults) },
       consentText: consentText(for: "dictate_prompt.screenshot_context")))
