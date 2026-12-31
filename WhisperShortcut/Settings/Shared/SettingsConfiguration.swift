@@ -5,8 +5,8 @@ enum ChatModelProvider: String, CaseIterable {
   case gemini
   case grok
   case openai
-  /// Anthropic Claude via the Messages API. Chat-only for the first slice (no Dictate Prompt /
-  /// TTS path — Claude has no native audio STT/TTS in this app).
+  /// Anthropic Claude via the Messages API. Chat, plus Dictate Prompt with Sonnet 5.6
+  /// (transcribe first); no TTS.
   case anthropic
   /// User-configured OpenAI-compatible server (OpenInference, Azure OpenAI, Vertex AI, LiteLLM, self-hosted).
   /// Endpoint, model id, and optional API key are read from `OpenAIChatPreferences`. Selected explicitly in Chat.
@@ -641,8 +641,7 @@ enum PromptModel: String, CaseIterable {
   /// True when this model is offered in the chat-facing model lists: it must be able to power
   /// a text chat *and* not be superseded by a newer sibling.
   var isSelectableInChat: Bool {
-    if self == .claudeSonnet56 { return false }
-    return supportsTextChat && chatReplacement == nil
+    supportsTextChat && chatReplacement == nil
   }
 
   /// Gemini-only: the `thinkingConfig` dict to send on chat requests.
