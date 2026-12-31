@@ -130,4 +130,26 @@ struct ChatModelLineupTests {
       OpenAIChatProvider.reasoningEffort(.default, model: "gpt-6.1-terra", useCustomEndpoint: false)
         == "low")
   }
+
+  @Test("Claude Sonnet 5.6 is Dictate Prompt only; chat stays on 5.5")
+  func claudeSonnet56IsDictatePromptOnly() {
+    let sonnet56 = PromptModel.claudeSonnet56
+    #expect(sonnet56.rawValue == "claude-sonnet-5-6")
+    #expect(sonnet56.provider == .anthropic)
+    #expect(sonnet56.supportsDictatePrompt)
+    #expect(!sonnet56.dictatePromptUsesScreenshotSelection)
+    #expect(sonnet56.shortAlias == "claudesonnet56")
+    #expect(Set(PromptModel.allCases.map(\.shortAlias)).count == PromptModel.allCases.count)
+    #expect(!PromptModel.claudeHaiku55.supportsDictatePrompt)
+    #expect(!PromptModel.claudeSonnet55.supportsDictatePrompt)
+    #expect(!PromptModel.claudeOpus55.supportsDictatePrompt)
+    #expect(SettingsDefaults.selectedPromptModel == .gemini38Flash)
+    let previousOffline = OfflineMode.isEnabled
+    defer { OfflineMode.setEnabled(previousOffline) }
+    OfflineMode.setEnabled(false)
+    #expect(PromptModel.dictatePromptCapableModels.contains(.claudeSonnet56))
+    #expect(!PromptModel.chatModels.contains(.claudeSonnet56))
+    #expect(!PromptModel.textChatModels.contains(.claudeSonnet56))
+    #expect(PromptModel.chatModels.contains(.claudeSonnet55))
+  }
 }

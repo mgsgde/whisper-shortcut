@@ -90,7 +90,7 @@ All of them can be changed in Settings → General; F1–F20 can be bound withou
 | OpenAI | GPT Transcribe (the default dictation model), GPT chat, Dictate Prompt, Read Aloud (GPT-Realtime voices) |
 | Google Gemini | Dictation, Dictate Prompt, Chat, Read Aloud, meetings, YouTube videos |
 | xAI | Grok Speech-to-Text, Grok chat with X search, Grok voices |
-| Anthropic | Claude chat |
+| Anthropic | Claude chat, Dictate Prompt (Claude Sonnet 5.6) |
 | OpenRouter | Any audio or chat model there; connect in one click, no key to copy |
 | Your own server | Any OpenAI-compatible endpoint: LiteLLM, Azure OpenAI, Vertex AI |
 | ChatGPT plan | Chat on your ChatGPT subscription, no API key (direct download) |

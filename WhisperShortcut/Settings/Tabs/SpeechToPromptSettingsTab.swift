@@ -120,18 +120,18 @@ struct SpeechToPromptSettingsTab: View {
   // MARK: - Speech recognition note
   /// Dictate Prompt has no transcription picker of its own, and the Glossary lives on the Dictate
   /// tab, so users read the Glossary as Dictate-only (the pilot practice did). Text-only prompt
-  /// models transcribe the spoken instruction first (`executePromptWithLocal`): local and MLX with
-  /// the Dictate model, the own server with its speech model, both with the Glossary. Gemini and
-  /// GPT take the audio directly and never see the Glossary.
+  /// models transcribe the spoken instruction first (`executePromptWithLocal`): local, MLX and
+  /// Anthropic with the Dictate model, the own server with its speech model, all with the
+  /// Glossary. Gemini and GPT take the audio directly and never see the Glossary.
   @ViewBuilder
   private var speechRecognitionNote: some View {
     let provider = viewModel.data.selectedPromptModel.provider
-    let transcribesFirst = [.local, .localMLX, .customOpenAI].contains(provider)
+    let transcribesFirst = [.local, .localMLX, .customOpenAI, .anthropic].contains(provider)
     HStack(alignment: .firstTextBaseline, spacing: 6) {
       Image(systemName: "character.book.closed")
       Group {
         switch provider {
-        case .local, .localMLX:
+        case .local, .localMLX, .anthropic:
           Text("Speech recognition: \(viewModel.data.selectedTranscriptionModel.displayName) with your Glossary, both set in Dictate.")
         case .customOpenAI:
           Text("Speech recognition uses your server's speech model and your Glossary.")

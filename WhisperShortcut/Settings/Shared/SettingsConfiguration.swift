@@ -187,7 +187,8 @@ enum PromptModel: String, CaseIterable {
   // Direct-download build only (see `ChatGPTPlanPreferences.isAvailableInThisBuild`).
   case chatGPTPlanChat = "chatgpt-plan-chat"
 
-  // Anthropic Claude (Messages API). Chat-only — no Dictate Prompt / TTS wiring.
+  // Anthropic Claude (Messages API). Chat uses Haiku / Sonnet 5.5 / Opus 5.5. Sonnet 5.6 is
+  // Dictate Prompt only (transcribe first — Claude hears no audio). No TTS path.
   // Model IDs: https://platform.claude.com/docs/en/about-claude/models/overview (verified 2026-07).
   /// Replaced Haiku 4.5 (`claude-haiku-4-5-20251001`) on 2026-10-12: $0.10/$0.50 per 1M
   /// (≤100k-token prompts; $0.50/$2.50 above), 1M context, 128k output, adaptive thinking
@@ -200,6 +201,9 @@ enum PromptModel: String, CaseIterable {
   /// forced `tool_choice` — see `AnthropicChatProvider` for the thinking round-trip and
   /// structured-output path.
   case claudeSonnet55 = "claude-sonnet-5-5"
+  /// $2/$10 per 1M, same as 5.5. Dictate Prompt only; chat stays on 5.5 until multi-round
+  /// tool chats are tested on 5.6 (stricter check on replayed thinking blocks).
+  case claudeSonnet56 = "claude-sonnet-5-6"
   case claudeOpus55 = "claude-opus-5-5"
 
   // Local model served by an OpenAI-compatible server on the user's machine (Ollama / LM Studio).
@@ -268,6 +272,8 @@ enum PromptModel: String, CaseIterable {
       return "Claude Haiku 5.5"
     case .claudeSonnet55:
       return "Claude Sonnet 5.5"
+    case .claudeSonnet56:
+      return "Claude Sonnet 5.6"
     case .claudeOpus55:
       return "Claude Opus 5.5"
     case .customOpenAIEndpoint:
@@ -316,6 +322,7 @@ enum PromptModel: String, CaseIterable {
     case .openaiGPT4oAudio:  return "gptaudio" // audio-only; excluded from chatModels, never surfaced
     case .claudeHaiku55:     return "claudehaiku55"
     case .claudeSonnet55:    return "claudesonnet55"
+    case .claudeSonnet56:    return "claudesonnet56"
     case .claudeOpus55:      return "claudeopus55"
     case .customOpenAIEndpoint: return "custom"
     case .openRouterChat:    return "openrouter"
@@ -361,6 +368,8 @@ enum PromptModel: String, CaseIterable {
       return String(localized: "OpenAI's GPT Audio • Accepts inline audio for voice-driven prompts • Requires OpenAI API key")
     case .claudeSonnet55:
       return String(localized: "Anthropic's Claude Sonnet 5.5 • Best speed/intelligence balance • Text + images • 1M context • Needs an Anthropic API key")
+    case .claudeSonnet56:
+      return String(localized: "Anthropic's Claude Sonnet 5.6 • Stays close to your text when rewriting • Your voice is transcribed first • Needs an Anthropic API key")
     case .claudeOpus55:
       return String(localized: "Anthropic's Claude Opus 5.5 • Deeper reasoning for hard questions • Text + images • 1M context • Needs an Anthropic API key")
     case .claudeHaiku55:
@@ -393,7 +402,7 @@ enum PromptModel: String, CaseIterable {
       return .medium
     case .grok43, .grok47:
       return .medium
-    case .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .claudeSonnet55, .gemini4Hydrogen:
+    case .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .claudeSonnet55, .claudeSonnet56, .gemini4Hydrogen:
       return .medium
     case .openaiGPT5Mini, .openaiGPT6Luna:
       return .low
@@ -414,7 +423,7 @@ enum PromptModel: String, CaseIterable {
       return .grok
     case .openaiGPT5Mini, .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT6Luna:
       return .openai
-    case .claudeHaiku55, .claudeSonnet55, .claudeOpus55:
+    case .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus55:
       return .anthropic
     case .customOpenAIEndpoint:
       return .customOpenAI
@@ -441,7 +450,7 @@ enum PromptModel: String, CaseIterable {
     case .gemini4Neon, .gemini31Pro, .geminiImage, .geminiImagePro, .grok47,
          .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT4oAudio,
          .customOpenAIEndpoint, .openRouterChat, .chatGPTPlanChat,
-         .claudeSonnet55, .claudeOpus55:
+         .claudeSonnet55, .claudeSonnet56, .claudeOpus55:
       return false
     }
   }
@@ -465,33 +474,39 @@ enum PromptModel: String, CaseIterable {
     return fallbacks.first { hasCredential($0.provider) }
   }
 
-  /// Whether this model can power Dictate Prompt. Three paths qualify:
+  /// Whether this model can power Dictate Prompt. Four paths qualify:
   ///   - models that accept audio directly (`supportsDirectAudioInput`),
   ///   - local models, which can't hear audio but run a transcribe-first flow (offline STT →
-  ///     local text rewrite), and
+  ///     local text rewrite),
   ///   - the custom OpenAI-compatible endpoint, which uses that same transcribe-first flow
-  ///     against the shared server. Drives `dictatePromptCapableModels` and the runtime guard in
+  ///     against the shared server, and
+  ///   - Claude Sonnet 5.6 only (`self == .claudeSonnet56`): Claude hears no audio, so Dictate
+  ///     Prompt transcribes first and then rewrites. Haiku, Sonnet 5.5 and Opus stay chat-only.
+  ///     Drives `dictatePromptCapableModels` and the runtime guard in
   ///     `SpeechService.performPrompt`.
   var supportsDictatePrompt: Bool {
     if provider == .localMLX { return localMLXModelType?.supportsDictatePrompt == true }
     return supportsDirectAudioInput || provider == .local || provider == .customOpenAI
+      || self == .claudeSonnet56
   }
 
   /// Whether this model's Dictate Prompt selection is read from a screenshot rather than the
   /// clipboard.
   ///
   /// Build-wide in principle (`AppConstants.dictatePromptUsesScreenshotSelection`), but never for
-  /// a local model or the custom endpoint: those are text-only, so a screenshot reaches them as
-  /// nothing at all. That combination used to send the "edit the highlighted region" system prompt
-  /// with no image *and* no clipboard — an instruction to read something the model was never given,
-  /// which is why the App Store build's local Dictate Prompt answered with the instruction tidied up.
+  /// a local model, the custom endpoint, or Anthropic: those are text-only, so a screenshot
+  /// reaches them as nothing at all. That combination used to send the "edit the highlighted
+  /// region" system prompt with no image *and* no clipboard — an instruction to read something
+  /// the model was never given, which is why the App Store build's local Dictate Prompt answered
+  /// with the instruction tidied up.
   ///
   /// Reading the pasteboard needs no Accessibility permission; only the synthetic ⌘C does. So the
-  /// local path uses the clipboard in every build, and in the App Store build the user copies for
+  /// text path uses the clipboard in every build, and in the App Store build the user copies for
   /// themselves.
   var dictatePromptUsesScreenshotSelection: Bool {
     AppConstants.dictatePromptUsesScreenshotSelection
       && provider != .local && provider != .localMLX && provider != .customOpenAI
+      && provider != .anthropic
   }
 
   /// Permission Dictate Prompt needs before it can read a selection, or nil when the runtime
@@ -561,7 +576,7 @@ enum PromptModel: String, CaseIterable {
     case .openRouter: return String(localized: "OpenRouter chat models are for Chat only. Pick a Gemini, OpenAI GPT-Audio, or local model for Dictate Prompt.")
     case .chatGPTPlan: return String(localized: "ChatGPT plan models are for Chat only for now. Pick a Gemini, OpenAI GPT-Audio, or local model for Dictate Prompt.")
     case .grok: return String(localized: "Grok can't process audio directly. Pick a Gemini or OpenAI GPT-Audio model in Dictate Prompt settings.")
-    case .anthropic: return String(localized: "Claude can't process audio directly. Pick a Gemini, OpenAI GPT-Audio, or local model for Dictate Prompt.")
+    case .anthropic: return String(localized: "Add your Anthropic API key in Settings → Accounts to use Dictate Prompt.")
     case .local: return String(localized: "Set your local server endpoint (Ollama / LM Studio) in Dictate Prompt settings, and make sure it is running.")
     case .localMLX: return String(localized: "Select an offline MLX model above. It downloads automatically when you pick it or dictate with it.")
     }
@@ -591,6 +606,9 @@ enum PromptModel: String, CaseIterable {
     // In-process MLX models power Dictate Prompt and Chat. The HTTP local server stays
     // Dictate-Prompt-only until its chat tool-calling path is validated separately.
     case .localModel:
+      return false
+    // Dictate Prompt only until multi-round tool chats are tested on 5.6.
+    case .claudeSonnet56:
       return false
     case .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return true
@@ -623,7 +641,8 @@ enum PromptModel: String, CaseIterable {
   /// True when this model is offered in the chat-facing model lists: it must be able to power
   /// a text chat *and* not be superseded by a newer sibling.
   var isSelectableInChat: Bool {
-    supportsTextChat && chatReplacement == nil
+    if self == .claudeSonnet56 { return false }
+    return supportsTextChat && chatReplacement == nil
   }
 
   /// Gemini-only: the `thinkingConfig` dict to send on chat requests.
@@ -662,7 +681,7 @@ enum PromptModel: String, CaseIterable {
     // Non-Gemini — ignored by other providers
     case .grok43, .grok47,
          .openaiGPT5Mini, .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT6Luna,
-         .claudeHaiku55, .claudeSonnet55, .claudeOpus55,
+         .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus55,
          .customOpenAIEndpoint, .openRouterChat, .chatGPTPlanChat, .localModel, .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return nil
     }
@@ -717,8 +736,8 @@ enum PromptModel: String, CaseIterable {
       return nil // Grok models are text-only, no audio transcription
     case .openaiGPT5Mini, .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT6Luna:
       return nil // OpenAI chat models don't piggy-back on the transcription endpoint here
-    case .claudeHaiku55, .claudeSonnet55, .claudeOpus55:
-      return nil // Claude is chat-only here; no audio transcription endpoint
+    case .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus55:
+      return nil // Claude has no audio transcription endpoint; Dictate Prompt transcribes first
     case .customOpenAIEndpoint, .openRouterChat, .chatGPTPlanChat, .localModel, .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return nil // proxy/local LLM is text-only; STT runs through the separate transcription pipeline
     }

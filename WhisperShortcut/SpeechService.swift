@@ -1317,6 +1317,23 @@ class SpeechService {
     return options
   }
 
+  /// How a text-path Dictate Prompt stream ended. Local servers report `"length"` at the
+  /// on-device output cap; Anthropic reports `"max_tokens"` at its own limit and `"refusal"`
+  /// when Claude declines the request.
+  enum LocalPromptFinish: Equatable {
+    case complete
+    case truncated
+    case refused
+  }
+
+  static func localPromptFinish(from finishReason: String?) -> LocalPromptFinish {
+    switch finishReason {
+    case "length", "max_tokens": return .truncated
+    case "refusal": return .refused
+    default: return .complete
+    }
+  }
+
   /// Interaction-log `provider`. MLX is logged as "mlx"; the other Dictate Prompt providers
   /// match `ChatModelProvider.rawValue`.
   private static func promptLogProvider(_ provider: ChatModelProvider) -> String {
@@ -1458,20 +1475,20 @@ class SpeechService {
         fieldContext: fieldContext, fieldAllowsWindowImage: fieldAllowsWindowImage)
     // Text-only providers share `executePromptWithLocal`. The model id, the transcription
     // step and the provider tag are decided inside.
-    case .local, .localMLX, .customOpenAI:
+    case .local, .localMLX, .customOpenAI, .anthropic:
       return try await executePromptWithLocal(
         audioURL: audioURL, clipboardContext: clipboardContext, mode: mode,
         model: selectedPromptModel, textInstruction: textInstruction,
         promptStarted: promptStarted, providerLabel: providerLabel,
         // Small on-device models over-apply field context and were never tested with it.
-        fieldContext: selectedPromptModel.provider == .customOpenAI ? fieldContext : nil,
+        // Anthropic and the custom endpoint take it, like the Gemini / OpenAI audio paths.
+        fieldContext: (selectedPromptModel.provider == .customOpenAI
+          || selectedPromptModel.provider == .anthropic) ? fieldContext : nil,
         fieldAllowsWindowImage: fieldAllowsWindowImage)
     case .grok:
       // Defensive: the supportsDictatePrompt guard above already excludes Grok, but throw
       // rather than crash the menu-bar app if a future model/provider change reaches here.
       throw TranscriptionError.networkError(String(localized: "Grok can't process audio directly. Pick a Gemini model or OpenAI's GPT-4o Audio for Dictate Prompt."))
-    case .anthropic:
-      throw TranscriptionError.networkError(String(localized: "Claude can't process audio directly. Pick a Gemini, OpenAI GPT-Audio, or local model for Dictate Prompt."))
     case .openRouter:
       throw TranscriptionError.networkError(String(localized: "OpenRouter chat models are for Chat only. Pick a Gemini, OpenAI GPT-Audio, or local model for Dictate Prompt."))
     case .chatGPTPlan:
@@ -2556,14 +2573,16 @@ class SpeechService {
 
   // MARK: - Local Prompt Mode
 
-  /// Dictate Prompt for a text-only model. Three shapes share this path:
+  /// Dictate Prompt for a text-only model. Four shapes share this path:
   ///   - a local OpenAI-compatible server (Ollama / LM Studio),
-  ///   - an in-process MLX model, and
-  ///   - the user's own OpenAI-compatible endpoint (the same base URL as Chat).
+  ///   - an in-process MLX model,
+  ///   - the user's own OpenAI-compatible endpoint (the same base URL as Chat), and
+  ///   - Anthropic Claude (Sonnet 5.6): Claude hears no audio, so the spoken instruction is
+  ///     transcribed first, then rewritten.
   /// None of them accept audio, so this runs a two-step flow:
-  ///   1. transcribe the spoken instruction — the selected Dictate model for the local and MLX
-  ///      shapes (pick offline Whisper there for a fully-offline experience), or the shared
-  ///      custom endpoint for that shape — then
+  ///   1. transcribe the spoken instruction — the selected Dictate model for the local, MLX
+  ///      and Anthropic shapes (pick offline Whisper there for a fully-offline experience), or
+  ///      the shared custom endpoint for that shape — then
   ///   2. send `system prompt + clipboard context + instruction` to the model and collect
   ///      the rewritten text via the streaming provider.
   /// No screenshot/image is sent (these models are text-only).
@@ -2578,16 +2597,22 @@ class SpeechService {
     fieldContext: FocusedFieldSnapshot? = nil,
     fieldAllowsWindowImage: Bool = true
   ) async throws -> String {
-    // Three shapes share this path. MLX takes the picker's rawValue and resolves the weights
+    // Four shapes share this path. MLX takes the picker's rawValue and resolves the weights
     // itself. A local server takes the tag the user typed. The custom endpoint sends the sentinel
-    // rawValue; `OpenAIChatProvider` resolves it to `OpenAIChatPreferences.modelID`. Everything
-    // after the transcription step is identical, which is why there is no second copy of this function.
+    // rawValue; `OpenAIChatProvider` resolves it to `OpenAIChatPreferences.modelID`. Anthropic
+    // sends the model's rawValue to the Messages API. Everything after the transcription step is
+    // identical, which is why there is no second copy of this function.
     let useMLX = model.provider == .localMLX
     let useCustom = model.provider == .customOpenAI
+    let useAnthropic = model.provider == .anthropic
     let requestModel: String
     let modelLabel: String
     let providerTag: String
-    if useCustom {
+    if useAnthropic {
+      requestModel = model.rawValue
+      modelLabel = model.rawValue
+      providerTag = "anthropic"
+    } else if useCustom {
       requestModel = model.rawValue
       modelLabel = OpenAIChatPreferences.modelID
       providerTag = "custom"
@@ -2600,13 +2625,20 @@ class SpeechService {
       modelLabel = requestModel
       providerTag = "local"
     }
-    let endpointLog = useCustom
-      ? OpenAIChatPreferences.chatCompletionsURL
-      : LocalLLMPreferences.chatCompletionsURL
-    DebugLogger.log(
-      useMLX
-        ? "PROMPT-MODE-LOCAL: Starting execution provider=mlx model=\(modelLabel)"
-        : "PROMPT-MODE-LOCAL: Starting execution endpoint=\(endpointLog) model=\(modelLabel)")
+    if useAnthropic {
+      DebugLogger.log(
+        "PROMPT-MODE-LOCAL: Starting execution provider=anthropic model=\(modelLabel)")
+      // Fail before transcription: a missing Anthropic key cannot rewrite the instruction.
+      _ = try ProviderCredentials.require(.anthropic)
+    } else {
+      let endpointLog = useCustom
+        ? OpenAIChatPreferences.chatCompletionsURL
+        : LocalLLMPreferences.chatCompletionsURL
+      DebugLogger.log(
+        useMLX
+          ? "PROMPT-MODE-LOCAL: Starting execution provider=mlx model=\(modelLabel)"
+          : "PROMPT-MODE-LOCAL: Starting execution endpoint=\(endpointLog) model=\(modelLabel)")
+    }
 
     // The local path is two local models in series, and until these timings existed there was no
     // way to tell which of them the user was actually waiting on.
@@ -2744,7 +2776,8 @@ class SpeechService {
       ? nil : ["parts": [["text": envelope.systemPrompt]]]
 
     let offlineMode = OfflineMode.isEnabled
-    let requestOptions = Self.localPromptOptions(offlineMode: offlineMode)
+    var requestOptions = Self.localPromptOptions(offlineMode: offlineMode)
+    if useAnthropic { requestOptions.thinkingLevel = .low }
 
     let requestTime = CFAbsoluteTimeGetCurrent()
     let stream = LLMProviderFactory.provider(for: model).sendChatStream(
@@ -2779,12 +2812,24 @@ class SpeechService {
     DebugLogger.logSpeech(
       "SPEED: [\(speedTag)] transcription \(String(format: "%.2f", transcriptionTime))s + prefill \(String(format: "%.2f", prefillTime))s + generation \(String(format: "%.2f", generationTime))s = \(String(format: "%.2f", now - startTime))s total (\(combined.count) chars)")
 
-    // The cap exists to bound a model that loops instead of answering; hitting it on real work
-    // would mean silently handing back a truncated document, so say so.
-    if finishReason == "length" {
-      DebugLogger.logWarning(
-        "PROMPT-MODE-LOCAL: Reply hit the \(AppConstants.localPromptMaxOutputTokens)-token output cap and may be truncated")
+    // Refusal is decided before anything is recorded or returned. The cap exists to bound a
+    // model that loops instead of answering; hitting it on real work would mean silently
+    // handing back a truncated document, so say so. Anthropic's `max_tokens` is the same
+    // truncation, without claiming the local on-device cap.
+    switch Self.localPromptFinish(from: finishReason) {
+    case .refused:
+      throw TranscriptionError.networkError(String(localized: "Claude declined this request."))
+    case .truncated:
+      if useAnthropic {
+        DebugLogger.logWarning(
+          "PROMPT-MODE-LOCAL: Reply hit the output token limit and may be truncated")
+      } else {
+        DebugLogger.logWarning(
+          "PROMPT-MODE-LOCAL: Reply hit the \(AppConstants.localPromptMaxOutputTokens)-token output cap and may be truncated")
+      }
       lastPromptReplyTruncated = true
+    case .complete:
+      break
     }
 
     noteRequestTrace(
@@ -2819,7 +2864,7 @@ class SpeechService {
       instruction: .known(instruction),
       mode: mode,
       clipboardContext: clipboardContext,
-      model: speedTag,
+      model: useAnthropic ? model.rawValue : speedTag,
       envelope: envelope,
       logPrefix: "PROMPT-MODE-LOCAL",
       promptStarted: promptStarted,
