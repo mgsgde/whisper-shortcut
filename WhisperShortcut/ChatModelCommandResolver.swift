@@ -109,9 +109,15 @@ enum ChatModelCommandResolver {
       } else if normalized.contains("haiku") {
         candidates = [.claudeHaiku55]
       } else if normalized.contains("sonnet") {
-        candidates = [.claudeSonnet55]
+        if normalized.contains("5.5") {
+          candidates = [.claudeSonnet55]
+        } else {
+          candidates = [.claudeSonnet56]
+        }
+      } else if normalized.contains("5.6") {
+        candidates = [.claudeSonnet56]
       } else {
-        candidates = [.claudeSonnet55, .claudeOpus55, .claudeHaiku55]
+        candidates = [.claudeSonnet55, .claudeOpus55, .claudeHaiku55, .claudeSonnet56]
       }
     } else if hasOpenAI {
       // openaiGPT4oAudio is Dictate-Prompt only (supportsTextChat=false), so the chat resolver

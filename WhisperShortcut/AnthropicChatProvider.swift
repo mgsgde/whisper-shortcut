@@ -1,8 +1,9 @@
 import Foundation
 
 /// Anthropic Claude implementation of `LLMChatProvider` via the Messages API.
-/// Chat stays on Sonnet 5.5. Dictate Prompt uses Sonnet 5.6 on the transcribe-first
-/// text path (`SpeechService.executePromptWithLocal`); Claude hears no audio. No TTS path.
+/// Chat offers Sonnet 5.5 (the provider default) and Sonnet 5.6. Dictate Prompt uses Sonnet 5.6
+/// on the transcribe-first text path (`SpeechService.executePromptWithLocal`); Claude hears no
+/// audio. No TTS path.
 /// Docs: https://platform.claude.com/docs/en/api/messages
 final class AnthropicChatProvider: LLMChatProvider {
   static let shared = AnthropicChatProvider()
@@ -58,12 +59,22 @@ final class AnthropicChatProvider: LLMChatProvider {
     return lower.contains("web search") || lower.contains("web_search")
   }
 
+  /// Whether this request should declare Anthropic's server-side web search.
+  /// The final round keeps the tool declared because removing it edits `tools`;
+  /// `tool_choice: none` stops it from being used.
+  static func shouldIncludeWebSearch(
+    options: ChatRequestOptions, enabledInSettings: Bool, rejected: Bool
+  ) -> Bool {
+    options.useGrounding && (!options.disableBuiltInTools || options.isFinalRound)
+      && enabledInSettings && !rejected
+  }
+
   /// Final synthesis round: keep the tool declarations (history still has `tool_use` /
   /// `tool_result`) and tell Claude not to call them. Empty tools + leftover tool blocks is a 400.
   /// Keyed on the agent's final round only. `disableBuiltInTools` is also set on every Dictate
   /// Prompt round, and that must still be allowed to call tools.
-  static func messagesToolChoice(isFinalRound: Bool, clientToolCount: Int) -> [String: Any]? {
-    guard isFinalRound, clientToolCount > 0 else { return nil }
+  static func messagesToolChoice(isFinalRound: Bool, toolCount: Int) -> [String: Any]? {
+    guard isFinalRound, toolCount > 0 else { return nil }
     return ["type": "none"]
   }
 
@@ -109,7 +120,7 @@ final class AnthropicChatProvider: LLMChatProvider {
       body["tools"] = defs
     }
     if let toolChoice = messagesToolChoice(
-      isFinalRound: options.isFinalRound, clientToolCount: clientTools.count
+      isFinalRound: options.isFinalRound, toolCount: defs.count
     ) {
       body["tool_choice"] = toolChoice
     }
@@ -120,6 +131,12 @@ final class AnthropicChatProvider: LLMChatProvider {
     if let effort = options.thinkingLevel.anthropicEffort, supportsEffort(model: model) {
       body["output_config"] = ["effort": effort]
     }
+    // Safety net: a prefix mismatch then loses that reasoning instead of failing the reply.
+    // All Claude models in the enum are 5.5 or later and think adaptively.
+    body["thinking"] = [
+      "type": "adaptive",
+      "block_binding": ["prefix_mismatch_behavior": "drop_block"],
+    ]
     return body
   }
 
@@ -150,11 +167,15 @@ final class AnthropicChatProvider: LLMChatProvider {
           request.httpMethod = "POST"
           Self.applyCommonHeaders(to: &request, apiKey: apiKey)
           request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+          // Safety net: a prefix mismatch then loses that reasoning instead of failing the reply.
+          // All Claude models in the enum are 5.5 or later and think adaptively.
+          request.setValue(
+            "thinking-binding-controls-2026-08-01", forHTTPHeaderField: "anthropic-beta")
           request.timeoutInterval = 300
 
-          var includesSearch =
-            options.useGrounding && !options.disableBuiltInTools && Self.isWebSearchEnabledInSettings
-            && !self.isWebSearchRejected
+          var includesSearch = Self.shouldIncludeWebSearch(
+            options: options, enabledInSettings: Self.isWebSearchEnabledInSettings,
+            rejected: self.isWebSearchRejected)
           var body = Self.requestBody(
             model: model,
             contents: contents,
@@ -257,6 +278,15 @@ final class AnthropicChatProvider: LLMChatProvider {
                   "ANTHROPIC-CHAT-STREAM: usage input=\(usage["input_tokens"] ?? 0) "
                   + "cacheRead=\(usage["cache_read_input_tokens"] ?? 0) "
                   + "cacheWrite=\(usage["cache_creation_input_tokens"] ?? 0)")
+              }
+              if let transformations = (obj["message"] as? [String: Any])?["input_transformations"]
+                as? [[String: Any]], !transformations.isEmpty
+              {
+                let details = transformations.map { entry in
+                  "\(entry["type"] as? String ?? "?")/\(entry["reason"] as? String ?? "?")"
+                }.joined(separator: ", ")
+                DebugLogger.logWarning(
+                  "ANTHROPIC-CHAT-STREAM: input_transformations count=\(transformations.count) \(details)")
               }
 
             case "content_block_start":
@@ -461,6 +491,10 @@ final class AnthropicChatProvider: LLMChatProvider {
     guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let content = obj["content"] as? [[String: Any]] else {
       throw TranscriptionError.networkError(String(localized: "Anthropic structured response was not valid JSON"))
+    }
+    if obj["stop_reason"] as? String == "schema_enforcement_failed" {
+      throw TranscriptionError.networkError(
+        String(localized: "Claude's structured reply did not match the expected format. Try again."))
     }
     // Select by block type: thinking blocks come first on always-thinking models.
     let text = content

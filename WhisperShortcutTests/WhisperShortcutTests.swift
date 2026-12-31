@@ -128,4 +128,253 @@ struct LLMProviderRoundtripTests {
             return reply
         }
     }
+
+    private static let warehouseCity = "Reykjavik"
+
+    /// Hard enough that Claude thinks before the first tool call. The tools accept any
+    /// `order_id`, so the computed number is not asserted.
+    private static let orderCityQuestion =
+        "Work out this order number carefully: it is the 7th prime number times 271, plus 104. Look that order up and tell me in which city it is stored."
+
+    private static func carriedThinking(
+        _ calls: [(name: String, args: [String: Any], thoughtSignature: String?)]
+    ) -> Bool {
+        calls.contains { call in
+            !AnthropicToolCallEnvelope.decode(call.thoughtSignature).thinking.isEmpty
+        }
+    }
+
+    private static let orderTools: [LLMToolDeclaration] = [
+        LLMToolDeclaration(
+            name: "get_order",
+            description: "Look up an order and return its warehouse_id.",
+            parameters: [
+                "type": "object",
+                "properties": ["order_id": ["type": "string"]],
+                "required": ["order_id"],
+            ]),
+        LLMToolDeclaration(
+            name: "get_warehouse",
+            description: "Look up a warehouse and return its city.",
+            parameters: [
+                "type": "object",
+                "properties": ["warehouse_id": ["type": "string"]],
+                "required": ["warehouse_id"],
+            ]),
+    ]
+
+    private static func collectRound(
+        model: String,
+        contents: [[String: Any]],
+        systemInstruction: [String: Any],
+        options: ChatRequestOptions
+    ) async throws -> (
+        text: String,
+        calls: [(name: String, args: [String: Any], thoughtSignature: String?)]
+    ) {
+        var text = ""
+        var calls: [(name: String, args: [String: Any], thoughtSignature: String?)] = []
+        let stream = AnthropicChatProvider.shared.sendChatStream(
+            model: model,
+            contents: contents,
+            systemInstruction: systemInstruction,
+            tools: orderTools,
+            options: options)
+        for try await event in stream {
+            switch event {
+            case .textDelta(let delta):
+                text += delta
+            case .functionCall(let name, let args, let thoughtSignature):
+                calls.append((name, args, thoughtSignature))
+            default:
+                break
+            }
+        }
+        return (text, calls)
+    }
+
+    /// History turns matching `ChatAgentRunner.executeToolCalls`: functionCall parts with
+    /// thoughtSignature plus narration text, then functionResponse parts.
+    private static func toolTurns(
+        calls: [(name: String, args: [String: Any], thoughtSignature: String?)],
+        narration: String
+    ) -> [[String: Any]] {
+        var callParts: [[String: Any]] = calls.map { call in
+            var part: [String: Any] = ["functionCall": ["name": call.name, "args": call.args]]
+            if let sig = call.thoughtSignature { part["thoughtSignature"] = sig }
+            return part
+        }
+        if !narration.isEmpty {
+            callParts.insert(["text": narration], at: 0)
+        }
+        let responseParts: [[String: Any]] = calls.map { call in
+            let response: [String: Any]
+            switch call.name {
+            case "get_order":
+                response = ["warehouse_id": "WH-42"]
+            case "get_warehouse":
+                response = ["city": warehouseCity]
+            default:
+                response = ["error": "The tool \(call.name) is not available in this conversation."]
+            }
+            return ["functionResponse": ["name": call.name, "response": response]]
+        }
+        return [
+            ["role": "model", "parts": callParts],
+            ["role": "user", "parts": responseParts],
+        ]
+    }
+
+    @Test(
+        "Claude chat tool loop keeps thinking across rounds and a grounded final round",
+        .enabled(if: KeychainManager.shared.hasNonEmpty(.anthropic),
+                 "No Anthropic API key (env WHISPERSHORTCUT_ANTHROPIC_API_KEY or Keychain)"),
+        arguments: [
+            PromptModel.claudeSonnet56, .claudeSonnet55, .claudeOpus55, .claudeHaiku55,
+        ]
+    )
+    func claudeChatToolLoop(model: PromptModel) async throws {
+        let previousOffline = OfflineMode.isEnabled
+        defer { OfflineMode.setEnabled(previousOffline) }
+        OfflineMode.setEnabled(false)
+
+        try await Self.expectReply("Claude \(model.displayName) chat tool loop") {
+            let system: [String: Any] = [
+                "parts": [["text": "Use the declared tools. Do not guess warehouse cities."]],
+            ]
+            var contents: [[String: Any]] = [
+                [
+                    "role": "user",
+                    "parts": [["text": Self.orderCityQuestion]],
+                ],
+            ]
+            var calledOrder = false
+            var calledWarehouse = false
+            var rounds = 0
+            var finalText = ""
+            var finalCalls = 0
+            var sawThinking = false
+
+            while rounds < 6 {
+                rounds += 1
+                let bothCalled = calledOrder && calledWarehouse
+                let options = ChatRequestOptions(
+                    useGrounding: true,
+                    thinkingLevel: .high,
+                    disableBuiltInTools: bothCalled,
+                    isFinalRound: bothCalled)
+                let round = try await Self.collectRound(
+                    model: model.rawValue,
+                    contents: contents,
+                    systemInstruction: system,
+                    options: options)
+                if Self.carriedThinking(round.calls) { sawThinking = true }
+                if bothCalled {
+                    finalText = round.text
+                    finalCalls = round.calls.count
+                    break
+                }
+                #expect(!round.calls.isEmpty, "round \(rounds) made no tool call")
+                for call in round.calls {
+                    if call.name == "get_order" { calledOrder = true }
+                    if call.name == "get_warehouse" { calledWarehouse = true }
+                }
+                contents.append(contentsOf: Self.toolTurns(calls: round.calls, narration: round.text))
+            }
+
+            if model == .claudeSonnet56 {
+                #expect(sawThinking, "no thinking block to replay, the safety net was not exercised")
+            } else if !sawThinking {
+                print("NOTE: \(model.displayName) returned no thinking block to replay")
+            }
+            #expect(calledOrder, "get_order was not called")
+            #expect(calledWarehouse, "get_warehouse was not called")
+            #expect(finalCalls == 0, "final round made a tool call")
+            #expect(
+                finalText.localizedCaseInsensitiveContains(Self.warehouseCity),
+                "final reply should contain the city: \(finalText)")
+
+            contents.append(["role": "model", "parts": [["text": finalText]]])
+            contents.append([
+                "role": "user",
+                "parts": [["text": "Reply with only the city name again."]],
+            ])
+            let followUp = try await Self.collectRound(
+                model: model.rawValue,
+                contents: contents,
+                systemInstruction: system,
+                options: ChatRequestOptions(useGrounding: true, thinkingLevel: .medium))
+            #expect(
+                followUp.text.localizedCaseInsensitiveContains(Self.warehouseCity),
+                "follow-up should contain the city: \(followUp.text)")
+            return followUp.text
+        }
+    }
+
+    @Test(
+        "Claude Sonnet 5.6 still completes a tool loop after the system instruction changes",
+        .enabled(if: KeychainManager.shared.hasNonEmpty(.anthropic),
+                 "No Anthropic API key (env WHISPERSHORTCUT_ANTHROPIC_API_KEY or Keychain)")
+    )
+    func claudeSonnet56SystemInstructionChangeStillCompletes() async throws {
+        let previousOffline = OfflineMode.isEnabled
+        defer { OfflineMode.setEnabled(previousOffline) }
+        OfflineMode.setEnabled(false)
+
+        try await Self.expectReply("Claude Sonnet 5.6 prefix-mismatch safety net") {
+            var contents: [[String: Any]] = [
+                [
+                    "role": "user",
+                    "parts": [["text": Self.orderCityQuestion]],
+                ],
+            ]
+            var rounds = 0
+            var lastText = ""
+            var calledOrder = false
+            var calledWarehouse = false
+            var round1CarriedThinking = false
+
+            while rounds < 6 {
+                rounds += 1
+                let system: [String: Any] = [
+                    "parts": [[
+                        "text": rounds == 1
+                            ? "Use the declared tools. Clock: 12:00."
+                            : "Use the declared tools. Clock: 12:01.",
+                    ]],
+                ]
+                let bothCalled = calledOrder && calledWarehouse
+                let round = try await Self.collectRound(
+                    model: PromptModel.claudeSonnet56.rawValue,
+                    contents: contents,
+                    systemInstruction: system,
+                    options: ChatRequestOptions(
+                        useGrounding: true,
+                        thinkingLevel: .high,
+                        disableBuiltInTools: bothCalled,
+                        isFinalRound: bothCalled))
+                lastText = round.text
+                if rounds == 1 {
+                    round1CarriedThinking = Self.carriedThinking(round.calls)
+                }
+                if bothCalled { break }
+                if round.calls.isEmpty { break }
+                for call in round.calls {
+                    if call.name == "get_order" { calledOrder = true }
+                    if call.name == "get_warehouse" { calledWarehouse = true }
+                }
+                contents.append(contentsOf: Self.toolTurns(calls: round.calls, narration: round.text))
+            }
+
+            #expect(
+                round1CarriedThinking,
+                "no thinking block to replay, the safety net was not exercised")
+            #expect(calledOrder, "get_order was not called")
+            #expect(calledWarehouse, "get_warehouse was not called")
+            #expect(
+                lastText.contains(Self.warehouseCity),
+                "last reply should contain the city: \(lastText)")
+            return lastText
+        }
+    }
 }
