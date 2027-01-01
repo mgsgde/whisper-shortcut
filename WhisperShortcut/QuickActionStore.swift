@@ -241,13 +241,14 @@ final class QuickActionStore {
 
   /// Records what a Dictate Prompt run used. `text`: the entry or typed instruction, moved to
   /// the front of the recent list (typed text longer than `maxKeyLength` is not kept — it is a
-  /// one-off, not a prompt to repeat) and folded into the slot list. nil: the spoken
-  /// instruction. `fromEntry`: an entry was picked, so the next card opens on it.
+  /// one-off, not a prompt to repeat; a picked entry is kept at any length) and folded into the
+  /// slot list. nil: the spoken instruction. `fromEntry`: an entry was picked, so the next card
+  /// opens on it.
   static func recordUse(text: String?, fromEntry: Bool) {
     let defaults = UserDefaults.standard
     defaults.set(fromEntry, forKey: UserDefaultsKeys.dictatePromptPreselectRecent)
     guard let text else { return }
-    let newRecent = updatedRecent(storedRecentTexts(), using: text)
+    let newRecent = updatedRecent(storedRecentTexts(), using: text, fromEntry: fromEntry)
     defaults.set(newRecent, forKey: UserDefaultsKeys.dictatePromptRecentQuickActions)
     defaults.set(
       updatedSlots(storedSlotTexts(), recent: newRecent),
@@ -255,10 +256,14 @@ final class QuickActionStore {
   }
 
   /// `text` in front, earlier entries with the same key dropped, capped at `cardEntries`.
-  static func updatedRecent(_ recent: [String], using text: String) -> [String] {
+  /// Empty keys are rejected. The `maxKeyLength` limit applies to typed text only; a picked
+  /// entry (`fromEntry: true`) is kept at any length.
+  static func updatedRecent(_ recent: [String], using text: String, fromEntry: Bool = false)
+    -> [String]
+  {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     let key = normalizeKey(trimmed)
-    guard !key.isEmpty, key.count <= maxKeyLength else { return recent }
+    guard !key.isEmpty, fromEntry || key.count <= maxKeyLength else { return recent }
     let rest = recent.filter { normalizeKey($0) != key }
     return Array(([trimmed] + rest).prefix(cardEntries))
   }

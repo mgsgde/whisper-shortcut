@@ -17,6 +17,12 @@ source "$SCRIPT_DIR/lib/daily-app.sh"
 # shellcheck source=lib/build-lock.sh
 source "$SCRIPT_DIR/lib/build-lock.sh"
 
+# Children (xcodebuild, compilers) inherit this, so a local test run yields to the app
+# the user is dictating with.
+if [[ "${CI:-}" != true ]]; then
+  renice -n 10 -p $$ >/dev/null 2>&1 || true
+fi
+
 # Hermetic (offline) is the default. --live opts into billable provider roundtrips.
 # --hermetic is still accepted (now a no-op unless it follows --live; last flag wins).
 HERMETIC_RUN=true
