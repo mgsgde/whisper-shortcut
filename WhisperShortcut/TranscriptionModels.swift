@@ -410,9 +410,9 @@ enum TranscriptionModel: String, CaseIterable {
         thinkingConfig: .init(thinkingLevel: effort.geminiValue, thinkingBudget: nil),
         temperature: temperature)
     case .geminiHelium, .gemini4Neon, .gemini31Pro, .gemini38Flash:
-      // Helium, Neon, 3.1 Pro, and 3.8 Flash reject `thinkingLevel: minimal` (HTTP 400) and
-      // `thinkingBudget: 0` — they only run in thinking mode. Helium and Neon document low/medium/high/xhigh
-      // only. `minimal` therefore means "as little as this model allows", i.e. `low`.
+      // Neon, 3.1 Pro, and 3.8 Flash reject `thinkingLevel: minimal` (HTTP 400) and
+      // `thinkingBudget: 0` — they only run in thinking mode. Neon documents low/medium/high/xhigh
+      // only. `minimal` therefore means "as little as this model allows", i.e. `low`. Helium accepts `minimal` (measured 2027-01-01) but follows fewer rules there (20 of 33 against 23), so it stays at `low` too.
       // Verified live: 3.8 Flash 2026-09-06 (minimal → 400, low → 200).
       let level = effort == .minimal ? TranscriptionThinkingEffort.low : effort
       return .init(

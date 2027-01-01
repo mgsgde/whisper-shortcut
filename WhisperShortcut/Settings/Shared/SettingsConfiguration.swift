@@ -197,7 +197,7 @@ enum PromptModel: String, CaseIterable {
   case claudeHaiku55 = "claude-haiku-5-5"
   /// 5.5 generation (prices verified 2026-09-29, https://platform.claude.com/docs/en/about-claude/pricing):
   /// Sonnet 5.5 $2/$10 = the removed Sonnet 5's price; same 1M context and 128k output.
-  /// Both think on every request and reject
+  /// Sonnet and Opus think on every request and reject
   /// forced `tool_choice` — see `AnthropicChatProvider` for the thinking round-trip and
   /// structured-output path.
   case claudeSonnet55 = "claude-sonnet-5-5"
@@ -919,7 +919,9 @@ enum PromptModel: String, CaseIterable {
   /// True when the live Gemini API rejects `thinkingLevel: minimal` with HTTP 400.
   /// Verified for 3.1 Pro (2026-07) and 3.8 Flash (2026-09-06), both with
   /// "Thinking level MINIMAL is not supported for this model". 3.7 Flash did too (2026-08-23)
-  /// before it was removed. Helium and Neon document low/medium/high/xhigh only.
+  /// before it was removed. Neon documents low/medium/high/xhigh only.
+  /// Helium accepts `minimal`, but follows fewer rules there (2027-01-01 audit: 20 of 33 against 23 at
+  /// low), so it is clamped to low with them.
   var geminiRejectsMinimalThinking: Bool {
     switch self {
     case .geminiHelium, .gemini4Neon, .gemini31Pro, .gemini38Flash: return true
