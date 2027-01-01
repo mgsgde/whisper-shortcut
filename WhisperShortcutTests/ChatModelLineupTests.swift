@@ -23,6 +23,9 @@ struct ChatModelLineupTests {
       Forward(note: "gemini-3.5-flash", raw: "gemini-3.5-flash", prompt: .gemini38Flash, transcription: .gemini31FlashLite, slot: .gemini38Flash),
       Forward(note: "gemini-3.6-flash", raw: "gemini-3.6-flash", prompt: .gemini38Flash, transcription: .gemini31FlashLite, slot: .gemini38Flash),
       Forward(note: "gemini-4-argon forwards to Neon (dictation default for transcription)", raw: "gemini-4-argon", prompt: .gemini4Neon, transcription: .gemini31FlashLite, slot: .gemini4Neon, removed: true),
+      Forward(note: "gemini-4-hydrogen forwards to Helium (dictation default for transcription)", raw: "gemini-4-hydrogen", prompt: .geminiHelium, transcription: .gemini31FlashLite, slot: .geminiHelium, removed: true),
+      Forward(note: "gemini-3.5-transcribe forwards to Gemini Transcribe 1", raw: "gemini-3.5-transcribe", transcription: .geminiTranscribe1, removed: false),
+      Forward(note: "openai-gpt-4o-mini-transcribe forwards to gpt-transcribe", raw: "openai-gpt-4o-mini-transcribe", transcription: .openAIGPTTranscribe),
       Forward(note: "gemini-3.7-flash", raw: "gemini-3.7-flash", prompt: .gemini38Flash, transcription: .gemini31FlashLite, slot: .gemini38Flash),
       Forward(note: "gemini-2.5-flash stays visible", raw: "gemini-2.5-flash", prompt: .gemini38Flash, transcription: .gemini31FlashLite, slot: .gemini38Flash, visible: true),
       Forward(note: "gemini-3-flash-preview stays visible", raw: "gemini-3-flash-preview", prompt: .gemini38Flash, transcription: .gemini31FlashLite, slot: .gemini38Flash, visible: true),
@@ -39,9 +42,10 @@ struct ChatModelLineupTests {
       Forward(note: "gpt-5.6-sol", raw: "gpt-5.6-sol", prompt: .openaiGPT6Sol, slot: .openaiGPT6Sol, removed: true),
       Forward(note: "gpt-5.6-terra", raw: "gpt-5.6-terra", prompt: .openaiGPT6Sol, slot: .openaiGPT6Sol, removed: true),
       Forward(note: "gpt-5.6-luna", raw: "gpt-5.6-luna", prompt: .openaiGPT6Luna, slot: .openaiGPT6Luna, removed: true),
-      Forward(note: "claude-opus-4-8", raw: "claude-opus-4-8", prompt: .claudeOpus55, slot: .claudeOpus55, removed: true),
-      Forward(note: "claude-opus-5", raw: "claude-opus-5", prompt: .claudeOpus55, slot: .claudeOpus55, removed: true),
-      Forward(note: "claude-fable-5", raw: "claude-fable-5", prompt: .claudeOpus55, slot: .claudeOpus55, removed: true),
+      Forward(note: "claude-opus-4-8", raw: "claude-opus-4-8", prompt: .claudeOpus56, slot: .claudeOpus56, removed: true),
+      Forward(note: "claude-opus-5", raw: "claude-opus-5", prompt: .claudeOpus56, slot: .claudeOpus56, removed: true),
+      Forward(note: "claude-opus-5-5", raw: "claude-opus-5-5", prompt: .claudeOpus56, slot: .claudeOpus56, removed: true),
+      Forward(note: "claude-fable-5", raw: "claude-fable-5", prompt: .claudeOpus56, slot: .claudeOpus56, removed: true),
       Forward(note: "claude-sonnet-5", raw: "claude-sonnet-5", prompt: .claudeSonnet55, slot: .claudeSonnet55, removed: true),
       Forward(note: "gpt-5.4-mini is still a case", raw: "gpt-5.4-mini", slot: .openaiGPT5Mini, stillCase: .openaiGPT5Mini),
       Forward(note: "not-a-model", raw: "not-a-model", slotNil: true),
@@ -81,7 +85,8 @@ struct ChatModelLineupTests {
     ("gemini 3", PromptModel.gemini38Flash),
     ("3.1 flash lite", PromptModel.gemini31FlashLite),
     ("/gemini argon", PromptModel.gemini4Neon),
-    ("/gemini hydrogen", PromptModel.gemini4Hydrogen),
+    ("/gemini hydrogen", PromptModel.geminiHelium),
+    ("/gemini helium", PromptModel.geminiHelium),
     ("/gemini neon", PromptModel.gemini4Neon),
     ("gemini 4", PromptModel.gemini4Neon),
     ("3.7", PromptModel.gemini38Flash),
@@ -144,7 +149,7 @@ struct ChatModelLineupTests {
     #expect(Set(PromptModel.allCases.map(\.shortAlias)).count == PromptModel.allCases.count)
     #expect(!PromptModel.claudeHaiku55.supportsDictatePrompt)
     #expect(!PromptModel.claudeSonnet55.supportsDictatePrompt)
-    #expect(!PromptModel.claudeOpus55.supportsDictatePrompt)
+    #expect(!PromptModel.claudeOpus56.supportsDictatePrompt)
     #expect(SettingsDefaults.selectedPromptModel == .gemini38Flash)
     #expect(ChatModelProvider.anthropic.defaultChatModel == .claudeSonnet55)
     let previousOffline = OfflineMode.isEnabled
@@ -168,10 +173,10 @@ struct ChatModelLineupTests {
         == .applied(model: .claudeSonnet55))
     #expect(
       ChatModelCommandResolver.resolve(argument: "opus", currentSelection: .claudeSonnet55)
-        == .applied(model: .claudeOpus55))
+        == .applied(model: .claudeOpus56))
     #expect(
       ChatModelCommandResolver.resolve(argument: "claude fable", currentSelection: .claudeSonnet55)
-        == .applied(model: .claudeOpus55))
+        == .applied(model: .claudeOpus56))
     #expect(
       ChatModelCommandResolver.resolve(argument: "haiku", currentSelection: .claudeSonnet55)
         == .applied(model: .claudeHaiku55))

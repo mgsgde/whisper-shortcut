@@ -230,7 +230,7 @@ struct LLMProviderRoundtripTests {
         .enabled(if: KeychainManager.shared.hasNonEmpty(.anthropic),
                  "No Anthropic API key (env WHISPERSHORTCUT_ANTHROPIC_API_KEY or Keychain)"),
         arguments: [
-            PromptModel.claudeSonnet56, .claudeSonnet55, .claudeOpus55, .claudeHaiku55,
+            PromptModel.claudeSonnet56, .claudeSonnet55, .claudeOpus56, .claudeHaiku55,
         ]
     )
     func claudeChatToolLoop(model: PromptModel) async throws {

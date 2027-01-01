@@ -116,7 +116,7 @@ struct ModelSelectionReconcilerTests {
   @Test("Key-less fallback picks the offline MLX default only when no cloud provider has a key")
   func keylessOfflineModelRule() {
     let offline = PromptModel.forLocalLLMModel(LocalLLMModelType.defaultModel)
-    let candidates: [PromptModel] = chatCandidates + [.claudeOpus55, .localModel, offline]
+    let candidates: [PromptModel] = chatCandidates + [.claudeOpus56, .localModel, offline]
     // No key anywhere: offline. The always-"keyed" local server must not count as a cloud key.
     #expect(
       ModelSelectionReconciler.keylessOfflineModel(
@@ -134,7 +134,7 @@ struct ModelSelectionReconcilerTests {
   @Test("Key-less upgrade restores the previous pick, then the preferred default, then any keyed cloud model")
   func keylessUpgradeOrder() {
     let offline = PromptModel.forLocalLLMModel(LocalLLMModelType.defaultModel)
-    let candidates: [PromptModel] = chatCandidates + [.gemini31Pro, .claudeOpus55, .localModel, offline]
+    let candidates: [PromptModel] = chatCandidates + [.gemini31Pro, .claudeOpus56, .localModel, offline]
     // A keychain read that failed at launch: the explicit pick comes back, not the provider default.
     #expect(
       ModelSelectionReconciler.keylessUpgrade(
@@ -146,7 +146,7 @@ struct ModelSelectionReconcilerTests {
     // Anthropic is never a `providerPreference` substitute, but a Claude key still ends the fallback.
     #expect(
       ModelSelectionReconciler.keylessUpgrade(
-        previous: nil, among: candidates, hasKey: { $0 == .anthropic }) == .claudeOpus55)
+        previous: nil, among: candidates, hasKey: { $0 == .anthropic }) == .claudeOpus56)
     // Still no cloud key (the local server does not count): stay.
     #expect(
       ModelSelectionReconciler.keylessUpgrade(
@@ -157,7 +157,7 @@ struct ModelSelectionReconcilerTests {
   func preferredCloudTranscriptionOrder() {
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .gemini })
-        == .gemini35Transcribe)
+        == .geminiTranscribe1)
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .openai })
         == .openAIGPTTranscribe)
@@ -171,7 +171,7 @@ struct ModelSelectionReconcilerTests {
     // Gemini wins when both keys are present — the reconciler's first, not allCases order.
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .gemini || $0 == .openai })
-        == .gemini35Transcribe)
+        == .geminiTranscribe1)
     // A chat-only key does not block the only account that can transcribe.
     #expect(
       ModelSelectionReconciler.preferredCloudTranscription(hasKey: { $0 == .anthropic || $0 == .openRouter })
@@ -185,7 +185,7 @@ struct ModelSelectionReconcilerTests {
   func transcriptionReplacementTable() {
     #expect(
       ModelSelectionReconciler.transcriptionReplacement(for: .gemini)
-        == .gemini35Transcribe)
+        == .geminiTranscribe1)
     #expect(
       ModelSelectionReconciler.transcriptionReplacement(for: .openai)
         == .openAIGPTTranscribe)

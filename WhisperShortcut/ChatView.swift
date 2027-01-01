@@ -1844,7 +1844,7 @@ class ChatViewModel: ObservableObject {
   }
   /// Already good enough: when the chat model is one of these, /improve keeps it.
   static let improveCapable: Set<PromptModel> = [
-    .gemini4Neon, .gemini4Hydrogen, .gemini31Pro, .claudeSonnet55, .claudeSonnet56, .claudeOpus55, .openaiGPT6Sol, .openaiGPT61Terra, .grok47,
+    .gemini4Neon, .geminiHelium, .gemini31Pro, .claudeSonnet55, .claudeSonnet56, .claudeOpus56, .openaiGPT6Sol, .openaiGPT61Terra, .grok47,
   ]
   enum ImproveModelChoice: Equatable { case keep; case use(PromptModel); case noneAvailable }
 

@@ -35,7 +35,7 @@ struct SpokenPunctuationPilotFallbackTests {
     #expect(SpeechService.canEchoGlossary(.whisperLargeTurbo))
     #expect(SpeechService.canEchoGlossary(.openAIGPT4oTranscribe))
     #expect(SpeechService.canEchoGlossary(.gemini31FlashLite))
-    #expect(!SpeechService.canEchoGlossary(.gemini35Transcribe))
+    #expect(!SpeechService.canEchoGlossary(.geminiTranscribe1))
   }
 
   @Test func echoStripStillWorksForPromptedModels() {

@@ -48,9 +48,9 @@ class SpeechService {
   private var recentEchoStrips: [(date: Date, tail: String)] = []
   private let echoStripsLock = NSLock()
 
-  /// False for offline Parakeet, Gemini 3.5 Transcribe, and Cohere: none is sent a prompt it could echo.
+  /// False for offline Parakeet, Gemini Transcribe 1, and Cohere: none is sent a prompt it could echo.
   static func canEchoGlossary(_ model: TranscriptionModel) -> Bool {
-    model != .gemini35Transcribe
+    model != .geminiTranscribe1
       && !(model.isOffline && model.offlineModelType?.engine == .parakeet)
       && model.cohereModelType == nil
   }
@@ -1048,7 +1048,8 @@ class SpeechService {
       return result
     }
 
-    // OpenAI cloud transcription (gpt-transcribe / gpt-4o-transcribe / gpt-4o-mini-transcribe)
+    // OpenAI cloud transcription (gpt-transcribe / gpt-4o-transcribe / gpt-4o-mini-transcribe;
+    // the 4o models are hidden and stored selections forward to gpt-transcribe)
     if model.isOpenAI, let openAIModelID = model.openAIAPIModelID {
       try validateAudioFileFormat(at: uploadURL)
       // gpt-4o-transcribe family accepts a full GPT-4o-style instruction via the `prompt`
@@ -2359,15 +2360,15 @@ class SpeechService {
 
     DebugLogger.log("PROMPT-MODE-OPENAI: Starting execution model=\(model.rawValue)")
 
-    // Run transcription for history in parallel (mirrors the Gemini path). Uses the cheap
-    // gpt-4o-mini-transcribe so it doesn't require a Gemini key. A quick action already
+    // Run transcription for history in parallel (mirrors the Gemini path). Uses
+    // gpt-transcribe so it doesn't require a Gemini key. A quick action already
     // has the instruction as text, so it never starts this call.
     var transcriptionTask: Task<String, Never>?
     defer { transcriptionTask?.cancel() }
     if textInstruction == nil, !omitsSilentAudio(selection: clipboardContext) {
       transcriptionTask = transcribeForHistoryInParallel(logPrefix: "PROMPT-MODE-OPENAI", audioURL: audioURL) {
         try await SpeechService.$suppressRequestTrace.withValue(true) {
-          try await self.transcribeWithOpenAI(audioURL: audioURL, modelID: "gpt-4o-mini-transcribe")
+          try await self.transcribeWithOpenAI(audioURL: audioURL, modelID: "gpt-transcribe")
         }
       }
     }
@@ -4610,7 +4611,7 @@ class SpeechService {
   private static func alternateCloudTranscriptionModel() -> TranscriptionModel? {
     let current = TranscriptionModel.loadSelected()
     let candidates: [TranscriptionModel] = [
-      .openAIGPTTranscribe, .xaiTranscribe, .openAIGPT4oMiniTranscribe,
+      .openAIGPTTranscribe, .xaiTranscribe,
     ]
     return candidates.first { $0 != current && $0.hasRequiredCredential }
   }

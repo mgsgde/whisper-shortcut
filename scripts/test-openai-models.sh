@@ -22,15 +22,8 @@ fi
 
 # Currently referenced in SettingsConfiguration.swift PromptModel + SpeechService.swift transcription paths.
 declare -a CURRENT_CHAT_MODELS=(
-  "gpt-5.4"
   "gpt-5.4-mini"
-  "gpt-5.5"
-  # GPT-5.6 family, added to PromptModel 2026-07-22. sol/terra are priced identically to
-  # gpt-5.5 / gpt-5.4, which is why those two are now hidden from chat (chatReplacement).
-  "gpt-5.6-sol"
-  "gpt-5.6-terra"
-  "gpt-5.6-luna"
-  # GPT-6 family, added 2026-09-29; the whole 5.6 family is hidden behind it (chatReplacement).
+  # GPT-6 family, added 2026-09-29; the whole 5.x family was removed (migrateLegacyPromptRawValue).
   # gpt-6-astra is deliberately not offered (research price-performance, see PromptModel).
   "gpt-6-sol"
   "gpt-6-luna"
@@ -83,7 +76,6 @@ declare -a CURRENT_TRANSCRIPTION_MODELS=(
   # the `keywords` field rather than `prompt` — see sendOpenAICompatibleTranscriptionRequest.
   "gpt-transcribe"
   "gpt-4o-transcribe"
-  "gpt-4o-mini-transcribe"
 )
 
 PASS=0

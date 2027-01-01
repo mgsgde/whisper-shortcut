@@ -1780,12 +1780,12 @@
         }
       }
     },
-    "%@ ignores the system prompt below — it is a pure speech-recognition model, not an instructable one. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies, as keyword hints. To remove filler words and self-corrections, turn on Clean Up Dictation under Advanced. Pick a Gemini model or GPT-4o Mini Transcribe if you want the prompt honoured." : {
+    "%@ ignores the system prompt below — it is a pure speech-recognition model, not an instructable one. Filler-word removal, punctuation and formatting rules have no effect; your Glossary still applies, as keyword hints. To remove filler words and self-corrections, turn on Clean Up Dictation under Advanced. Pick a Gemini model if you want the prompt honoured." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell und nimmt keine Anweisungen an. Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht; Ihr Glossar gilt weiterhin, als Stichwort-Hinweise. Füllwörter und Selbstkorrekturen entfernt „Diktat bereinigen“ unter „Erweitert“. Wählen Sie ein Gemini-Modell oder GPT-4o Mini Transcribe, wenn der Prompt beachtet werden soll."
+            "value" : "%@ ignoriert den System-Prompt unten, es ist ein reines Spracherkennungsmodell und nimmt keine Anweisungen an. Regeln zu Füllwörtern, Satzzeichen und Formatierung wirken nicht; Ihr Glossar gilt weiterhin, als Stichwort-Hinweise. Füllwörter und Selbstkorrekturen entfernt „Diktat bereinigen“ unter „Erweitert“. Wählen Sie ein Gemini-Modell, wenn der Prompt beachtet werden soll."
           }
         }
       }
@@ -4154,12 +4154,12 @@
         }
       }
     },
-    "Add an OpenAI API key to use OpenAI's transcription models (gpt-4o-transcribe, gpt-4o-mini-transcribe). Get a key from the OpenAI platform (link below)." : {
+    "Add an OpenAI API key to use OpenAI's transcription models (GPT Transcribe). Get a key from the OpenAI platform (link below)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tragen Sie einen API-Schlüssel von OpenAI ein, um die Transkriptionsmodelle von OpenAI zu nutzen (gpt-4o-transcribe, gpt-4o-mini-transcribe). Einen Schlüssel bekommen Sie auf der OpenAI-Plattform (Link unten)."
+            "value" : "Tragen Sie einen API-Schlüssel von OpenAI ein, um die Transkriptionsmodelle von OpenAI zu nutzen (GPT Transcribe). Einen Schlüssel bekommen Sie auf der OpenAI-Plattform (Link unten)."
           }
         }
       }
@@ -4994,12 +4994,12 @@
         }
       }
     },
-    "Anthropic's Claude Opus 5.5 • Deeper reasoning for hard questions • Text + images • 1M context • Needs an Anthropic API key" : {
+    "Anthropic's Claude Opus 5.6 • Deeper reasoning for hard questions • Text + images • 1M context • Needs an Anthropic API key" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Opus 5.5 von Anthropic • Gründlicheres Denken für schwierige Fragen • Text + Bilder • 1 Mio. Kontext • Braucht API-Schlüssel von Anthropic"
+            "value" : "Claude Opus 5.6 von Anthropic • Gründlicheres Denken für schwierige Fragen • Text + Bilder • 1 Mio. Kontext • Braucht API-Schlüssel von Anthropic"
           }
         }
       }
@@ -7335,12 +7335,12 @@
         }
       }
     },
-    "Comma-separated vocabulary of hard-to-spell terms (names, jargon, product names). Sent to every provider, by whatever route that provider supports: listened for in the audio by offline Parakeet, conditioning text for offline Whisper, dedicated keyword hints for GPT Transcribe, appended to the instructions for Gemini, GPT-4o Mini Transcribe and xAI Grok. Offline Whisper caps its conditioning at 224 tokens — roughly 150 short terms, far fewer long ones such as German medical terms — and drops the rest, so keep it to the words that actually get misspelled. Leave empty for no conditioning." : {
+    "Comma-separated vocabulary of hard-to-spell terms (names, jargon, product names). Sent to every provider, by whatever route that provider supports: listened for in the audio by offline Parakeet, conditioning text for offline Whisper, dedicated keyword hints for GPT Transcribe, appended to the instructions for Gemini and xAI Grok. Offline Whisper caps its conditioning at 224 tokens — roughly 150 short terms, far fewer long ones such as German medical terms — and drops the rest, so keep it to the words that actually get misspelled. Leave empty for no conditioning." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kommagetrennte Liste schwer zu schreibender Begriffe (Namen, Fachwörter, Produktnamen). Geht an jeden Anbieter, auf dem Weg, den er unterstützt: Offline-Parakeet achtet im Audio darauf, Offline-Whisper bekommt sie als Vorgabetext, GPT Transcribe als eigene Stichwort-Hinweise, bei Gemini, GPT-4o Mini Transcribe und xAI Grok werden sie an die Anweisungen angehängt. Offline-Whisper nimmt höchstens 224 Tokens — etwa 150 kurze Begriffe, weit weniger lange, zum Beispiel deutsche medizinische Fachbegriffe — und lässt den Rest weg; tragen Sie also nur Wörter ein, die wirklich falsch geschrieben werden. Leer lassen für keine Vorgabe."
+            "value" : "Kommagetrennte Liste schwer zu schreibender Begriffe (Namen, Fachwörter, Produktnamen). Geht an jeden Anbieter, auf dem Weg, den er unterstützt: Offline-Parakeet achtet im Audio darauf, Offline-Whisper bekommt sie als Vorgabetext, GPT Transcribe als eigene Stichwort-Hinweise, bei Gemini und xAI Grok werden sie an die Anweisungen angehängt. Offline-Whisper nimmt höchstens 224 Tokens — etwa 150 kurze Begriffe, weit weniger lange, zum Beispiel deutsche medizinische Fachbegriffe — und lässt den Rest weg; tragen Sie also nur Wörter ein, die wirklich falsch geschrieben werden. Leer lassen für keine Vorgabe."
           }
         }
       }
@@ -11402,22 +11402,22 @@
         }
       }
     },
-    "Google's Gemini 4 Hydrogen • Cheapest Gemini 4 • Everyday questions and agents • Free tier • Multimodal" : {
+    "Google's Gemini Helium • Quick replies for everyday questions and agents • Multimodal" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gemini 4 Hydrogen von Google • Günstigstes Gemini 4 • Alltagsfragen und Agenten • Gratisstufe • Multimodal"
+            "value" : "Gemini Helium von Google • Schnelle Antworten für Alltagsfragen und Agenten • Multimodal"
           }
         }
       }
     },
-    "Google's Gemini 4 Hydrogen • Cheapest Gemini 4 • Free tier" : {
+    "Google's Gemini Helium • Multimodal" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gemini 4 Hydrogen von Google • Günstigstes Gemini 4 • Gratisstufe"
+            "value" : "Gemini Helium von Google • Multimodal"
           }
         }
       }
@@ -29454,12 +29454,12 @@
         }
       }
     },
-    "Added to the built-in transcription instructions, which always apply. Describe yourself and your preferences, not the task. Used by Gemini, GPT-4o Mini Transcribe, xAI Grok and OpenRouter; GPT Transcribe, your own server and offline models ignore it. Single terms go in the Glossary." : {
+    "Added to the built-in transcription instructions, which always apply. Describe yourself and your preferences, not the task. Used by Gemini, xAI Grok and OpenRouter; GPT Transcribe, your own server and offline models ignore it. Single terms go in the Glossary." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird an die eingebauten Anweisungen für die Transkription angehängt, die immer gelten. Beschreiben Sie sich und Ihre Vorlieben, nicht die Aufgabe. Genutzt von Gemini, GPT-4o Mini Transcribe, xAI Grok und OpenRouter; GPT Transcribe, Ihr eigener Server und Offline-Modelle ignorieren sie. Einzelne Begriffe gehören ins Glossar."
+            "value" : "Wird an die eingebauten Anweisungen für die Transkription angehängt, die immer gelten. Beschreiben Sie sich und Ihre Vorlieben, nicht die Aufgabe. Genutzt von Gemini, xAI Grok und OpenRouter; GPT Transcribe, Ihr eigener Server und Offline-Modelle ignorieren sie. Einzelne Begriffe gehören ins Glossar."
           }
         }
       }
@@ -31589,12 +31589,12 @@
         }
       }
     },
-    "Google's Gemini 3.5 Transcribe • Dedicated speech-to-text • Fast, no invented text on silence • Ignores the Dictation prompt" : {
+    "Google's Gemini Transcribe 1 • Dedicated speech-to-text • Fast, no invented text on silence • Ignores the Dictation prompt" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gemini 3.5 Transcribe von Google • Eigenes Spracherkennungsmodell • Schnell, erfindet bei Stille keinen Text • Ignoriert den Diktat-Prompt"
+            "value" : "Gemini Transcribe 1 von Google • Eigenes Spracherkennungsmodell • Schnell, erfindet bei Stille keinen Text • Ignoriert den Diktat-Prompt"
           }
         }
       }
@@ -31609,12 +31609,12 @@
         }
       }
     },
-    "%@ transcribes without speaker labels — it takes no instructions. Pick a Gemini model other than 3.5 Transcribe if you want “Speaker A / Speaker B” in the transcript." : {
+    "%@ transcribes without speaker labels — it takes no instructions. Pick a Gemini model other than Gemini Transcribe 1 if you want “Speaker A / Speaker B” in the transcript." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ transkribiert ohne Sprecherbezeichnungen, es nimmt keine Anweisungen an. Wählen Sie ein anderes Gemini-Modell als 3.5 Transcribe, wenn im Transkript „Speaker A / Speaker B“ stehen soll."
+            "value" : "%@ transkribiert ohne Sprecherbezeichnungen, es nimmt keine Anweisungen an. Wählen Sie ein anderes Gemini-Modell als Gemini Transcribe 1, wenn im Transkript „Speaker A / Speaker B“ stehen soll."
           }
         }
       }
@@ -31649,12 +31649,12 @@
         }
       }
     },
-    "A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini 3.5 Transcribe." : {
+    "A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini Transcribe 1." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein zweites, schnelles Textmodell desselben Anbieters entfernt Füllwörter, behält bei Selbstkorrekturen nur die korrigierte Fassung und macht aus gesprochenen Satzzeichen wie „Komma“ Zeichen. Es fügt nichts Eigenes hinzu; schlägt es fehl oder dauert es zu lange, wird das unveränderte Transkript eingefügt. Kostet etwa eine Viertelsekunde, bei langen Diktaten bis zu einer Sekunde. Am besten mit Gemini 3.5 Transcribe."
+            "value" : "Ein zweites, schnelles Textmodell desselben Anbieters entfernt Füllwörter, behält bei Selbstkorrekturen nur die korrigierte Fassung und macht aus gesprochenen Satzzeichen wie „Komma“ Zeichen. Es fügt nichts Eigenes hinzu; schlägt es fehl oder dauert es zu lange, wird das unveränderte Transkript eingefügt. Kostet etwa eine Viertelsekunde, bei langen Diktaten bis zu einer Sekunde. Am besten mit Gemini Transcribe 1."
           }
         }
       }

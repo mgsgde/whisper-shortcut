@@ -613,7 +613,7 @@ enum ModelSelectionReconciler {
     // explicitly: the app-wide default is now an OpenAI model and would dead-end a Gemini-only user.
     // Gemini: the dedicated STT model (2026-12-01 audit: 0/9 silence leaks, faster than 3.1
     // Flash-Lite at every length; Flash-Lite shuts down 2027-05-07, 3.8 Flash leaks on silence).
-    case .gemini: return .gemini35Transcribe
+    case .gemini: return .geminiTranscribe1
     case .openai: return .openAIGPTTranscribe
     case .grok: return .xaiTranscribe
     // OpenRouter is in `providerPreference` for chat slots only; the rest are never substitutes.

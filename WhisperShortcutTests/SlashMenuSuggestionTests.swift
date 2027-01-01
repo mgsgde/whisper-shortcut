@@ -10,7 +10,7 @@ struct SlashMenuSuggestionTests {
 
   private let commands = ChatViewModel.commandsBeforeModels + ChatViewModel.commandsAfterModels
   private let models: [PromptModel] = [
-    .gemini31FlashLite, .gemini38Flash, .grok47, .openaiGPT6Sol, .claudeSonnet55, .claudeOpus55,
+    .gemini31FlashLite, .gemini38Flash, .grok47, .openaiGPT6Sol, .claudeSonnet55, .claudeOpus56,
     .localMLXQwen34BInstruct,
   ]
 
@@ -46,8 +46,8 @@ struct SlashMenuSuggestionTests {
 
   @Test("The /model list filters as you type, word by word")
   func modelListFilters() {
-    #expect(rows("/model claude").compactMap(\.model) == [.claudeSonnet55, .claudeOpus55])
-    #expect(rows("/model opus").compactMap(\.model) == [.claudeOpus55])
+    #expect(rows("/model claude").compactMap(\.model) == [.claudeSonnet55, .claudeOpus56])
+    #expect(rows("/model opus").compactMap(\.model) == [.claudeOpus56])
     #expect(rows("/model flash lite").compactMap(\.model) == [.gemini31FlashLite])
     #expect(rows("/model 3.8").compactMap(\.model) == [.gemini38Flash])
     #expect(rows("/model offline").compactMap(\.model) == [.localMLXQwen34BInstruct])
@@ -67,7 +67,7 @@ struct SlashMenuSuggestionTests {
 
   @Test("A slash word that matches no command falls back to matching models")
   func aliasFallback() {
-    #expect(rows("/claude").compactMap(\.model) == [.claudeSonnet55, .claudeOpus55])
+    #expect(rows("/claude").compactMap(\.model) == [.claudeSonnet55, .claudeOpus56])
     #expect(rows("/gemini31flashlite").compactMap(\.model) == [.gemini31FlashLite])
     #expect(rows("/g").isEmpty) // one letter is not enough to guess a model
     // A full alias for a model not offered here lists nothing, so Return dispatches the alias

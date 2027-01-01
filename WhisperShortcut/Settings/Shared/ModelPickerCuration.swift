@@ -177,19 +177,18 @@ struct ModelPickerCuration<Model: PickerCuratedModel> {
 
 extension TranscriptionModel: PickerCuratedModel {
   /// Median latency order on a 1.3 s clip, `plans/model-audits/2026-11-03-audit.md`.
-  /// gpt-4o-transcribe is no longer offered (dominated; shutdown 2027-02-26).
+  /// gpt-4o-transcribe and gpt-4o-mini-transcribe are no longer offered (shutdown 2027-02-26).
   /// Re-rank when the monthly audit's table moves.
   var pickerSpeedRank: Int? {
     switch self {
     case .xaiTranscribe: return 1
-    case .openAIGPT4oMiniTranscribe: return 2
     case .openAIGPTTranscribe: return 3
-    // 675 / 787 / 1011 ms vs 1030 / 1185 / 1453 ms for 3.1 Flash-Lite (2026-12-01 audit).
-    case .gemini35Transcribe: return 4
+    // 390 / 479 / 678 ms on the 2027-01-01 audit clips.
+    case .geminiTranscribe1: return 4
     case .gemini31FlashLite: return 5
     case .gemini35FlashLite: return 6
     case .gemini38Flash: return 7
-    case .openAIGPT4oTranscribe, .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .whisperTiny, .whisperBase,
+    case .openAIGPT4oTranscribe, .openAIGPT4oMiniTranscribe, .geminiHelium, .gemini4Neon, .gemini31Pro, .whisperTiny, .whisperBase,
          .whisperSmall, .whisperMedium, .whisperLarge, .whisperLargeTurbo, .parakeetUltra,
          .qwen3ASR, .cohereTranscribe2, .cohereTranscribe2Nano,
          .selfHostedTranscription, .openRouterTranscription:
