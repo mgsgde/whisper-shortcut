@@ -2010,7 +2010,8 @@ class SpeechService {
       responseType: GeminiChatResponse.self,
       mode: logPrefix,
       origin: .prompt,
-      withRetry: true
+      withRetry: true,
+      hedgeAfter: NetworkDeadline.promptHedgeDelay
     )
 
     guard !result.candidates.isEmpty else {
@@ -2531,7 +2532,8 @@ class SpeechService {
     let (data, http) = try await Self.performWithRetryOn429(
       request: request,
       session: makeTranscriptionURLSession(),
-      logPrefix: "PROMPT-MODE-OPENAI"
+      logPrefix: "PROMPT-MODE-OPENAI",
+      hedgeAfter: NetworkDeadline.promptHedgeDelay
     )
     if http.statusCode < 200 || http.statusCode >= 300 {
       let bodyString = String(data: data, encoding: .utf8) ?? ""
@@ -4390,7 +4392,8 @@ class SpeechService {
     session: URLSession,
     logPrefix: String,
     fetch: ((URLRequest) async throws -> (Data, URLResponse))? = nil,
-    onPartial: ((Data) async -> Void)? = nil
+    onPartial: ((Data) async -> Void)? = nil,
+    hedgeAfter: TimeInterval? = nil
   ) async throws -> (Data, HTTPURLResponse) {
     var lastResponse: (Data, HTTPURLResponse)?
     for attempt in 1...Constants.maxRetryAttempts {
@@ -4417,7 +4420,19 @@ class SpeechService {
         data = collected
       } else {
         let (responseData, response): (Data, URLResponse)
-        if let fetch {
+        if attempt == 1, let hedgeAfter {
+          let timeout =
+            request.timeoutInterval > 0
+            ? request.timeoutInterval
+            : NetworkDeadline.transcriptionRequestTimeout
+          (responseData, response) = try await NetworkDeadline.hedgedData(
+            for: request,
+            session: session,
+            hedgeSession: { NetworkDeadline.makeHedgeSession(copyingTimeoutsFrom: session) },
+            hedgeAfter: hedgeAfter,
+            timeout: timeout,
+            logPrefix: logPrefix)
+        } else if let fetch {
           (responseData, response) = try await fetch(request)
         } else {
           (responseData, response) = try await session.data(for: request)
