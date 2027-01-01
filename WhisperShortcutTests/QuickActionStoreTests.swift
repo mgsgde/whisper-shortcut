@@ -341,6 +341,30 @@ struct QuickActionStoreTests {
     #expect(QuickActionStore.updatedRecent(recent, using: long) == recent)
   }
 
+  @Test("A picked entry longer than maxKeyLength moves to the front; typed text of that length is ignored")
+  func updatedRecentKeepsLongPickedEntry() {
+    let recent = ["Korrigiere", "Formuliere neu", "Formatiere neu"]
+    let long = String(repeating: "x", count: QuickActionStore.maxKeyLength + 1)
+    #expect(
+      QuickActionStore.updatedRecent(recent, using: long, fromEntry: true)
+        == [long, "Korrigiere", "Formuliere neu"])
+    #expect(QuickActionStore.updatedRecent(recent, using: long) == recent)
+  }
+
+  @Test("A long own prompt last run from the card is preselected")
+  func cardPreselectsLongOwnPrompt() {
+    let long = String(repeating: "word ", count: 54).trimmingCharacters(in: .whitespaces)
+    let short = "Korrigiere"
+    let other = "Kürzer"
+    let custom = [long, short, other]
+    let recent = QuickActionStore.updatedRecent([short], using: long, fromEntry: true)
+    let ranked = QuickActionStore.combined(
+      custom: custom, learned: [], forceFallback: false, includeLearned: false)
+    let card = QuickActionStore.card(
+      custom: custom, recent: recent, ranked: ranked, preselect: true, slots: [])
+    #expect(card.preselectIndex == 0)
+  }
+
   @Test("Re-using an entry leaves the slot order unchanged")
   func updatedSlotsKeepsOrderOnReuse() {
     #expect(

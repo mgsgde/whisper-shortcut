@@ -78,7 +78,11 @@ final class MainThreadWatchdog {
   private let stallTicks = 4
 
   /// Serial queue that owns all mutable state below — never touched from the main thread directly.
-  private let queue = DispatchQueue(label: "com.magnusgoedde.whispershortcut.watchdog", qos: .utility)
+  /// userInitiated: on 2027-01-01 a 21 s freeze under heavy system load left no capture; at
+  /// utility QoS the watchdog can be starved along with the app. It wakes once per second, so
+  /// the cost is negligible.
+  private let queue = DispatchQueue(
+    label: "com.magnusgoedde.whispershortcut.watchdog", qos: .userInitiated)
   /// Pings dispatched to main that have not yet run. 0 = main is responsive.
   private var outstanding = 0
   /// True once we've captured a sample for the current stall, so we sample at most once per hang.
