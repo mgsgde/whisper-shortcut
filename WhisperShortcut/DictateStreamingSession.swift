@@ -33,6 +33,9 @@ final class DictateStreamingSession {
     defer { cancelLock.unlock() }
     return _isCancelled
   }
+  /// Main thread, while the recording runs: what a piece said, "" when it held no speech.
+  /// A piece that failed is not reported.
+  var onChunkText: ((URL, String) -> Void)?
   private let sessionStart = CFAbsoluteTimeGetCurrent()
   /// When this recording's session was created, before the first chunk was sent.
   let startedAt = Date()
@@ -134,14 +137,25 @@ final class DictateStreamingSession {
       // reportsProgress: false — a long chunk (>45s of speech without a silence boundary)
       // gets chunk-split internally; letting that drive the global progress delegate would
       // hijack the app state machine away from `.recording` and strand the main pipeline.
-      return try await SpeechService.$requestTraceChunkIndex.withValue(index) {
-        try await NoSpeechContext.run(.streamingChunk, audioURL: url) {
-          try await self.notingGap {
-            try await speechService.transcribe(audioURL: url, cancellable: false, reportsProgress: false)
+      do {
+        let text = try await SpeechService.$requestTraceChunkIndex.withValue(index) {
+          try await NoSpeechContext.run(.streamingChunk, audioURL: url) {
+            try await self.notingGap {
+              try await speechService.transcribe(audioURL: url, cancellable: false, reportsProgress: false)
+            }
           }
         }
+        self.reportText(text, of: url)
+        return text
+      } catch TranscriptionError.noSpeechDetected {
+        self.reportText("", of: url)
+        throw TranscriptionError.noSpeechDetected
       }
     }
+  }
+
+  private func reportText(_ text: String, of url: URL) {
+    DispatchQueue.main.async { [weak self] in self?.onChunkText?(url, text) }
   }
 
   private func notingGap(_ transcribe: () async throws -> String) async throws -> String {

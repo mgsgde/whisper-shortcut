@@ -150,6 +150,9 @@ class MenuBarController: NSObject {
       case meetingSegment(MeetingSegment)
     }
     let target: Target
+    let startedAt = Date()
+    /// Whether anyone has spoken lately, for the pill's "Still recording".
+    var speechWatch = RecordingSpeechWatch()
     /// False while mic permission is still pending. `.recording` / the meeting segment is entered
     /// only from `audioRecorderDidBeginRecording`, so a second shortcut press during the system
     /// prompt cannot strand the app (D6).
@@ -2290,6 +2293,9 @@ class MenuBarController: NSObject {
       ConnectionPrewarmer.prewarm(for: selectedModel)
       discardStreamingSession()  // nothing from an earlier recording, Dictate Live included, carries over
       dictateStreamingSession = DictateStreamingSession.makeIfEligible(speechService: speechService)
+      dictateStreamingSession?.onChunkText = { [weak self] url, text in
+        self?.notePieceHeard(url, text: text)
+      }
       if isMeeting {
         beginAudioCapture(mode: .transcription, meetingSegment: .dictation)
       } else {
@@ -3710,9 +3716,11 @@ class MenuBarController: NSObject {
     let timedMarks = model.isOffline
     liveTimedMarks = timedMarks
     liveDictationSession = LiveDictationSession(
-      decode: { url in
-        try await Self.decodeLivePiece(
+      decode: { [weak self] url in
+        let text = try await Self.decodeLivePiece(
           url, speechService: speechService, punctuationMode: punctuationMode, timedMarks: timedMarks)
+        await MainActor.run { self?.notePieceHeard(url, text: text) }
+        return text
       },
       insert: { [weak self] text in
         guard let self else { return false }
@@ -3894,9 +3902,28 @@ class MenuBarController: NSObject {
     }
   }
 
+  /// A piece of the running dictation came back: update the pill's "Still recording".
+  private func notePieceHeard(_ url: URL, text: String) {
+    recording?.speechWatch.pieceHeard(url, text: text)
+    updateStillRecordingHint()
+  }
+
+  /// Dictate only. Dictate Prompt transcribes after Stop, and its card already holds attention.
+  private func updateStillRecordingHint() {
+    guard let recording, !recording.stopRequested,
+      case .recording(.transcription) = presentedState
+    else { return }
+    RecordingIndicatorManager.shared.updateStillRecording(recording.speechWatch.showsHint)
+  }
+
   /// Hands a rotated or final dictate chunk to streaming and Dictate Live, inside this
   /// recording's trace job so a parallel meeting chunk cannot join its raw output.
   private func deliverDictationChunk(url: URL, index: Int, isSilent: Bool, isFinal: Bool) {
+    if let startedAt = recording?.startedAt {
+      recording?.speechWatch.pieceEnded(
+        url, at: Date().timeIntervalSince(startedAt), isSilent: isSilent)
+      updateStillRecordingHint()
+    }
     let deliver = {
       if isFinal {
         self.dictateStreamingSession?.addFinalChunk(url: url, index: index, isSilent: isSilent)

@@ -97,6 +97,9 @@ final class RecordingIndicatorModel: ObservableObject {
   /// (the chosen mic when connected, else the macOS default). Shown dim in the pill so a wrong
   /// headset is visible the moment recording starts. nil hides the suffix.
   @Published var inputDeviceName: String?
+  /// `.recording` only: nobody has spoken for a while (`RecordingSpeechWatch`). The status word
+  /// becomes "Still recording" in orange, so a forgotten recording is noticed.
+  @Published var showsStillRecording = false
   @Published var levels: [CGFloat] = Array(repeating: 0, count: RecordingIndicatorModel.barCount)
   /// `.speaking` only: whether playback is paused.
   @Published var isPaused = false
@@ -934,12 +937,14 @@ struct RecordingIndicatorView: View {
     hasTemplate: Bool = false,
     templateChoiceCount: Int = 0,
     inputDeviceName: String? = nil,
-    contextSymbolCount: Int = 0
+    contextSymbolCount: Int = 0,
+    showsStillRecording: Bool = false
   ) -> CGSize {
     let cardVisible = showsQuickActions && phase == .recording
       && (!quickActions.isEmpty || hasTemplate)
     guard cardVisible else { return pillSize(
-      for: phase, inputDeviceName: inputDeviceName, contextSymbolCount: contextSymbolCount)
+      for: phase, inputDeviceName: inputDeviceName, contextSymbolCount: contextSymbolCount,
+      showsStillRecording: showsStillRecording)
     }
     // A template recording lists only the picker's templates, and never the field.
     let height = hasTemplate
@@ -953,18 +958,33 @@ struct RecordingIndicatorView: View {
   /// grows to name the live microphone (implementer queue row 68, step 1).
   /// The processing pill also grows by one slot per Dictate Prompt context symbol.
   static func pillSize(
-    for phase: RecordingIndicatorPhase, inputDeviceName: String? = nil, contextSymbolCount: Int = 0
+    for phase: RecordingIndicatorPhase, inputDeviceName: String? = nil, contextSymbolCount: Int = 0,
+    showsStillRecording: Bool = false
   ) -> CGSize {
     switch phase {
     case .recording:
       let deviceExtra = inputDeviceName.map { Self.inputDeviceSuffixWidth($0) } ?? 0
-      return CGSize(width: 218 + DragGripView.extraWidth + deviceExtra, height: 40)
+      let hintExtra = showsStillRecording ? Self.stillRecordingExtraWidth : 0
+      return CGSize(
+        width: 218 + DragGripView.extraWidth + deviceExtra + hintExtra, height: 40)
     case .processing:
       let contextExtra = contextSymbolCount == 0
         ? 0 : ContextSymbolMetrics.leadingGap + CGFloat(contextSymbolCount) * ContextSymbolMetrics.slot
       return CGSize(width: 168 + DragGripView.extraWidth + contextExtra, height: 40)
     case .speaking: return CGSize(width: 420, height: 40)
     }
+  }
+
+  static var stillRecordingLabel: String { String(localized: "Still recording") }
+
+  /// How much wider "Still recording" is than the status word the 218 pt were measured for.
+  private static var stillRecordingExtraWidth: CGFloat {
+    func width(_ text: String) -> CGFloat {
+      NSAttributedString(
+        string: text, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold)]
+      ).size().width
+    }
+    return max(0, ceil(width(stillRecordingLabel) - width(String(localized: "Listening"))))
   }
 
   /// Width the dim "· <device>" suffix adds to the recording pill. Capped so an exotic
@@ -979,7 +999,8 @@ struct RecordingIndicatorView: View {
   var body: some View {
     let pill = Self.pillSize(
       for: model.phase, inputDeviceName: model.inputDeviceName,
-      contextSymbolCount: model.promptContext.symbols.count)
+      contextSymbolCount: model.promptContext.symbols.count,
+      showsStillRecording: model.showsStillRecording)
     let panel = Self.panelSize(
       phase: model.phase,
       quickActions: model.quickActions,
@@ -987,7 +1008,8 @@ struct RecordingIndicatorView: View {
       hasTemplate: model.templateName != nil,
       templateChoiceCount: model.visibleTemplateChoices.count,
       inputDeviceName: model.inputDeviceName,
-      contextSymbolCount: model.promptContext.symbols.count)
+      contextSymbolCount: model.promptContext.symbols.count,
+      showsStillRecording: model.showsStillRecording)
     Group {
       if panel != pill {
         QuickActionCardView(
@@ -1027,9 +1049,10 @@ struct RecordingIndicatorView: View {
           symbolName: "xmark", foreground: .white, background: Color(white: 0.28),
           accessibilityLabel: "Discard recording", action: onCancel)
         LevelBarsView(levels: model.levels, isPending: model.isPending)
-        Text(model.statusLabel)
+        Text(model.showsStillRecording ? Self.stillRecordingLabel : model.statusLabel)
           .font(.system(size: 11, weight: .semibold))
-          .foregroundColor(.white)
+          .foregroundColor(model.showsStillRecording ? .orange : .white)
+          .lineLimit(1)
         if let deviceName = model.inputDeviceName {
           // Verbatim: the device name is a CoreAudio string, not a catalog key. Priority
           // below the status word so a capped pill (160 pt suffix) truncates the name.
@@ -1107,14 +1130,21 @@ struct RecordingIndicatorView: View {
     }
     .padding(.horizontal, 8)
     .frame(width: size.width, height: size.height)
-    .background(Capsule().fill(Color.black.opacity(0.92)))
+    .background {
+      // Two filled capsules: a stroked one drew stray lines at the ends.
+      let outlined = model.phase == .recording && model.showsStillRecording
+      if outlined { Capsule().fill(Color.orange) }
+      Capsule().fill(Color.black.opacity(outlined ? 1 : 0.92)).padding(outlined ? 1.5 : 0)
+    }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(accessibilityTitle)
   }
 
   private var accessibilityTitle: String {
     switch model.phase {
-    case .recording, .processing: return model.statusLabel
+    case .recording:
+      return model.showsStillRecording ? Self.stillRecordingLabel : model.statusLabel
+    case .processing: return model.statusLabel
     case .speaking:
       if model.isPaused { return String(localized: "Read Aloud paused") }
       if model.isBuffering { return String(localized: "Reading aloud — loading") }
@@ -1368,6 +1398,7 @@ final class RecordingIndicatorManager {
     }
     model.resetLevels()
     model.isPending = pending
+    if pending { model.showsStillRecording = false }
     model.statusLabel = label
     model.promptContext = []
     // The pill names the device this recording actually uses (the chosen mic when
@@ -1391,6 +1422,7 @@ final class RecordingIndicatorManager {
     model.statusLabel = label
     // A fresh processing phase starts indeterminate; progress only comes from the run that set it.
     if model.phase != .processing { model.processingProgress = nil }
+    model.showsStillRecording = false
     model.phase = .processing
     if isVisible, let panel {
       position(panel)
@@ -1441,6 +1473,14 @@ final class RecordingIndicatorManager {
     model.duration = duration
     model.received = received
     if model.scrubPosition == nil { model.position = position }
+  }
+
+  /// Dictate: nobody has spoken for a while, or somebody speaks again.
+  func updateStillRecording(_ shows: Bool) {
+    guard model.phase == .recording, isVisible, model.showsStillRecording != shows else { return }
+    DebugLogger.log("PILL: still-recording hint \(shows ? "shown" : "cleared")")
+    model.showsStillRecording = shows
+    if let panel { position(panel) }
   }
 
   /// Dictate Prompt: names the screen context this request sends, as symbols on the processing
@@ -2052,7 +2092,8 @@ final class RecordingIndicatorManager {
       hasTemplate: model.templateName != nil,
       templateChoiceCount: model.visibleTemplateChoices.count,
       inputDeviceName: model.inputDeviceName,
-      contextSymbolCount: model.promptContext.symbols.count)
+      contextSymbolCount: model.promptContext.symbols.count,
+      showsStillRecording: model.showsStillRecording)
     return NSSize(width: size.width, height: size.height)
   }
 
