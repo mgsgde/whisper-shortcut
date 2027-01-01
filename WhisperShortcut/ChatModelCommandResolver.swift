@@ -103,9 +103,9 @@ enum ChatModelCommandResolver {
       }
     } else if hasClaude {
       // Older Opus/Sonnet and Fable were removed (forwarded via migrateLegacyPromptRawValue);
-      // "fable" resolves to Opus 5.5.
+      // "fable" resolves to Opus 5.6.
       if normalized.contains("opus") || normalized.contains("fable") {
-        candidates = [.claudeOpus55]
+        candidates = [.claudeOpus56]
       } else if normalized.contains("haiku") {
         candidates = [.claudeHaiku55]
       } else if normalized.contains("sonnet") {
@@ -117,7 +117,7 @@ enum ChatModelCommandResolver {
       } else if normalized.contains("5.6") {
         candidates = [.claudeSonnet56]
       } else {
-        candidates = [.claudeSonnet55, .claudeOpus55, .claudeHaiku55, .claudeSonnet56]
+        candidates = [.claudeSonnet55, .claudeOpus56, .claudeHaiku55, .claudeSonnet56]
       }
     } else if hasOpenAI {
       // openaiGPT4oAudio is Dictate-Prompt only (supportsTextChat=false), so the chat resolver
@@ -137,8 +137,8 @@ enum ChatModelCommandResolver {
       } else {
         candidates = [.openaiGPT5Mini, .openaiGPT6Luna, .openaiGPT61Terra, .openaiGPT6Sol]
       }
-    } else if normalized.contains("hydrogen") {
-      candidates = [.gemini4Hydrogen]
+    } else if normalized.contains("helium") || normalized.contains("hydrogen") {
+      candidates = [.geminiHelium]
     } else if normalized.contains("neon") {
       candidates = [.gemini4Neon]
     } else if normalized.contains("argon") || padded.contains(" 4 ") {

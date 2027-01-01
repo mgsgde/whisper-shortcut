@@ -955,7 +955,7 @@ class GeminiAPIClient {
     var thinkingConfig = promptModel?.geminiThinkingConfig
     if thinkingLevel != .default, var cfg = thinkingConfig {
       if cfg["thinkingLevel"] != nil, let level = thinkingLevel.geminiThinkingLevel {
-        // 4 Hydrogen/Neon, 3.1 Pro, and 3.8 Flash reject MINIMAL (HTTP 400). Clamp to the model's floor.
+        // Helium/Neon, 3.1 Pro, and 3.8 Flash reject MINIMAL (HTTP 400). Clamp to the model's floor.
         if promptModel?.geminiRejectsMinimalThinking == true && level == "minimal" {
           cfg["thinkingLevel"] = "low"
         } else {

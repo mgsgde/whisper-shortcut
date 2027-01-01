@@ -18,7 +18,7 @@ What it measures
   tool declarations in TOOLS below are copies of Swift literals: re-sync them when those change.
 
 Run
-    python3 scripts/eval-improve.py --cases <dir> --models gemini-3.8-flash,gemini-4-hydrogen \\
+    python3 scripts/eval-improve.py --cases <dir> --models gemini-3.8-flash,gemini-helium \\
         [--only id,id] [--max-cost 3.0] [--out results.md] [--json results.json] [--dry-run]
 
   To try a new model: add it to PRICES (USD per 1M tokens) and, for Gemini, THINKING; then pass it
@@ -65,17 +65,17 @@ MAX_MODEL_CALLS = 8
 # USD per 1M tokens (input, output). Thinking tokens are billed as output; cached input at full price.
 PRICES = {
     "gemini-3.8-flash": (0.75, 3.75),
-    "gemini-4-hydrogen": (1.50, 7.50),
+    "gemini-helium": (1.50, 7.50),
     "gemini-4-neon": (3.0, 15.0),
     "gemini-3.1-pro-preview": (2.0, 12.0),
     "gemini-4-argon": (2.0, 10.0),
     "claude-sonnet-5-5": (3.0, 15.0),
-    "claude-opus-5-5": (5.0, 25.0),
+    "claude-opus-5-6": (4.0, 20.0),
 }
 # Mirrors PromptModel.geminiThinkingConfig (SettingsConfiguration.swift) for the models under test.
 THINKING = {
     "gemini-3.8-flash": "low",
-    "gemini-4-hydrogen": "low",
+    "gemini-helium": "low",
     "gemini-4-neon": "medium",
     "gemini-3.1-pro-preview": "high",
     "gemini-4-argon": "high",

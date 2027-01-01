@@ -9,7 +9,7 @@ struct WeakModelConfigGuardTests {
   @Test("Weak, strong and unknown models are classified")
   func weakClassification() {
     #expect(PromptModel.gemini38Flash.isWeakForConfiguration)
-    #expect(PromptModel.gemini4Hydrogen.isWeakForConfiguration)
+    #expect(PromptModel.geminiHelium.isWeakForConfiguration)
     #expect(!PromptModel.gemini4Neon.isWeakForConfiguration)
     #expect(!PromptModel.customOpenAIEndpoint.isWeakForConfiguration)
   }

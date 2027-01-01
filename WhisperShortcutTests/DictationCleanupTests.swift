@@ -41,13 +41,13 @@ struct DictationCleanupTests {
   private func run(_ mode: FakeProvider.Mode, timeout: TimeInterval? = nil) async -> DictationCleanup.Outcome {
     let provider = FakeProvider(mode)
     return await DictationCleanup.clean(
-      text, transcriptionModel: .gemini35Transcribe, glossary: [], spokenPunctuationOnly: false,
+      text, transcriptionModel: .geminiTranscribe1, glossary: [], spokenPunctuationOnly: false,
       timeoutOverride: timeout, hasCredential: { _ in true }, provider: { _ in provider })
   }
 
   @Test("Cleanup model follows the transcription provider")
   func modelMapping() {
-    #expect(DictationCleanup.cleanupModel(for: .gemini35Transcribe) == .gemini35FlashLite)
+    #expect(DictationCleanup.cleanupModel(for: .geminiTranscribe1) == .gemini35FlashLite)
     #expect(DictationCleanup.cleanupModel(for: .gemini31FlashLite) == .gemini35FlashLite)
     #expect(DictationCleanup.cleanupModel(for: .openAIGPTTranscribe) == .openaiGPT5Mini)
     #expect(DictationCleanup.cleanupModel(for: .xaiTranscribe) == .grok43)
@@ -140,11 +140,11 @@ struct DictationCleanupTests {
   func skipped() async {
     let provider = FakeProvider(.fail)
     let short = await DictationCleanup.clean(
-      "zu kurz", transcriptionModel: .gemini35Transcribe, glossary: [], spokenPunctuationOnly: false,
+      "zu kurz", transcriptionModel: .geminiTranscribe1, glossary: [], spokenPunctuationOnly: false,
       hasCredential: { _ in true }, provider: { _ in provider })
     #expect(short == .skipped("too short"))
     let noKey = await DictationCleanup.clean(
-      text, transcriptionModel: .gemini35Transcribe, glossary: [], spokenPunctuationOnly: false,
+      text, transcriptionModel: .geminiTranscribe1, glossary: [], spokenPunctuationOnly: false,
       hasCredential: { _ in false }, provider: { _ in provider })
     #expect(noKey == .skipped("no key"))
   }

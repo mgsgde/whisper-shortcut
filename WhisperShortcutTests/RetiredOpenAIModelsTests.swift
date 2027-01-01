@@ -12,11 +12,18 @@ struct RetiredOpenAIModelsTests {
         == "openai-gpt-transcribe")
   }
 
-  @Test("gpt-4o-transcribe is hidden from dictation; the other OpenAI models stay")
+  @Test("Stored gpt-4o-mini-transcribe selections forward to gpt-transcribe")
+  func gpt4oMiniTranscribeForwards() {
+    #expect(
+      TranscriptionModel.migrateLegacyTranscriptionRawValue("openai-gpt-4o-mini-transcribe")
+        == "openai-gpt-transcribe")
+  }
+
+  @Test("gpt-4o-transcribe and gpt-4o-mini-transcribe are hidden from dictation; GPT Transcribe stays")
   func gpt4oTranscribeHiddenFromDictation() {
     let selectable = TranscriptionModel.selectableForDictation(offlineMode: false)
     #expect(!selectable.contains(.openAIGPT4oTranscribe))
-    #expect(selectable.contains(.openAIGPT4oMiniTranscribe))
+    #expect(!selectable.contains(.openAIGPT4oMiniTranscribe))
     #expect(selectable.contains(.openAIGPTTranscribe))
   }
 

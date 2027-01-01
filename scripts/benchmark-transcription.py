@@ -62,6 +62,8 @@ MODELS = {
     # (`generation_config.transcription_config.custom_vocabulary`). Probed 2026-09-29.
     "gemini-3.5-transcribe": "gemini-transcribe",
     "gemini-3.5-transcribe+vocab": "gemini-transcribe-vocab",
+    "gemini-transcribe-1": "gemini-transcribe",
+    "gemini-transcribe-1+vocab": "gemini-transcribe-vocab",
     # Keyword arms for one API model. The id sent to OpenAI is always gpt-transcribe;
     # KEYWORD_SET chooses the vocabulary (the app's list, corrections only, or none).
     "gpt-transcribe": "openai-keywords",
@@ -426,10 +428,11 @@ def transcribe(model, wav, prompt, terms):
 
     if kind == "gemini-transcribe":
         audio = base64.b64encode(open(wav, "rb").read()).decode()
+        api_model = model[:-6] if model.endswith("+vocab") else model
         body = json.dumps({"contents": [{"parts": [
             {"inline_data": {"mimeType": "audio/wav", "data": audio}}]}]}).encode()
         req = urllib.request.Request(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent"
+            f"https://generativelanguage.googleapis.com/v1beta/models/{api_model}:generateContent"
             f"?key={os.environ['GEMINI_API_KEY']}",
             data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=90) as r:
@@ -439,8 +442,9 @@ def transcribe(model, wav, prompt, terms):
 
     if kind == "gemini-transcribe-vocab":
         audio = base64.b64encode(open(wav, "rb").read()).decode()
+        api_model = model[:-6] if model.endswith("+vocab") else model
         body = json.dumps({
-            "model": "gemini-3.5-transcribe",
+            "model": api_model,
             "input": [{"type": "audio", "data": audio, "mime_type": "audio/wav"}],
             "generation_config": {"transcription_config": {"custom_vocabulary": list(terms)}},
         }).encode()
@@ -630,7 +634,10 @@ def main():
 
     load_env()
     random.seed(args.seed)
-    models = args.models.split(",") if args.models else list(MODELS)
+    # Default run uses Gemini Transcribe 1 in place of 3.5 Transcribe; the 3.5 arms stay
+    # addressable via --models.
+    default_models = [m for m in MODELS if not m.startswith("gemini-3.5-transcribe")]
+    models = args.models.split(",") if args.models else default_models
     unknown = [m for m in models if m not in MODELS]
     if unknown:
         sys.exit(f"unknown model(s): {unknown}. Known: {', '.join(MODELS)}")

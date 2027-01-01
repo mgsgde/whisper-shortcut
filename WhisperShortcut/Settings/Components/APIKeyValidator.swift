@@ -37,7 +37,7 @@ enum APIKeyProvider: CaseIterable {
     case .google:
       return "Powers Gemini transcription, Dictate Prompt, Read Aloud, and Chat. Get a key from Google AI Studio (link below)."
     case .openai:
-      return "Add an OpenAI API key to use OpenAI's transcription models (gpt-4o-transcribe, gpt-4o-mini-transcribe). Get a key from the OpenAI platform (link below)."
+      return "Add an OpenAI API key to use OpenAI's transcription models (GPT Transcribe). Get a key from the OpenAI platform (link below)."
     case .xai:
       return "Add an xAI API key to use Grok models in the chat window. Get a key from the xAI console (link below)."
     case .anthropic:

@@ -79,9 +79,10 @@ enum ChatModelProvider: String, CaseIterable {
 // MARK: - Unified Prompt Model Enum (for Dictate Prompt) - Gemini multimodal models + Grok
 // Current Gemini model IDs: https://ai.google.dev/gemini-api/docs/models (Gemini API, not Vertex AI).
 // GA: gemini-3.1-flash-lite, gemini-3.5-flash-lite, gemini-3.8-flash (shipped 2026-09-02),
-// gemini-4-hydrogen and gemini-4-neon (paid tier only; https://ai.google.dev/gemini-api/docs/models).
+// gemini-helium and gemini-4-neon (paid tier only; https://ai.google.dev/gemini-api/docs/models).
 // Preview: gemini-3.1-pro-preview.
-// Removed and forwarded via migrateLegacyPromptRawValue: gemini-4-argon (removed 2026-11-20,
+// Removed and forwarded via migrateLegacyPromptRawValue: gemini-4-hydrogen (removed 2027-01-01,
+// Google names gemini-helium) → gemini-helium; gemini-4-argon (removed 2026-11-20,
 // dominated by gemini-4-neon) → gemini-4-neon; gemini-3-pro-preview (shut down
 // 2026-03-09) → gemini-3.1-pro-preview; the Gemini 2.5 family (gemini-2.5-flash / -flash-lite /
 // -pro, shutdown 2026-10-16) → gemini-3.8-flash / gemini-3.1-flash-lite / gemini-3.1-pro-preview;
@@ -94,19 +95,18 @@ enum ChatModelProvider: String, CaseIterable {
 // sibling beats it on price/context/tier) and forwarded to their replacement — see the arms in
 // migrateLegacyPromptRawValue for the reasoning and prices: grok-4.20-0309-* → grok-4.3,
 // grok-4.5 / grok-4.6 → grok-4.7, gpt-5.4 / 5.5 / 5.6-sol / 5.6-terra → gpt-6-sol,
-// gpt-5.6-luna → gpt-6-luna, claude-opus-4-8 / claude-opus-5 / claude-fable-5 → claude-opus-5-5,
+// gpt-5.6-luna → gpt-6-luna, claude-opus-4-8 / claude-opus-5 / claude-opus-5-5 / claude-fable-5 → claude-opus-5-6,
 // claude-sonnet-5 → claude-sonnet-5-5.
 // Grok model IDs: https://docs.x.ai/docs/models (grok-4-1-fast-non-reasoning was retired 2026-05-15
 // and silently redirects to grok-4.3; the case was removed — see migrateLegacyPromptRawValue).
 // OpenAI model IDs: https://platform.openai.com/docs/models.
 enum PromptModel: String, CaseIterable {
   // Gemini Models (multimodal, direct audio input)
-  /// Added 2026-11-20. Prices from https://ai.google.dev/gemini-api/docs/pricing (verified 2026-11-20):
-  /// $1.50/$7.50 per 1M tokens, 1M context. Not the default: chat benchmark 2026-11-20
-  /// (scripts/benchmark-chat-latency.py, 36 calls, grounding on, thinking low) measured
-  /// time-to-first-token median 5809 ms vs 3453 ms for gemini-3.8-flash, with 3/36 errors.
-  /// Revisit before 2027-01-01, when gemini-3.8-flash rises to $1.50/$7.50 (same as Hydrogen).
-  case gemini4Hydrogen = "gemini-4-hydrogen"
+  /// Added 2027-01-01. GA 2026-12-18. $1.50/$7.50 per 1M, cached input $0.075.
+  /// Google's named replacement for gemini-4-hydrogen. Not the default: Dictate Prompt
+  /// rule checks 20-23 of 33 against 26 for gemini-3.8-flash
+  /// (plans/model-audits/2027-01-01-audit.md).
+  case geminiHelium = "gemini-helium"
   /// Added 2026-11-20. Prices from https://ai.google.dev/gemini-api/docs/pricing (verified 2026-11-20):
   /// $3/$15 per 1M tokens, 1M context. Replaces gemini-4-argon (retired 2026-11-20; it rises to $4/$20 on 2026-12-01).
   case gemini4Neon = "gemini-4-neon"
@@ -187,7 +187,7 @@ enum PromptModel: String, CaseIterable {
   // Direct-download build only (see `ChatGPTPlanPreferences.isAvailableInThisBuild`).
   case chatGPTPlanChat = "chatgpt-plan-chat"
 
-  // Anthropic Claude (Messages API). Chat uses Haiku / Sonnet 5.5 / Opus 5.5. Sonnet 5.6 is
+  // Anthropic Claude (Messages API). Chat uses Haiku / Sonnet 5.5 / Opus 5.6. Sonnet 5.6 is
   // Dictate Prompt only (transcribe first — Claude hears no audio). No TTS path.
   // Model IDs: https://platform.claude.com/docs/en/about-claude/models/overview (verified 2026-07).
   /// Replaced Haiku 4.5 (`claude-haiku-4-5-20251001`) on 2026-10-12: $0.10/$0.50 per 1M
@@ -196,15 +196,16 @@ enum PromptModel: String, CaseIterable {
   /// smaller context. Verified 2026-10-12: https://platform.claude.com/docs/en/about-claude/models/overview
   case claudeHaiku55 = "claude-haiku-5-5"
   /// 5.5 generation (prices verified 2026-09-29, https://platform.claude.com/docs/en/about-claude/pricing):
-  /// Sonnet 5.5 $2/$10 = the removed Sonnet 5's price, Opus 5.5 $4/$20 undercuts the removed
-  /// Opus 5's $5/$25; same 1M context and 128k output. Both think on every request and reject
+  /// Sonnet 5.5 $2/$10 = the removed Sonnet 5's price; same 1M context and 128k output.
+  /// Both think on every request and reject
   /// forced `tool_choice` — see `AnthropicChatProvider` for the thinking round-trip and
   /// structured-output path.
   case claudeSonnet55 = "claude-sonnet-5-5"
   /// $2/$10 per 1M, same as 5.5. Chat and Dictate Prompt; 5.5 stays selectable and stays the
   /// provider default.
   case claudeSonnet56 = "claude-sonnet-5-6"
-  case claudeOpus55 = "claude-opus-5-5"
+  /// Released 2026-12-21, $4/$20 like 5.5.
+  case claudeOpus56 = "claude-opus-5-6"
 
   // Local model served by an OpenAI-compatible server on the user's machine (Ollama / LM Studio).
   // The rawValue is a stable sentinel — the *actual* model tag sent to the server is configurable
@@ -238,8 +239,8 @@ enum PromptModel: String, CaseIterable {
 
   var displayName: String {
     switch self {
-    case .gemini4Hydrogen:
-      return "Gemini 4 Hydrogen"
+    case .geminiHelium:
+      return "Gemini Helium"
     case .gemini4Neon:
       return "Gemini 4 Neon"
     case .gemini31Pro:
@@ -274,8 +275,8 @@ enum PromptModel: String, CaseIterable {
       return "Claude Sonnet 5.5"
     case .claudeSonnet56:
       return "Claude Sonnet 5.6"
-    case .claudeOpus55:
-      return "Claude Opus 5.5"
+    case .claudeOpus56:
+      return "Claude Opus 5.6"
     case .customOpenAIEndpoint:
       // Short on purpose: this is a chip next to the composer's slash-command row, and a long
       // name squeezed those buttons until they hyphenated mid-word ("/at-tach").
@@ -305,7 +306,7 @@ enum PromptModel: String, CaseIterable {
   /// May extend a provider-default alias (gemini / grok / gpt) as a prefix — that's intended.
   var shortAlias: String {
     switch self {
-    case .gemini4Hydrogen:   return "gemini4hydrogen"
+    case .geminiHelium:   return "geminihelium"
     case .gemini4Neon:       return "gemini4neon"
     case .gemini31Pro:       return "gemini31pro"
     case .gemini31FlashLite: return "gemini31flashlite"
@@ -323,7 +324,7 @@ enum PromptModel: String, CaseIterable {
     case .claudeHaiku55:     return "claudehaiku55"
     case .claudeSonnet55:    return "claudesonnet55"
     case .claudeSonnet56:    return "claudesonnet56"
-    case .claudeOpus55:      return "claudeopus55"
+    case .claudeOpus56:      return "claudeopus56"
     case .customOpenAIEndpoint: return "custom"
     case .openRouterChat:    return "openrouter"
     case .chatGPTPlanChat:   return "chatgpt"
@@ -336,8 +337,8 @@ enum PromptModel: String, CaseIterable {
 
   var description: String {
     switch self {
-    case .gemini4Hydrogen:
-      return String(localized: "Google's Gemini 4 Hydrogen • Cheapest Gemini 4 • Everyday questions and agents • Free tier • Multimodal")
+    case .geminiHelium:
+      return String(localized: "Google's Gemini Helium • Quick replies for everyday questions and agents • Multimodal")
     case .gemini4Neon:
       return String(localized: "Google's Gemini 4 Neon • Strongest Gemini 4 for hard research questions and configuration • Paid (no free tier) • Multimodal")
     case .gemini31Pro:
@@ -370,8 +371,8 @@ enum PromptModel: String, CaseIterable {
       return String(localized: "Anthropic's Claude Sonnet 5.5 • Best speed/intelligence balance • Text + images • 1M context • Needs an Anthropic API key")
     case .claudeSonnet56:
       return String(localized: "Anthropic's Claude Sonnet 5.6 • Newest Sonnet, stays close to your text when rewriting • Text + images • 1M context • In Dictate Prompt your voice is transcribed first • Needs an Anthropic API key")
-    case .claudeOpus55:
-      return String(localized: "Anthropic's Claude Opus 5.5 • Deeper reasoning for hard questions • Text + images • 1M context • Needs an Anthropic API key")
+    case .claudeOpus56:
+      return String(localized: "Anthropic's Claude Opus 5.6 • Deeper reasoning for hard questions • Text + images • 1M context • Needs an Anthropic API key")
     case .claudeHaiku55:
       return String(localized: "Anthropic's Claude Haiku 5.5 • Fastest, cheapest Claude • Text + images • 1M context • Requires Anthropic API key")
     case .customOpenAIEndpoint:
@@ -402,11 +403,11 @@ enum PromptModel: String, CaseIterable {
       return .medium
     case .grok43, .grok47:
       return .medium
-    case .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .claudeSonnet55, .claudeSonnet56, .gemini4Hydrogen:
+    case .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .claudeSonnet55, .claudeSonnet56, .geminiHelium:
       return .medium
     case .openaiGPT5Mini, .openaiGPT6Luna:
       return .low
-    case .gemini4Neon, .claudeOpus55:
+    case .gemini4Neon, .claudeOpus56:
       return .high
     }
   }
@@ -416,14 +417,14 @@ enum PromptModel: String, CaseIterable {
     // newly added non-Gemini case silently claimed the Gemini credential and endpoint. Let the
     // compiler force the decision instead.
     switch self {
-    case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
+    case .geminiHelium, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
          .gemini38Flash, .geminiImage, .geminiImagePro:
       return .gemini
     case .grok43, .grok47:
       return .grok
     case .openaiGPT5Mini, .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT6Luna:
       return .openai
-    case .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus55:
+    case .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus56:
       return .anthropic
     case .customOpenAIEndpoint:
       return .customOpenAI
@@ -443,14 +444,14 @@ enum PromptModel: String, CaseIterable {
   /// flagged: nothing is known about them, so no warning. Exhaustive, no `default:`.
   var isWeakForConfiguration: Bool {
     switch self {
-    case .gemini4Hydrogen, .gemini31FlashLite, .gemini35FlashLite, .gemini38Flash,
+    case .geminiHelium, .gemini31FlashLite, .gemini35FlashLite, .gemini38Flash,
          .openaiGPT5Mini, .openaiGPT6Luna, .claudeHaiku55, .grok43,
          .localModel, .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return true
     case .gemini4Neon, .gemini31Pro, .geminiImage, .geminiImagePro, .grok47,
          .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT4oAudio,
          .customOpenAIEndpoint, .openRouterChat, .chatGPTPlanChat,
-         .claudeSonnet55, .claudeSonnet56, .claudeOpus55:
+         .claudeSonnet55, .claudeSonnet56, .claudeOpus56:
       return false
     }
   }
@@ -656,7 +657,7 @@ enum PromptModel: String, CaseIterable {
   var geminiThinkingConfig: [String: Any]? {
     switch self {
     // Gemini 3.x / 4 — thinkingLevel
-    case .gemini4Hydrogen:
+    case .geminiHelium:
       // Documented levels: low/medium/high/xhigh (no minimal).
       return ["thinkingLevel": "low"]
     case .gemini4Neon:
@@ -677,7 +678,7 @@ enum PromptModel: String, CaseIterable {
     // Non-Gemini — ignored by other providers
     case .grok43, .grok47,
          .openaiGPT5Mini, .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT6Luna,
-         .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus55,
+         .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus56,
          .customOpenAIEndpoint, .openRouterChat, .chatGPTPlanChat, .localModel, .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return nil
     }
@@ -714,8 +715,8 @@ enum PromptModel: String, CaseIterable {
   // Convert to TranscriptionModel for API endpoint access (for Gemini models)
   var asTranscriptionModel: TranscriptionModel? {
     switch self {
-    case .gemini4Hydrogen:
-      return .gemini4Hydrogen
+    case .geminiHelium:
+      return .geminiHelium
     case .gemini4Neon:
       return .gemini4Neon
     case .gemini31Pro:
@@ -732,7 +733,7 @@ enum PromptModel: String, CaseIterable {
       return nil // Grok models are text-only, no audio transcription
     case .openaiGPT5Mini, .openaiGPT4oAudio, .openaiGPT6Sol, .openaiGPT61Terra, .openaiGPT6Luna:
       return nil // OpenAI chat models don't piggy-back on the transcription endpoint here
-    case .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus55:
+    case .claudeHaiku55, .claudeSonnet55, .claudeSonnet56, .claudeOpus56:
       return nil // Claude has no audio transcription endpoint; Dictate Prompt transcribes first
     case .customOpenAIEndpoint, .openRouterChat, .chatGPTPlanChat, .localModel, .localMLXQwen34BInstruct, .localMLXQwen359B, .localMLXGemma426BA4B:
       return nil // proxy/local LLM is text-only; STT runs through the separate transcription pipeline
@@ -822,6 +823,9 @@ enum PromptModel: String, CaseIterable {
     case "gemini-4-argon":
       // Argon removed 2026-11-20: from 2026-12-01 Argon costs $4/$20 vs Neon $3/$15 per 1M, and Neon scores higher (Artificial Analysis Index 61 vs 50; Agents' Last Exam 75.8% vs 39.5%, Google model cards Nov 2026). Pareto-dominated.
       return Self.gemini4Neon.rawValue
+    case "gemini-4-hydrogen":
+      // Removed 2027-01-01: Google names gemini-helium as the replacement.
+      return Self.geminiHelium.rawValue
     case "gemini-3.1-flash-lite-preview":
       // Same model — Google promoted -preview to GA.
       return Self.gemini31FlashLite.rawValue
@@ -880,8 +884,8 @@ enum PromptModel: String, CaseIterable {
     // generation; Sonnet 5.5 costs exactly what Sonnet 5 cost. Fable 5 ($10/$50) was dropped by
     // owner decision — chat is for research, where Fable's agentic depth isn't worth 2.5× Opus
     // (Fable 5.1 is deliberately not added).
-    case "claude-opus-4-8", "claude-opus-5", "claude-fable-5":
-      return Self.claudeOpus55.rawValue
+    case "claude-opus-4-8", "claude-opus-5", "claude-opus-5-5", "claude-fable-5":
+      return Self.claudeOpus56.rawValue
     case "claude-sonnet-5":
       return Self.claudeSonnet55.rawValue
     case "gemini-3.6-flash":
@@ -915,10 +919,10 @@ enum PromptModel: String, CaseIterable {
   /// True when the live Gemini API rejects `thinkingLevel: minimal` with HTTP 400.
   /// Verified for 3.1 Pro (2026-07) and 3.8 Flash (2026-09-06), both with
   /// "Thinking level MINIMAL is not supported for this model". 3.7 Flash did too (2026-08-23)
-  /// before it was removed. Hydrogen and Neon document low/medium/high/xhigh only.
+  /// before it was removed. Helium and Neon document low/medium/high/xhigh only.
   var geminiRejectsMinimalThinking: Bool {
     switch self {
-    case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini38Flash: return true
+    case .geminiHelium, .gemini4Neon, .gemini31Pro, .gemini38Flash: return true
     default: return false
     }
   }

@@ -136,8 +136,8 @@ struct ModelPickerCurationTests {
 
   @Test("Gemini only: Dictate recommends Gemini, nothing featured needs a key")
   func geminiOnly() {
-    let dictate = Self.dictate([.google], selected: .gemini35Transcribe)
-    #expect(dictate.featured.first == .init(model: .gemini35Transcribe, badges: [.recommended, .fastest]))
+    let dictate = Self.dictate([.google], selected: .geminiTranscribe1)
+    #expect(dictate.featured.first == .init(model: .geminiTranscribe1, badges: [.recommended, .fastest]))
     let allUsable = dictate.featured.allSatisfy { $0.model.provider == .google || $0.model.isOffline }
     #expect(allUsable)
 
@@ -153,7 +153,7 @@ struct ModelPickerCurationTests {
   func openAIOnly() {
     let dictate = Self.dictate([.openAI], selected: .openAIGPTTranscribe)
     #expect(Self.model(dictate, badge: .recommended) == .openAIGPTTranscribe)
-    #expect(Self.model(dictate, badge: .fastest) == .openAIGPT4oMiniTranscribe)
+    #expect(Self.model(dictate, badge: .fastest) == .openAIGPTTranscribe)
 
     let chat = Self.chat([.openai], selected: .openaiGPT6Sol)
     #expect(Self.model(chat, badge: .recommended) == .openaiGPT6Sol)
@@ -250,14 +250,14 @@ struct ModelPickerCurationTests {
   func providerPicks() {
     let models = TranscriptionModel.selectableForDictation(offlineMode: false)
     let picks = TranscriptionModel.providerPicks(among: models)
-    #expect(picks.contains(.gemini35Transcribe))
-    #expect(picks.contains(.openAIGPTTranscribe))
-    // A provider's sole tile gets no badge.
+    #expect(picks.contains(.geminiTranscribe1))
+    // A provider's sole tile gets no badge. GPT Transcribe is now OpenAI's only dictation model.
+    #expect(!picks.contains(.openAIGPTTranscribe))
     #expect(!picks.contains(.xaiTranscribe))
     #expect(!picks.contains(.openRouterTranscription))
     // With the OpenAI pick in the top row, its siblings in More models carry no badge.
     let more = models.filter { $0 != .openAIGPTTranscribe }
-    #expect(TranscriptionModel.providerPicks(among: more) == [.gemini35Transcribe])
-    #expect(TranscriptionModel.gemini35Transcribe.providerPickName == "Gemini")
+    #expect(TranscriptionModel.providerPicks(among: more) == [.geminiTranscribe1])
+    #expect(TranscriptionModel.geminiTranscribe1.providerPickName == "Gemini")
   }
 }

@@ -128,8 +128,8 @@ enum TranscriptionProvider: String, CaseIterable {
 extension TranscriptionModel {
   var provider: TranscriptionProvider {
     switch self {
-    case .gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
-         .gemini38Flash, .gemini35Transcribe:
+    case .geminiHelium, .gemini4Neon, .gemini31Pro, .gemini31FlashLite, .gemini35FlashLite,
+         .gemini38Flash, .geminiTranscribe1:
       return .google
     case .openAIGPTTranscribe, .openAIGPT4oTranscribe, .openAIGPT4oMiniTranscribe:
       return .openAI

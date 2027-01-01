@@ -65,7 +65,7 @@ struct TranscriptionRoundtripTests {
                  "No OpenAI API key (env WHISPERSHORTCUT_OPENAI_API_KEY or Keychain)")
     )
     func openai() async throws {
-        try await Self.expectTranscript(.openAIGPT4oMiniTranscribe, "OpenAI")
+        try await Self.expectTranscript(.openAIGPTTranscribe, "OpenAI")
     }
 
     @Test(
@@ -101,14 +101,14 @@ struct TranscriptionRoundtripTests {
     }
 
     @Test(
-        "Gemini 3.5 Transcribe returns a non-empty reply",
+        "Gemini Transcribe 1 returns a non-empty reply",
         .enabled(if: GeminiCredentialProvider.shared.hasCredential(),
                  "No Google credential (env WHISPERSHORTCUT_GOOGLE_API_KEY or Keychain)")
     )
-    func gemini35Transcribe() async throws {
+    func geminiTranscribe1() async throws {
         // Audio-only request shape (no text part, no generationConfig), transcript in
         // `audioTranscription.text`: a different wire format from every other Gemini tier.
-        try await Self.expectTranscript(.gemini35Transcribe, "Gemini 3.5 Transcribe")
+        try await Self.expectTranscript(.geminiTranscribe1, "Gemini Transcribe 1")
     }
 
     @Test(

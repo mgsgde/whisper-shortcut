@@ -17,5 +17,4 @@
 #   openai chat
 #   openai audio
 #   xai chat
-gemini text gemini-helium       # GA 2026-12-18, replaces gemini-4-hydrogen; audit 2027-01-01
 openai chat gpt-6.2-sol         # same price as gpt-6-sol, no reasoning effort none; audit 2027-01-01

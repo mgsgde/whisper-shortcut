@@ -7,7 +7,7 @@ import Testing
 @Suite("Improve model")
 struct ImproveModelTests {
   @Test func capableCurrentWithKeyKeeps() {
-    let c = ChatViewModel.improveModelChoice(current: .claudeOpus55, hasCredential: { _ in true })
+    let c = ChatViewModel.improveModelChoice(current: .claudeOpus56, hasCredential: { _ in true })
     #expect(c == .keep)
   }
 
@@ -60,12 +60,12 @@ struct ImproveModelTests {
 
   @Test func improveModelOptionsOrdersPreferredThenRemainingChatModels() {
     let withKey: Set<PromptModel> = [
-      .gemini31Pro, .openaiGPT6Sol, .grok47, .claudeOpus55, .customOpenAIEndpoint,
+      .gemini31Pro, .openaiGPT6Sol, .grok47, .claudeOpus56, .customOpenAIEndpoint,
     ]
     let options = ChatViewModel.improveModelOptions(hasCredential: { withKey.contains($0) })
     // Preferred first (Sonnet has no key). Grok 4.7 precedes GPT-6 Sol in `chatModels`,
     // so this order only holds when preferred models are pulled out first.
-    #expect(options == [.gemini31Pro, .openaiGPT6Sol, .grok47, .claudeOpus55])
+    #expect(options == [.gemini31Pro, .openaiGPT6Sol, .grok47, .claudeOpus56])
   }
 
   @Test func improvePreferredIsTheCapableSetMinusTheKnownHoldouts() {
@@ -73,7 +73,7 @@ struct ImproveModelTests {
     #expect(preferred.isSubset(of: ChatViewModel.improveCapable))
     // A new strong model must be added to improvePreferred or knowingly to this list.
     let knownNotPreferred: Set<PromptModel> = [
-      .gemini4Neon, .gemini4Hydrogen, .claudeSonnet56, .claudeOpus55, .openaiGPT61Terra, .grok47,
+      .gemini4Neon, .geminiHelium, .claudeSonnet56, .claudeOpus56, .openaiGPT61Terra, .grok47,
     ]
     #expect(ChatViewModel.improveCapable == preferred.union(knownNotPreferred))
   }

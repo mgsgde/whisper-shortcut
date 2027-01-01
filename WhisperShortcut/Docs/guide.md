@@ -86,7 +86,6 @@ Longer recordings (roughly ten seconds and up) start transcribing in the backgro
 |---|---|---|---|
 | Grok Speech-to-Text | 0.39 s / 0.77 s / 1.33 s | low | Fastest on short and medium takes; empty on silence |
 | GPT Transcribe | 0.74 s / 0.86 s / 1.30 s | $0.0045 flat | Default and recommended; fastest on longer takes; empty on silence; best glossary of the cloud models |
-| GPT-4o Mini Transcribe | 0.72 s / 0.85 s / 1.30 s | ~$0.003 | Cheapest cloud option at OpenAI; shuts down 2027-02-26 |
 | Gemini 3.1 Flash-Lite | 1.01 s / 1.17 s / 1.48 s | ~$0.001 | Default if you only have a Gemini key; best glossary of the Gemini Lite tiers |
 | Gemini 3.5 Flash-Lite | 0.96 s / 1.20 s / 1.40 s | ~$0.001 | See the silence caveat below |
 | Whisper (offline) | depends on your Mac and model size | free | Runs locally, nothing leaves your machine |
@@ -101,9 +100,9 @@ Recommendations by what you care about:
 - **Cheapest cloud** — Gemini Flash-Lite, roughly 4× cheaper per minute than GPT Transcribe. Gemini bills audio *and* output tokens, so a long transcript costs more; GPT Transcribe bills only recording length, which makes it easier to predict.
 - **Privacy** — an offline Whisper model. No audio leaves your Mac.
 - **Names and jargon spelled right** — put them in the Glossary first; that matters more than the model. GPT Transcribe reproduced glossary terms more reliably than any other cloud model in our tests; among the Gemini Lite tiers, 3.1 Flash-Lite still beats 3.5 Flash-Lite.
-- **A Dictation prompt with formatting rules** — use a Gemini model or GPT-4o Mini Transcribe. GPT Transcribe and Grok are pure speech-to-text and ignore instructions in the prompt.
+- **A Dictation prompt with formatting rules** — use a Gemini model. GPT Transcribe and Grok are pure speech-to-text and ignore instructions in the prompt.
 
-**A note on silence.** If a recording is silent or unintelligible, some models invent a plausible-sounding sentence built from your Glossary instead of returning nothing. WhisperShortcut filters implausible transcripts, but the filter cannot catch every case: in our tests Gemini 3.5 Flash-Lite leaked invented sentences on most silent takes, Gemini 3.1 Flash-Lite and GPT-4o Mini Transcribe leaked on some, and GPT Transcribe and Grok returned nothing at all. If you often start recording before you start speaking, that is worth knowing when picking a model.
+**A note on silence.** If a recording is silent or unintelligible, some models invent a plausible-sounding sentence built from your Glossary instead of returning nothing. WhisperShortcut filters implausible transcripts, but the filter cannot catch every case: in our tests Gemini 3.5 Flash-Lite leaked invented sentences on most silent takes, Gemini 3.1 Flash-Lite leaked on some, and GPT Transcribe and Grok returned nothing at all. If you often start recording before you start speaking, that is worth knowing when picking a model.
 
 **GPT Transcribe** (OpenAI): OpenAI's current transcription model, billed by audio duration rather than tokens, and the replacement for GPT-4o Transcribe and GPT-4o Mini Transcribe (both shut down 2027-02-26). It is a pure speech-to-text model, so it ignores the Dictation system prompt; your Glossary still applies and is sent as keyword hints, which in testing was the more reliable way to get names and product terms spelled right. Unlike the GPT-4o transcription models, it returns an empty transcript on silence instead of echoing the glossary back.
 

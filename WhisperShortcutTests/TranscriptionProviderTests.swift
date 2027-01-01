@@ -19,15 +19,16 @@ struct TranscriptionProviderTests {
     #expect(!TranscriptionModel.selectableForDictation.contains(.gemini31Pro))
 
     // Everything else stays offerable, except the two Whisper sizes turbo supersedes (hidden unless on
-    // disk), Qwen3-ASR (offered only on machines with enough RAM), gpt-4o-transcribe (hidden,
-    // forwarded to gpt-transcribe) and gemini-3.8-flash (hidden, forwarded to gemini-3.1-flash-lite), so the count is an exclusion set.
+    // disk), Qwen3-ASR (offered only on machines with enough RAM), gpt-4o-transcribe and
+    // gpt-4o-mini-transcribe (hidden, forwarded to gpt-transcribe) and gemini-3.8-flash (hidden,
+    // forwarded to gemini-3.1-flash-lite), so the count is an exclusion set.
     let hidden = Set(
       TranscriptionModel.allCases.filter { !$0.isSelectableForDictation })
     #expect(
       hidden.subtracting([
         .whisperMedium, .whisperLarge, .qwen3ASR, .cohereTranscribe2, .cohereTranscribe2Nano,
       ])
-        == [.gemini4Hydrogen, .gemini4Neon, .gemini31Pro, .gemini38Flash, .openAIGPT4oTranscribe])
+        == [.geminiHelium, .gemini4Neon, .gemini31Pro, .gemini38Flash, .openAIGPT4oTranscribe, .openAIGPT4oMiniTranscribe])
     #expect(TranscriptionModel.qwen3ASR.isSelectableForDictation == Qwen3ModelType.asr.isOfferable)
     #expect(TranscriptionModel.cohereTranscribe2.isSelectableForDictation == CohereModelType.transcribe2.isOfferable)
     #expect(
@@ -49,9 +50,18 @@ struct TranscriptionProviderTests {
     // through it for Dictate Prompt and the Writing Style profile.
     #expect(PromptModel.gemini31Pro.asTranscriptionModel == .gemini31Pro)
     #expect(TranscriptionModel.gemini31Pro.apiEndpoint.contains("gemini-3.1-pro-preview"))
-    #expect(!TranscriptionModel.gemini4Hydrogen.isSelectableForDictation)
-    #expect(PromptModel.gemini4Hydrogen.asTranscriptionModel == .gemini4Hydrogen)
-    #expect(TranscriptionModel.gemini4Hydrogen.apiEndpoint.contains("gemini-4-hydrogen"))
+    #expect(!TranscriptionModel.geminiHelium.isSelectableForDictation)
+    #expect(PromptModel.geminiHelium.asTranscriptionModel == .geminiHelium)
+    #expect(TranscriptionModel.geminiHelium.apiEndpoint.contains("gemini-helium"))
+    #expect(
+      TranscriptionModel.migrateLegacyTranscriptionRawValue("gemini-4-hydrogen")
+        == TranscriptionModel.gemini31FlashLite.rawValue)
+    #expect(
+      TranscriptionModel.migrateLegacyTranscriptionRawValue("gemini-3.5-transcribe")
+        == TranscriptionModel.geminiTranscribe1.rawValue)
+    #expect(
+      TranscriptionModel.migrateLegacyTranscriptionRawValue("openai-gpt-4o-mini-transcribe")
+        == TranscriptionModel.openAIGPTTranscribe.rawValue)
     #expect(!TranscriptionModel.gemini4Neon.isSelectableForDictation)
     #expect(PromptModel.gemini4Neon.asTranscriptionModel == .gemini4Neon)
     #expect(TranscriptionModel.gemini4Neon.apiEndpoint.contains("gemini-4-neon"))

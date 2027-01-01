@@ -26,7 +26,7 @@ enum SettingTexts {
   static let cleanup = SettingText(
     id: "dictation.cleanup",
     title: LocalizedStringResource("Clean up the transcript before inserting it"),
-    caption: LocalizedStringResource("A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini 3.5 Transcribe."),
+    caption: LocalizedStringResource("A second, fast text model from the same provider removes filler words, keeps only the corrected version when you correct yourself, and turns spoken punctuation like “comma” into symbols. It adds no content of its own; if it fails or takes too long, the plain transcript is inserted. Adds about a quarter second, up to a second for long dictations. Works best with Gemini Transcribe 1."),
     inIndex: true)
 
   static let settingsCloseOnFocusLoss = SettingText(

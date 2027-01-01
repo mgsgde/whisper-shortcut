@@ -59,7 +59,7 @@ extension GeminiAPIClient {
     DebugLogger.log("\(mode): Using prompt \(DebugLogger.redacted(instruction))")
 
     // The dedicated STT model takes audio only: no text part, no generationConfig.
-    let isDedicatedSTT = model == .gemini35Transcribe
+    let isDedicatedSTT = model == .geminiTranscribe1
     let transcriptionRequest = GeminiTranscriptionRequest(
       contents: [
         GeminiTranscriptionRequest.GeminiTranscriptionContent(

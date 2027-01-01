@@ -22,8 +22,8 @@ struct ProviderCredentialFactsTests {
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
     .gemini35FlashLite:
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-    .gemini4Hydrogen:
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+    .geminiHelium:
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
     .gemini4Neon:
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent",
     .gemini38Flash:
