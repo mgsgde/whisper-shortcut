@@ -327,7 +327,8 @@ class GeminiAPIClient {
     responseType: T.Type,
     mode: String = "GEMINI",
     origin: RequestOrigin? = nil,
-    withRetry: Bool = false
+    withRetry: Bool = false,
+    hedgeAfter: TimeInterval? = nil
   ) async throws -> T {
     var lastError: Error?
     var maxAttempts = withRetry ? Constants.maxRetryAttempts : 1
@@ -344,10 +345,24 @@ class GeminiAPIClient {
         
         DebugLogger.log("\(mode): Sending request (attempt \(attempt)/\(maxAttempts))")
         let requestStart = CFAbsoluteTimeGetCurrent()
-        let (data, response) = try await NetworkDeadline.data(
-          for: request,
-          session: session,
-          timeout: NetworkDeadline.transcriptionRequestTimeout)
+        let (data, response): (Data, URLResponse)
+        if attempt == 1, let hedgeAfter {
+          let primarySession = session
+          (data, response) = try await NetworkDeadline.hedgedData(
+            for: request,
+            session: primarySession,
+            hedgeSession: {
+              NetworkDeadline.makeHedgeSession(copyingTimeoutsFrom: primarySession)
+            },
+            hedgeAfter: hedgeAfter,
+            timeout: NetworkDeadline.transcriptionRequestTimeout,
+            logPrefix: mode)
+        } else {
+          (data, response) = try await NetworkDeadline.data(
+            for: request,
+            session: session,
+            timeout: NetworkDeadline.transcriptionRequestTimeout)
+        }
         let roundTripMs = Int(round((CFAbsoluteTimeGetCurrent() - requestStart) * 1000))
         DebugLogger.logNetwork("\(mode): Round-trip \(roundTripMs) ms")
         DebugLogger.log("\(mode): Received response")
