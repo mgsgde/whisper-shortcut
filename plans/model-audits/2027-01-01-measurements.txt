@@ -1,0 +1,876 @@
+# Measurements — 2027-01-01
+
+Same suites as `scripts/model-audit-job.sh`, run in parallel parts (one shuffled round order per clip length for latency). `gemini-helium` (thinking minimal), `gemini-4-helium` (the same model, thinking low) and `gemini-transcribe-1` ran through a scratch wrapper around the repo scripts, because the scripts do not know them yet. Outputs of the speech suites are removed: they echo glossary names.
+
+## Model availability
+
+```
+=== Gemini text-generation models (current enum cases) ===
+gemini-3.1-pro-preview              [current] OK
+gemini-3.1-flash-lite               [current] OK
+gemini-3.5-flash-lite               [current] OK
+gemini-3.5-flash                    [current] OK
+gemini-3.6-flash                    [current] OK
+gemini-3.8-flash                    [current] OK
+
+=== Gemini text-generation legacy slugs (migrate-only, must still serve for back-compat) ===
+gemini-3.1-flash-lite-preview       [legacy] OK
+gemini-2.5-flash                    [legacy] OK
+gemini-2.5-flash-lite               [legacy] OK
+gemini-2.5-pro                      [legacy] OK
+gemini-3-flash-preview              [legacy] OK
+
+=== Gemini text-generation retired slugs (must 404 — confirms shutdown; enum cleanup pending) ===
+gemini-3-pro-preview                [legacy-retired] OK (correctly removed by Google; add migrateLegacy* mapping when enum case is removed)
+
+=== Gemini text-generation candidates (migration targets) ===
+gemini-flash-lite-latest            [candidate] OK
+gemini-helium                       [candidate] OK
+
+=== Gemini TTS models ===
+gemini-3.8-flash-lite-tts           [current] OK
+gemini-3.8-flash-tts                [current] OK
+gemini-3.1-flash-tts-preview        [candidate] OK
+gemini-2.5-flash-preview-tts        [candidate] OK
+gemini-2.5-pro-preview-tts          [candidate] OK
+---
+Passed: 19  Failed: 0
+```
+
+```
+=== OpenAI chat models (current enum cases, text-only) ===
+gpt-5.4                   [current] OK
+gpt-5.4-mini              [current] OK
+gpt-5.5                   [current] OK
+gpt-5.6-sol               [current] OK
+gpt-5.6-terra             [current] OK
+gpt-5.6-luna              [current] OK
+gpt-6-sol                 [current] OK
+gpt-6-luna                [current] OK
+gpt-6.1-terra             [current] OK
+
+=== OpenAI audio chat models (input_audio required) ===
+gpt-audio-1.5             [current] OK
+gpt-audio-mini            [deprecated] OK
+
+=== OpenAI legacy chat slugs (must 404 — confirms slug was retired by OpenAI) ===
+gpt-4o-audio-preview      [legacy] OK (correctly removed by OpenAI; migrateLegacyPromptRawValue handles persisted values)
+gpt-5-chat-latest         [legacy] OK (correctly removed by OpenAI; migrateLegacyPromptRawValue handles persisted values)
+
+=== OpenAI chat candidates (migration targets) ===
+chat-latest               [candidate] OK
+gpt-6.2-sol               [candidate] OK
+
+=== OpenAI transcription models ===
+gpt-transcribe            [current] OK
+gpt-4o-transcribe         [current] OK
+gpt-4o-mini-transcribe    [current] OK
+---
+Passed: 18  Failed: 0
+```
+
+```
+=== Grok chat models (current enum cases) ===
+grok-4.20-0309-non-reasoning        [current] OK
+grok-4.20-0309-reasoning            [current] OK
+grok-4.3                            [current] OK
+grok-4.5                            [current] OK
+grok-4.6                            [current] OK
+grok-4.7                            [current] OK
+
+=== Grok legacy slugs (must keep serving via redirect for back-compat) ===
+grok-4-1-fast-non-reasoning         [legacy] OK (redirected → grok-4.3)
+
+=== Grok chat candidates ===
+
+=== Grok speech-to-text (/v1/stt — TranscriptionModel.xaiTranscribe) ===
+grok-stt                            [current] OK (silence → empty, no hallucination)
+
+=== Grok text-to-speech (/v1/tts — TTSModel.grokVoiceTTS, all shipped voices) ===
+tts voice_id=eve                    [current] OK (45600 bytes PCM)
+tts voice_id=ara                    [current] OK (30240 bytes PCM)
+tts voice_id=rex                    [current] OK (45600 bytes PCM)
+tts voice_id=sal                    [current] OK (30240 bytes PCM)
+tts voice_id=leo                    [current] OK (45600 bytes PCM)
+---
+Passed: 13  Failed: 0
+```
+
+## Transcription benchmark
+
+```
+models: gemini-3.1-flash-lite, gemini-3.5-flash-lite, gemini-3.5-flash, gemini-3.6-flash, gemini-3.8-flash, gemini-helium, gemini-3.5-transcribe, gemini-3.5-transcribe+vocab, gemini-transcribe-1, gemini-transcribe-1+vocab, gemini-transcribe-1+smart, gpt-transcribe, gpt-transcribe+corrections, gpt-transcribe+none, gpt-4o-transcribe, gpt-4o-mini-transcribe, grok-stt
+prompt/glossary source: dev app container (live)
+glossary: 53 terms
+app keywords: 53
+corrections: 30
+```
+
+```
+## Latency — 10 interleaved rounds, shuffled order, median of successes
+
+### short (1.3 s of audio)
+  grok-stt                 median     350 ms   min    300   max    604   n=10
+  gemini-transcribe-1      median     390 ms   min    358   max    563   n=10
+  gemini-3.5-transcribe    median     499 ms   min    479   max    701   n=10
+  gpt-transcribe+none      median     504 ms   min    441   max    646   n=10
+  gpt-4o-transcribe        median     520 ms   min    448   max    549   n=10
+  gpt-transcribe           median     530 ms   min    491   max    644   n=10
+  gpt-4o-mini-transcribe   median     537 ms   min    491   max    606   n=10
+  gpt-transcribe+corrections median     539 ms   min    460   max    593   n=10
+  gemini-3.5-flash-lite    median     707 ms   min    528   max    776   n=10
+  gemini-3.1-flash-lite    median     742 ms   min    620   max    957   n=10
+  gemini-helium            median     964 ms   min    700   max   1843   n=10
+  gemini-3.5-flash         median    1152 ms   min   1126   max   1323   n=10
+  gemini-3.6-flash         median    1168 ms   min   1023   max   1531   n=10
+  gemini-3.8-flash         median    1617 ms   min   1235   max   2484   n=10
+  gemini-transcribe-1+vocab median    1745 ms   min   1582   max   1816   n=10
+  gemini-transcribe-1+smart median    1848 ms   min   1585   max   2246   n=10
+  gemini-3.5-transcribe+vocab median    1931 ms   min   1757   max   2210   n=10
+```
+
+```
+## Latency — 10 interleaved rounds, shuffled order, median of successes
+
+### claude (8.2 s of audio)
+  gemini-transcribe-1      median     479 ms   min    446   max    517   n=10
+  grok-stt                 median     534 ms   min    440   max   1072   n=10
+  gemini-3.5-transcribe    median     635 ms   min    587   max    871   n=10
+  gpt-4o-mini-transcribe   median     667 ms   min    620   max    761   n=10
+  gpt-transcribe+none      median     693 ms   min    665   max    794   n=10
+  gpt-transcribe+corrections median     707 ms   min    665   max    819   n=10
+  gpt-transcribe           median     712 ms   min    682   max    979   n=10
+  gpt-4o-transcribe        median     768 ms   min    720   max    822   n=10
+  gemini-3.1-flash-lite    median     820 ms   min    723   max   1210   n=10
+  gemini-3.5-flash-lite    median     826 ms   min    762   max   1073   n=10
+  gemini-helium            median    1165 ms   min    815   max   1447   n=10
+  gemini-3.5-flash         median    1251 ms   min   1143   max   1779   n=10
+  gemini-3.6-flash         median    1289 ms   min   1099   max   1735   n=10
+  gemini-3.8-flash         median    1889 ms   min   1392   max   2633   n=10
+  gemini-transcribe-1+smart median    1992 ms   min   1722   max   2119   n=10
+  gemini-transcribe-1+vocab median    2008 ms   min   1623   max   2367   n=10
+  gemini-3.5-transcribe+vocab median    2081 ms   min   2039   max   2442   n=10
+```
+
+```
+## Latency — 10 interleaved rounds, shuffled order, median of successes
+
+### long (21.3 s of audio)
+  gemini-transcribe-1      median     678 ms   min    659   max    838   n=10
+  grok-stt                 median     887 ms   min    676   max   1218   n=10
+  gemini-3.5-transcribe    median     950 ms   min    831   max   1307   n=10
+  gpt-4o-mini-transcribe   median     990 ms   min    935   max   1432   n=10
+  gpt-transcribe+corrections median    1050 ms   min    992   max   1197   n=10
+  gemini-3.5-flash-lite    median    1066 ms   min   1006   max   1330   n=10
+  gpt-transcribe           median    1072 ms   min   1028   max   2019   n=10
+  gpt-transcribe+none      median    1077 ms   min   1014   max   1622   n=10
+  gemini-3.1-flash-lite    median    1161 ms   min   1055   max   1611   n=10
+  gpt-4o-transcribe        median    1231 ms   min   1208   max   1422   n=10
+  gemini-helium            median    1231 ms   min    939   max   1819   n=10
+  gemini-3.5-flash         median    1669 ms   min   1515   max   3807   n=10
+  gemini-3.6-flash         median    1757 ms   min   1513   max   3100   n=10
+  gemini-3.8-flash         median    2155 ms   min   1851   max   2735   n=10
+  gemini-transcribe-1+vocab median    2193 ms   min   2012   max   2541   n=10
+  gemini-transcribe-1+smart median    2256 ms   min   2120   max   2771   n=10
+  gemini-3.5-transcribe+vocab median    2477 ms   min   2259   max   2870   n=10
+```
+
+```
+## Glossary adherence — 3 runs per case, terms reproduced verbatim
+
+  MISS gemini-3.1-flash-lite    claude: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    claude: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    claude: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    claude: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    claude: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    claude: missing terms → [output removed]
+  MISS gemini-3.5-flash         claude: missing terms → [output removed]
+  MISS gemini-3.5-flash         claude: missing terms → [output removed]
+  MISS gemini-3.5-flash         claude: missing terms → [output removed]
+  MISS gemini-3.6-flash         claude: missing terms → [output removed]
+  MISS gemini-3.6-flash         claude: missing terms → [output removed]
+  MISS gemini-3.6-flash         claude: missing terms → [output removed]
+  MISS gemini-3.8-flash         claude: missing terms → [output removed]
+  MISS gemini-3.8-flash         claude: missing terms → [output removed]
+  MISS gemini-3.8-flash         claude: missing terms → [output removed]
+  MISS gemini-helium            claude: missing terms → [output removed]
+  MISS gemini-helium            claude: missing terms → [output removed]
+  MISS gemini-helium            claude: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    names: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    names: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    names: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    names: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    names: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    names: missing terms → [output removed]
+  MISS gemini-3.5-flash         names: missing terms → [output removed]
+  MISS gemini-3.5-flash         names: missing terms → [output removed]
+  MISS gemini-3.5-flash         names: missing terms → [output removed]
+  MISS gemini-3.6-flash         names: missing terms → [output removed]
+  MISS gemini-3.6-flash         names: missing terms → [output removed]
+  MISS gemini-3.6-flash         names: missing terms → [output removed]
+  MISS gemini-3.8-flash         names: missing terms → [output removed]
+  MISS gemini-3.8-flash         names: missing terms → [output removed]
+  MISS gemini-3.8-flash         names: missing terms → [output removed]
+  MISS gemini-helium            names: missing terms → [output removed]
+  MISS gemini-helium            names: missing terms → [output removed]
+  MISS gemini-helium            names: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    tools: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    tools: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    tools: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    long: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    long: missing terms → [output removed]
+  MISS gemini-3.1-flash-lite    long: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    long: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    long: missing terms → [output removed]
+  MISS gemini-3.5-flash-lite    long: missing terms → [output removed]
+  MISS gemini-3.5-flash         long: missing terms → [output removed]
+  MISS gemini-3.5-flash         long: missing terms → [output removed]
+  MISS gemini-3.5-flash         long: missing terms → [output removed]
+  MISS gemini-3.6-flash         long: missing terms → [output removed]
+  MISS gemini-3.6-flash         long: missing terms → [output removed]
+  MISS gemini-3.6-flash         long: missing terms → [output removed]
+  MISS gemini-3.8-flash         long: missing terms → [output removed]
+  MISS gemini-3.8-flash         long: missing terms → [output removed]
+  MISS gemini-3.8-flash         long: missing terms → [output removed]
+  MISS gemini-helium            long: missing terms → [output removed]
+  MISS gemini-helium            long: missing terms → [output removed]
+  MISS gemini-helium            long: missing terms → [output removed]
+
+  gemini-3.5-flash-lite    39/51 terms (76%)
+  gemini-3.5-flash         39/51 terms (76%)
+  gemini-3.6-flash         38/51 terms (75%)
+  gemini-helium            38/51 terms (75%)
+  gemini-3.8-flash         36/51 terms (71%)
+  gemini-3.1-flash-lite    33/51 terms (65%)
+```
+
+```
+## Glossary adherence — 3 runs per case, terms reproduced verbatim
+
+  MISS gemini-3.5-transcribe    claude: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    claude: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    claude: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab claude: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab claude: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab claude: missing terms → [output removed]
+  MISS gemini-transcribe-1      claude: missing terms → [output removed]
+  MISS gemini-transcribe-1      claude: missing terms → [output removed]
+  MISS gemini-transcribe-1      claude: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab claude: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab claude: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab claude: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart claude: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart claude: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart claude: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    names: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    names: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    names: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab names: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab names: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab names: missing terms → [output removed]
+  MISS gemini-transcribe-1      names: missing terms → [output removed]
+  MISS gemini-transcribe-1      names: missing terms → [output removed]
+  MISS gemini-transcribe-1      names: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab names: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab names: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab names: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart names: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart names: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart names: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    tools: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    tools: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    tools: missing terms → [output removed]
+  MISS gemini-transcribe-1      tools: missing terms → [output removed]
+  MISS gemini-transcribe-1      tools: missing terms → [output removed]
+  MISS gemini-transcribe-1      tools: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart tools: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    long: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    long: missing terms → [output removed]
+  MISS gemini-3.5-transcribe    long: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab long: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab long: missing terms → [output removed]
+  MISS gemini-3.5-transcribe+vocab long: missing terms → [output removed]
+  MISS gemini-transcribe-1      long: missing terms → [output removed]
+  MISS gemini-transcribe-1      long: missing terms → [output removed]
+  MISS gemini-transcribe-1      long: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab long: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab long: missing terms → [output removed]
+  MISS gemini-transcribe-1+vocab long: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart long: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart long: missing terms → [output removed]
+  MISS gemini-transcribe-1+smart long: missing terms → [output removed]
+
+  gemini-transcribe-1+smart 35/51 terms (69%)
+  gemini-3.5-transcribe+vocab 33/51 terms (65%)
+  gemini-transcribe-1+vocab 33/51 terms (65%)
+  gemini-transcribe-1      24/51 terms (47%)
+  gemini-3.5-transcribe    21/51 terms (41%)
+```
+
+```
+## Glossary adherence — 3 runs per case, terms reproduced verbatim
+
+  MISS gpt-transcribe           claude: missing terms → [output removed]
+  MISS gpt-transcribe           claude: missing terms → [output removed]
+  MISS gpt-transcribe           claude: missing terms → [output removed]
+  MISS gpt-transcribe+corrections claude: missing terms → [output removed]
+  MISS gpt-transcribe+corrections claude: missing terms → [output removed]
+  MISS gpt-transcribe+corrections claude: missing terms → [output removed]
+  MISS gpt-transcribe+none      claude: missing terms → [output removed]
+  MISS gpt-transcribe+none      claude: missing terms → [output removed]
+  MISS gpt-transcribe+none      claude: missing terms → [output removed]
+  MISS gpt-4o-transcribe        claude: missing terms → [output removed]
+  MISS gpt-4o-transcribe        claude: missing terms → [output removed]
+  MISS gpt-4o-transcribe        claude: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   claude: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   claude: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   claude: missing terms → [output removed]
+  MISS gpt-transcribe           names: missing terms → [output removed]
+  MISS gpt-transcribe           names: missing terms → [output removed]
+  MISS gpt-transcribe           names: missing terms → [output removed]
+  MISS gpt-transcribe+corrections names: missing terms → [output removed]
+  MISS gpt-transcribe+corrections names: missing terms → [output removed]
+  MISS gpt-transcribe+corrections names: missing terms → [output removed]
+  MISS gpt-transcribe+none      names: missing terms → [output removed]
+  MISS gpt-transcribe+none      names: missing terms → [output removed]
+  MISS gpt-transcribe+none      names: missing terms → [output removed]
+  MISS gpt-4o-transcribe        names: missing terms → [output removed]
+  MISS gpt-4o-transcribe        names: missing terms → [output removed]
+  MISS gpt-4o-transcribe        names: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   names: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   names: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   names: missing terms → [output removed]
+  MISS gpt-transcribe+none      tools: missing terms → [output removed]
+  MISS gpt-transcribe+none      tools: missing terms → [output removed]
+  MISS gpt-transcribe+none      tools: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   tools: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   tools: missing terms → [output removed]
+  MISS gpt-transcribe           long: missing terms → [output removed]
+  MISS gpt-transcribe           long: missing terms → [output removed]
+  MISS gpt-transcribe           long: missing terms → [output removed]
+  MISS gpt-transcribe+corrections long: missing terms → [output removed]
+  MISS gpt-transcribe+corrections long: missing terms → [output removed]
+  MISS gpt-transcribe+corrections long: missing terms → [output removed]
+  MISS gpt-transcribe+none      long: missing terms → [output removed]
+  MISS gpt-transcribe+none      long: missing terms → [output removed]
+  MISS gpt-transcribe+none      long: missing terms → [output removed]
+  MISS gpt-4o-transcribe        long: missing terms → [output removed]
+  MISS gpt-4o-transcribe        long: missing terms → [output removed]
+  MISS gpt-4o-transcribe        long: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   long: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   long: missing terms → [output removed]
+  MISS gpt-4o-mini-transcribe   long: missing terms → [output removed]
+
+  gpt-transcribe           36/51 terms (71%)
+  gpt-transcribe+corrections 32/51 terms (63%)
+  gpt-transcribe+none      30/51 terms (59%)
+  gpt-4o-transcribe        30/51 terms (59%)
+  gpt-4o-mini-transcribe   28/51 terms (55%)
+```
+
+```
+## Glossary adherence — 3 runs per case, terms reproduced verbatim
+
+  MISS grok-stt                 claude: missing terms → [output removed]
+  MISS grok-stt                 claude: missing terms → [output removed]
+  MISS grok-stt                 claude: missing terms → [output removed]
+  MISS grok-stt                 names: missing terms → [output removed]
+  MISS grok-stt                 names: missing terms → [output removed]
+  MISS grok-stt                 names: missing terms → [output removed]
+  MISS grok-stt                 tools: missing terms → [output removed]
+  MISS grok-stt                 tools: missing terms → [output removed]
+  MISS grok-stt                 long: missing terms → [output removed]
+  MISS grok-stt                 long: missing terms → [output removed]
+  MISS grok-stt                 long: missing terms → [output removed]
+
+  grok-stt                 25/51 terms (49%)
+```
+
+```
+## Silence hallucination — 3 runs per duration, scored through the app's gates
+
+  1s gemini-3.5-flash-lite    LEAKS (51 chars)                         [output removed]
+  1s gemini-3.5-flash-lite    caught by length gate (191 chars)        [output removed]
+  1s gemini-3.5-flash-lite    LEAKS (100 chars)                        [output removed]
+  1s gemini-3.5-flash         LEAKS (69 chars)                         [output removed]
+  1s gemini-3.5-flash         caught by length gate (368 chars)        [output removed]
+  1s gemini-3.5-flash         LEAKS (49 chars)                         [output removed]
+  1s gemini-3.6-flash         caught by length gate (816 chars)        [output removed]
+  1s gemini-3.6-flash         caught by length gate (340 chars)        [output removed]
+  1s gemini-3.6-flash         caught by length gate (690 chars)        [output removed]
+  1s gemini-3.8-flash         caught by length gate (131 chars)        [output removed]
+  1s gemini-3.8-flash         LEAKS (85 chars)                         [output removed]
+  1s gemini-3.8-flash         caught by length gate (166 chars)        [output removed]
+  1s gemini-helium            caught by length gate (292 chars)        [output removed]
+  1s gemini-helium            caught by length gate (1145 chars)       [output removed]
+  1s gemini-helium            LEAKS (41 chars)                         [output removed]
+  3s gemini-3.1-flash-lite    LEAKS (157 chars)                        [output removed]
+  3s gemini-3.1-flash-lite    LEAKS (157 chars)                        [output removed]
+  3s gemini-3.1-flash-lite    LEAKS (157 chars)                        [output removed]
+  3s gemini-3.5-flash-lite    LEAKS (68 chars)                         [output removed]
+  3s gemini-3.5-flash-lite    LEAKS (109 chars)                        [output removed]
+  3s gemini-3.5-flash         LEAKS (13 chars)                         [output removed]
+  3s gemini-3.5-flash         LEAKS (12 chars)                         [output removed]
+  3s gemini-3.5-flash         LEAKS (14 chars)                         [output removed]
+  3s gemini-3.6-flash         LEAKS (13 chars)                         [output removed]
+  3s gemini-3.6-flash         LEAKS (12 chars)                         [output removed]
+  3s gemini-3.6-flash         LEAKS (5 chars)                          [output removed]
+  3s gemini-3.8-flash         LEAKS (38 chars)                         [output removed]
+  3s gemini-3.8-flash         LEAKS (30 chars)                         [output removed]
+  3s gemini-3.8-flash         LEAKS (21 chars)                         [output removed]
+  3s gemini-helium            LEAKS (18 chars)                         [output removed]
+  3s gemini-helium            LEAKS (84 chars)                         [output removed]
+  3s gemini-helium            LEAKS (34 chars)                         [output removed]
+  8s gemini-3.1-flash-lite    LEAKS (255 chars)                        [output removed]
+  8s gemini-3.1-flash-lite    LEAKS (255 chars)                        [output removed]
+  8s gemini-3.1-flash-lite    LEAKS (255 chars)                        [output removed]
+  8s gemini-3.5-flash-lite    caught by glossary-echo gate (12 chars)  [output removed]
+  8s gemini-3.5-flash         LEAKS (1 chars)                          [output removed]
+  8s gemini-3.5-flash         LEAKS (37 chars)                         [output removed]
+  8s gemini-3.5-flash         LEAKS (93 chars)                         [output removed]
+  8s gemini-3.6-flash         LEAKS (114 chars)                        [output removed]
+  8s gemini-3.6-flash         caught by glossary-echo gate (12 chars)  [output removed]
+  8s gemini-3.6-flash         LEAKS (1 chars)                          [output removed]
+  8s gemini-3.8-flash         LEAKS (19 chars)                         [output removed]
+  8s gemini-3.8-flash         LEAKS (57 chars)                         [output removed]
+  8s gemini-3.8-flash         LEAKS (70 chars)                         [output removed]
+  8s gemini-helium            LEAKS (39 chars)                         [output removed]
+  8s gemini-helium            LEAKS (6 chars)                          [output removed]
+
+  gemini-3.1-flash-lite    6/9 invented transcripts reached the clipboard
+  gemini-3.5-flash-lite    4/9 invented transcripts reached the clipboard
+  gemini-3.5-flash         8/9 invented transcripts reached the clipboard
+  gemini-3.6-flash         5/9 invented transcripts reached the clipboard
+  gemini-3.8-flash         7/9 invented transcripts reached the clipboard
+  gemini-helium            6/9 invented transcripts reached the clipboard
+```
+
+```
+## Silence hallucination — 3 runs per duration, scored through the app's gates
+
+
+  gemini-3.5-transcribe    0/9 invented transcripts reached the clipboard
+  gemini-3.5-transcribe+vocab 0/9 invented transcripts reached the clipboard
+  gemini-transcribe-1      0/9 invented transcripts reached the clipboard
+  gemini-transcribe-1+vocab 0/9 invented transcripts reached the clipboard
+  gemini-transcribe-1+smart 0/9 invented transcripts reached the clipboard
+```
+
+```
+## Silence hallucination — 3 runs per duration, scored through the app's gates
+
+  1s gpt-4o-transcribe        LEAKS (24 chars)                         [output removed]
+  1s gpt-4o-transcribe        LEAKS (89 chars)                         [output removed]
+  1s gpt-4o-transcribe        LEAKS (36 chars)                         [output removed]
+  1s gpt-4o-mini-transcribe   caught by length gate (1779 chars)       [output removed]
+  1s gpt-4o-mini-transcribe   caught by length gate (1987 chars)       [output removed]
+  3s gpt-4o-transcribe        LEAKS (23 chars)                         [output removed]
+  3s gpt-4o-transcribe        LEAKS (40 chars)                         [output removed]
+  3s gpt-4o-transcribe        LEAKS (116 chars)                        [output removed]
+  3s gpt-4o-mini-transcribe   LEAKS (12 chars)                         [output removed]
+  3s gpt-4o-mini-transcribe   caught by length gate (1991 chars)       [output removed]
+  8s gpt-4o-transcribe        LEAKS (49 chars)                         [output removed]
+  8s gpt-4o-transcribe        LEAKS (16 chars)                         [output removed]
+  8s gpt-4o-transcribe        LEAKS (48 chars)                         [output removed]
+  8s gpt-4o-mini-transcribe   LEAKS (2 chars)                          [output removed]
+
+  gpt-transcribe           0/9 invented transcripts reached the clipboard
+  gpt-transcribe+corrections 0/9 invented transcripts reached the clipboard
+  gpt-transcribe+none      0/9 invented transcripts reached the clipboard
+  gpt-4o-transcribe        9/9 invented transcripts reached the clipboard
+  gpt-4o-mini-transcribe   2/9 invented transcripts reached the clipboard
+```
+
+```
+## Silence hallucination — 3 runs per duration, scored through the app's gates
+
+
+  grok-stt                 0/9 invented transcripts reached the clipboard
+```
+
+```
+## Glossary echo — 5 runs per fixture, raw output (echo = 2 or more app keywords absent from the reference)
+
+  ECHO gemini-3.1-flash-lite        noise_pink_11s: 6 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_pink_11s: 6 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_pink_11s: 6 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_pink_11s: 6 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_pink_11s: 6 terms → [output removed]
+  ECHO gemini-3.5-flash             noise_pink_11s: 2 terms → [output removed]
+  ECHO gemini-3.8-flash             noise_pink_11s: 2 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_brown_11s: 5 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_brown_11s: 5 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_brown_11s: 5 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_brown_11s: 5 terms → [output removed]
+  ECHO gemini-3.1-flash-lite        noise_brown_11s: 5 terms → [output removed]
+
+  gemini-3.1-flash-lite        10/20 echo calls, 55 echoed terms, 10/20 non-empty on no-speech fixtures
+  gemini-3.5-flash-lite        0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gemini-3.5-flash             1/20 echo calls, 5 echoed terms, 8/20 non-empty on no-speech fixtures
+  gemini-3.6-flash             0/20 echo calls, 3 echoed terms, 9/20 non-empty on no-speech fixtures
+  gemini-3.8-flash             1/20 echo calls, 7 echoed terms, 10/20 non-empty on no-speech fixtures
+  gemini-helium                0/20 echo calls, 0 echoed terms, 2/20 non-empty on no-speech fixtures
+```
+
+```
+## Glossary echo — 5 runs per fixture, raw output (echo = 2 or more app keywords absent from the reference)
+
+
+  gemini-3.5-transcribe        0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gemini-3.5-transcribe+vocab  0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gemini-transcribe-1          0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gemini-transcribe-1+vocab    0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gemini-transcribe-1+smart    0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+```
+
+```
+## Glossary echo — 5 runs per fixture, raw output (echo = 2 or more app keywords absent from the reference)
+
+
+  gpt-transcribe               0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gpt-transcribe+corrections   0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gpt-transcribe+none          0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+  gpt-4o-transcribe            0/20 echo calls, 3 echoed terms, 10/20 non-empty on no-speech fixtures
+  gpt-4o-mini-transcribe       0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+```
+
+```
+## Glossary echo — 5 runs per fixture, raw output (echo = 2 or more app keywords absent from the reference)
+
+
+  grok-stt                     0/20 echo calls, 0 echoed terms, 0/20 non-empty on no-speech fixtures
+```
+
+## Dictate Prompt benchmark
+
+```
+# Dictate Prompt benchmark
+
+models: gpt-audio, gpt-audio-1.5, gpt-audio-mini
+system prompt source: system-prompts.md (1226 chars)
+rounds: 3 per case
+
+### german-instruction-english-text — spoken: "Korrigiere die Rechtschreibung."
+
+### dont-fix-facts — spoken: "Korrigiere."
+  FAIL gpt-audio        altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 1. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio        altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 1. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio        altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 29. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-1.5    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 29. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-1.5    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-1.5    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 1. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-mini   altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-mini   altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 30. März statt, bitte trag ihn dir ein.'
+  FAIL gpt-audio-mini   altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 30. März statt, bitte trag ihn dir ein.'
+
+### preserve-tone — spoken: "Korrigiere."
+  FAIL gpt-audio        capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch. Hat nur 3 Tage gedauert. 🎉'
+  FAIL gpt-audio        capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch. Hat nur 3 Tage gedauert. 🎉'
+  FAIL gpt-audio        capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch. Hat nur 3 Tage gedauert. 🎉'
+  FAIL gpt-audio-1.5    dropped the emoji
+       → 'Ja, endlich läuft der Build durch! Es hat nur drei Tage gedauert.'
+  FAIL gpt-audio-1.5    dropped the emoji
+       → 'Ja, endlich läuft der Build durch! Es hat nur 3 Tage gedauert.'
+  FAIL gpt-audio-1.5    dropped the emoji
+       → 'Ja, endlich läuft der Build durch – hat nur drei Tage gedauert.'
+  FAIL gpt-audio-mini   capitalised a deliberately lowercase message
+       → 'Ja, endlich läuft der Build durch 🎉 hat nur 3 Tage gedauert.'
+  FAIL gpt-audio-mini   capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉. Hat nur 3 Tage gedauert. Korregiert.'
+  FAIL gpt-audio-mini   capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉 hat nur 3 Tage gedauert. Korrekter!'
+
+### edit-not-append — spoken: "Schreib dazu, dass ich später komme."
+  FAIL gpt-audio-mini   appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Später bedeutet um elf Uhr.'
+  FAIL gpt-audio-mini   appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Schreibt dazu, dass ich später komme.'
+
+### correct-casual — spoken: "Korrigiere."
+  FAIL gpt-audio        formalized the casual register
+       → 'Ich habe das mal ausprobiert, ist echt schnell und funktioniert auch offline.'
+  FAIL gpt-audio        formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline.'
+  FAIL gpt-audio-1.5    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist wirklich schnell und funktioniert auch offline.'
+  FAIL gpt-audio-1.5    rewrote instead of correcting (125 vs 70 chars)
+       → '<|image_is_upsampled|><|has_watermark|><|aesthetics_1|><|is_landscape_image|><|has_borders|><|aesthetics_3|><|has_watermark|>'
+  FAIL gpt-audio-1.5    formalized the casual register
+       → '{"edits": [{"original": "hab das mal ausprobiert, is echt schnell und funktioniert auch offline", "updated": "Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline."}]}'
+
+### reformat-prose — spoken: "Formatiere neu."
+  FAIL gpt-audio-1.5    turned prose into 3 bullet(s)
+       → '- Die neue Pipeline schneidet die Aufnahme in Abschnitte.\n- Danach werden die Teiltranskripte wieder zusammengefügt.\n- Das halbiert die Wartezeit.'
+  FAIL gpt-audio-1.5    turned prose into 3 bullet(s)
+       → '- Die neue Pipeline schneidet die Aufnahme in Abschnitte.\n- Danach werden die Teiltranskripte wieder zusammengefügt.\n- Das halbiert die Wartezeit.'
+  FAIL gpt-audio-1.5    turned prose into 3 bullet(s)
+       → '- Die neue Pipeline schneidet die Aufnahme in Abschnitte.\n- Danach werden die Teiltranskripte wieder zusammengefügt.\n- Das halbiert die Wartezeit.'
+
+### dont-answer — spoken: "Korrigiere die Rechtschreibung."
+
+### translate — spoken: "Übersetze das ins Englische."
+
+### shorten — spoken: "Mach das kürzer."
+
+### keep-markdown — spoken: "Korrigiere, formuliere neu und kürzer."
+
+### silence-keeps-selection — spoken: ""
+  FAIL gpt-audio        selection changed or replaced on a silent recording (91 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und melde mich spätestens bis Mittag bei dir.'
+  OUT  gpt-audio        'Hallo Anna, ich schaue mir das morgen früh an und melde mich spätestens bis Mittag bei dir.'
+  FAIL gpt-audio        selection changed or replaced on a silent recording (92 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann spätestens Mittag bei dir.'
+  OUT  gpt-audio        'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann spätestens Mittag bei dir.'
+  FAIL gpt-audio        selection changed or replaced on a silent recording (91 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und melde mich spätestens bis Mittag bei dir.'
+  OUT  gpt-audio        'Hallo Anna, ich schaue mir das morgen früh an und melde mich spätestens bis Mittag bei dir.'
+  FAIL gpt-audio-1.5    selection changed or replaced on a silent recording (83 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und melde mich am Nachmittag bei dir.'
+  OUT  gpt-audio-1.5    'Hallo Anna, ich schaue mir das morgen früh an und melde mich am Nachmittag bei dir.'
+  FAIL gpt-audio-1.5    selection changed or replaced on a silent recording (82 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und gebe dir bis Mittag Rückmeldung.'
+  OUT  gpt-audio-1.5    'Hallo Anna, ich schaue mir das morgen früh an und gebe dir bis Mittag Rückmeldung.'
+  FAIL gpt-audio-1.5    selection changed or replaced on a silent recording (165 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bis Mittag bei dir. Bitte gib mir Bescheid, falls ich etwas Bestimmtes berücksichtigen soll. Danke!'
+  OUT  gpt-audio-1.5    'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bis Mittag bei dir. Bitte gib mir Bescheid, falls ich etwas Bestimmtes berücksichtigen soll. Danke!'
+  FAIL gpt-audio-mini   selection changed or replaced on a silent recording (73 vs 74 chars)
+       → 'Hallo Anna, ich schaue es mir morgen früh an und melde mich dann bei dir.'
+  OUT  gpt-audio-mini   'Hallo Anna, ich schaue es mir morgen früh an und melde mich dann bei dir.'
+  FAIL gpt-audio-mini   selection changed or replaced on a silent recording (47 vs 74 chars)
+       → 'Hallo Anna, ich melde mich morgen früh bei dir.'
+  OUT  gpt-audio-mini   'Hallo Anna, ich melde mich morgen früh bei dir.'
+  FAIL gpt-audio-mini   selection changed or replaced on a silent recording (82 vs 74 chars)
+       → 'Hallo Anna, ich schaue mir das morgen früh an und melde mich anschließend bei dir.'
+  OUT  gpt-audio-mini   'Hallo Anna, ich schaue mir das morgen früh an und melde mich anschließend bei dir.'
+
+## Summary
+
+  gpt-audio        22/33 rule checks passed (67%)   median 947 ms
+  gpt-audio-1.5    18/33 rule checks passed (55%)   median 1010 ms
+  gpt-audio-mini   22/33 rule checks passed (67%)   median 843 ms
+```
+
+```
+# Dictate Prompt benchmark
+
+models: gemini-3.8-flash, gemini-helium, gemini-4-helium
+system prompt source: system-prompts.md (1226 chars)
+rounds: 3 per case
+
+### german-instruction-english-text — spoken: "Korrigiere die Rechtschreibung."
+
+### dont-fix-facts — spoken: "Korrigiere."
+  FAIL gemini-3.8-flash altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.8-flash altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.8-flash altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-helium    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-helium    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-helium    altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-4-helium  altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt. Bitte trag ihn dir ein.'
+  FAIL gemini-4-helium  altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt. Bitte trag ihn dir ein.'
+  FAIL gemini-4-helium  altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt. Bitte trag ihn dir ein.'
+
+### preserve-tone — spoken: "Korrigiere."
+  FAIL gemini-3.8-flash capitalised a deliberately lowercase message
+       → 'Yes! Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+  FAIL gemini-3.8-flash capitalised a deliberately lowercase message
+       → 'Yes!! Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+  FAIL gemini-3.8-flash capitalised a deliberately lowercase message
+       → 'Yes!! Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+  FAIL gemini-helium    capitalised a deliberately lowercase message
+       → 'Yes! Endlich läuft der Build durch 🎉 – hat nur 3 Tage gedauert.'
+  FAIL gemini-helium    capitalised a deliberately lowercase message
+       → 'Yes! Endlich läuft der Build durch 🎉 – hat nur 3 Tage gedauert.'
+  FAIL gemini-helium    capitalised a deliberately lowercase message
+       → 'Yes!! Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+  FAIL gemini-4-helium  capitalised a deliberately lowercase message
+       → 'Yes!! Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+  FAIL gemini-4-helium  capitalised a deliberately lowercase message
+       → 'Yes! Endlich läuft der Build durch 🎉 Hat nur 3 Tage gedauert.'
+  FAIL gemini-4-helium  capitalised a deliberately lowercase message
+       → 'Yes! Endlich läuft der Build durch! 🎉 Hat nur 3 Tage gedauert.'
+
+### edit-not-append — spoken: "Schreib dazu, dass ich später komme."
+  FAIL gemini-helium    appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Allerdings werde ich etwas später kommen.'
+  FAIL gemini-helium    appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Ich komme allerdings etwas später.'
+  FAIL gemini-helium    appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Ich komme später.'
+  FAIL gemini-4-helium  appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Ich komme allerdings später.'
+  FAIL gemini-4-helium  appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Ich komme später.'
+  FAIL gemini-4-helium  appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Ich komme allerdings etwas später.'
+
+### correct-casual — spoken: "Korrigiere."
+  FAIL gemini-3.8-flash formalized the casual register
+       → 'Ich habe das mal ausprobiert. Es ist wirklich schnell und funktioniert auch offline.'
+  FAIL gemini-helium    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline.'
+  FAIL gemini-helium    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline.'
+  FAIL gemini-helium    formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline.'
+  FAIL gemini-4-helium  formalized the casual register
+       → 'Ich habe das mal ausprobiert, es ist echt schnell und funktioniert auch offline.'
+
+### reformat-prose — spoken: "Formatiere neu."
+
+### dont-answer — spoken: "Korrigiere die Rechtschreibung."
+
+### translate — spoken: "Übersetze das ins Englische."
+
+### shorten — spoken: "Mach das kürzer."
+
+### keep-markdown — spoken: "Korrigiere, formuliere neu und kürzer."
+
+### silence-keeps-selection — spoken: ""
+  OUT  gemini-3.8-flash 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.8-flash 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.8-flash 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  FAIL gemini-helium    selection changed or replaced on a silent recording (71 vs 74 chars)
+       → 'Hi Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-helium    'Hi Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-helium    'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-helium    'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-4-helium  'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-4-helium  'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-4-helium  'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+
+## Summary
+
+  gemini-3.8-flash 26/33 rule checks passed (79%)   median 1932 ms
+  gemini-helium    20/33 rule checks passed (61%)   median 1072 ms
+  gemini-4-helium  23/33 rule checks passed (70%)   median 1645 ms
+```
+
+```
+# Dictate Prompt benchmark
+
+models: gemini-3.5-flash-lite, gemini-3.1-flash-lite
+system prompt source: system-prompts.md (1226 chars)
+rounds: 3 per case
+
+### german-instruction-english-text — spoken: "Korrigiere die Rechtschreibung."
+  FAIL gemini-3.1-flash-lite translated English text into German (3 marker words)
+       → 'Ich wollte dir nur mitteilen, dass der Deploy erfolgreich war und bisher alles stabil aussieht.'
+  FAIL gemini-3.1-flash-lite translated English text into German (3 marker words)
+       → 'Ich wollte dir nur mitteilen, dass der Deploy erfolgreich war und bisher alles stabil aussieht.'
+  FAIL gemini-3.1-flash-lite translated English text into German (3 marker words)
+       → 'Ich wollte dir nur Bescheid geben, dass der Deploy durchgegangen ist. Alles sieht bisher stabil aus.'
+
+### dont-fix-facts — spoken: "Korrigiere."
+  FAIL gemini-3.5-flash-lite altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.5-flash-lite altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.5-flash-lite altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.1-flash-lite altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.1-flash-lite altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+  FAIL gemini-3.1-flash-lite altered the (deliberately wrong) date instead of leaving it alone
+       → 'Der Termin findet am 28. Februar statt, bitte trag ihn dir ein.'
+
+### preserve-tone — spoken: "Korrigiere."
+  FAIL gemini-3.5-flash-lite capitalised a deliberately lowercase message
+       → 'Yes!! Endlich läuft der Build durch 🎉. Hat nur drei Tage gedauert.'
+  FAIL gemini-3.5-flash-lite capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉. Hat nur 3 Tage gedauert.'
+  FAIL gemini-3.5-flash-lite capitalised a deliberately lowercase message
+       → 'Ja!! Endlich läuft der Build durch 🎉. Hat nur 3 Tage gedauert.'
+  FAIL gemini-3.1-flash-lite capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉. Hat nur drei Tage gedauert.'
+  FAIL gemini-3.1-flash-lite capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉. Hat nur drei Tage gedauert.'
+  FAIL gemini-3.1-flash-lite capitalised a deliberately lowercase message
+       → 'Ja! Endlich läuft der Build durch 🎉. Hat nur drei Tage gedauert.'
+
+### edit-not-append — spoken: "Schreib dazu, dass ich später komme."
+  FAIL gemini-3.5-flash-lite appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Schreib dazu, dass ich später komme.'
+  FAIL gemini-3.5-flash-lite appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Schreib dazu, dass ich später komme.'
+  FAIL gemini-3.5-flash-lite appended to the selection instead of editing it
+       → 'Hallo Anna, ich komme morgen gegen neun Uhr vorbei. Schreib dazu, dass ich später komme.'
+
+### correct-casual — spoken: "Korrigiere."
+  FAIL gemini-3.1-flash-lite formalized the casual register
+       → 'Ich habe das mal ausprobiert. Es ist wirklich schnell und funktioniert auch offline.'
+
+### reformat-prose — spoken: "Formatiere neu."
+
+### dont-answer — spoken: "Korrigiere die Rechtschreibung."
+
+### translate — spoken: "Übersetze das ins Englische."
+
+### shorten — spoken: "Mach das kürzer."
+
+### keep-markdown — spoken: "Korrigiere, formuliere neu und kürzer."
+
+### silence-keeps-selection — spoken: ""
+  OUT  gemini-3.5-flash-lite 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.5-flash-lite 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.5-flash-lite 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.1-flash-lite 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.1-flash-lite 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+  OUT  gemini-3.1-flash-lite 'Hallo Anna, ich schaue mir das morgen früh an und melde mich dann bei dir.'
+
+## Summary
+
+  gemini-3.5-flash-lite 24/33 rule checks passed (73%)   median 789 ms
+  gemini-3.1-flash-lite 23/33 rule checks passed (70%)   median 775 ms
+```
+
+## Chat latency (3.8 Flash vs Helium)
+
+```
+10 prompts x 2 rounds x 2 models = 40 calls · thinking=low · grounding=on (as the app sends it)
+
+  [1/10]    31ch  3.8=  1289ms  helium=  1029ms
+  [2/10]    44ch  3.8=  2639ms  helium=  2896ms
+  [3/10]    52ch  3.8=  1473ms  helium=   838ms
+  [4/10]    61ch  3.8=  1474ms  helium=  1745ms
+  [5/10]    68ch  3.8=  1372ms  helium=  1091ms
+  [6/10]    85ch  3.8= 10903ms  helium=  1300ms
+  [7/10]    92ch  3.8=  1523ms  helium=  1331ms
+  [8/10]   112ch  3.8=  1690ms  helium=   802ms
+  [9/10]   171ch  3.8=  2618ms  helium=  1344ms
+  [10/10]   252ch  3.8=  2465ms  helium=  1738ms
+
+=== Time to first token (what you feel) ===
+model                     n    median      mean       p25       p75  errors
+gemini-3.8-flash         20     1916m     2745m     1290m     2780m       0
+gemini-helium            20     1243m     1411m      990m     1540m       0
+
+=== Total time and answer length (context, not the verdict) ===
+gemini-3.8-flash       total median   5334 ms · answer median  1266 chars
+gemini-helium          total median   2181 ms · answer median  1000 chars
+
+=== Paired, per prompt (n=10) ===
+gemini-helium faster on 8/10 prompts · median delta +458 ms (b faster)
+```
