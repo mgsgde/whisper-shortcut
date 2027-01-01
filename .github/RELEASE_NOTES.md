@@ -1,7 +1,10 @@
+## Chat
+- You can now choose Claude Sonnet 5.6 as a model in Chat.
+
 ## Dictate Prompt
-- Rephrasing or shortening selected text now keeps the Markdown it already uses, such as headings, bold, links and quotes. No new formatting is added.
+- Claude Sonnet 5.6 is now available for Dictate Prompt. Your spoken instruction is transcribed first and then passed to Claude.
 
 ## Installation
 Download the DMG from the [releases page](https://github.com/mgsgde/whisper-shortcut/releases), open it, and drag WhisperShortcut to your Applications folder.
 
-**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.29...v9.30
+**Full changelog:** https://github.com/mgsgde/whisper-shortcut/compare/v9.30...v9.31
