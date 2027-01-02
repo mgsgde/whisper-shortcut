@@ -1614,8 +1614,8 @@ class SpeechService {
     let screenshot: Data?
     /// Introduces the screenshot. Only meaningful when `screenshot` is non-nil.
     let screenshotLabel: String
-    /// Focused-field context for a compose turn. Request-only: conversation history stores the
-    /// selection, never this block.
+    /// Focused-field context for a compose or edit turn. Request-only: conversation history stores
+    /// the selection, never this block.
     let fieldBlock: String?
     /// Characters of field text in `fieldBlock`; 0 when `fieldBlock` is nil. For the usage log.
     let fieldContextChars: Int
@@ -1664,10 +1664,16 @@ class SpeechService {
     // Every other turn sends a front window only when the field is missing or short — and
     // never for a password field.
     let frontmostExcluded = FocusedFieldSnapshot.frontmostIsExcluded
-    let settingEnabled = DictationPreferences.screenshotInPromptModeEnabled
+    // Edit turns send screen context only after renewed selection consent. Compose turns keep
+    // the original opt-in.
+    let screenshotSettingOn = DictationPreferences.screenshotInPromptModeEnabled
+    let fieldTextSettingOn = promptSendsFocusedFieldTextEnabled()
+    let settingEnabled = screenshotSettingOn
+      && (isComposeTurn || PromptSelectionContextConsent.coversSelection(.windowImage))
     // Field text is opt-in: with it off, the payload never sees the field, and the window
     // decision treats the field as missing.
-    let fieldTextEnabled = promptSendsFocusedFieldTextEnabled()
+    let fieldTextEnabled = fieldTextSettingOn
+      && (isComposeTurn || PromptSelectionContextConsent.coversSelection(.fieldText))
     let field = PromptScreenContextDecision.effectiveField(fieldContext, fieldTextEnabled: fieldTextEnabled)
     let wantsFieldImage = fieldAllowsWindowImage && PromptScreenContextDecision.wantsWindowImage(
       isComposeTurn: isComposeTurn,
@@ -1698,7 +1704,11 @@ class SpeechService {
       DebugLogger.log("\(logPrefix): Screenshot dropped — model does not accept image input.")
     }
 
-    let fieldLabel = field.map { String($0.totalCount) } ?? "none"
+    let fieldCount = field?.contextCount(isComposeTurn: isComposeTurn)
+    let fieldLabel = fieldCount.map(String.init) ?? "none"
+    let selectionConsentPending = !isComposeTurn && (
+      (fieldTextSettingOn && !PromptSelectionContextConsent.coversSelection(.fieldText))
+        || (screenshotSettingOn && !PromptSelectionContextConsent.coversSelection(.windowImage)))
     let reason = Self.promptContextReason(
       screenshotSelectionMode: screenshotSelectionMode,
       isTemplate: promptTurnKind.isTemplate,
@@ -1707,9 +1717,10 @@ class SpeechService {
       settingEnabled: settingEnabled,
       modelAcceptsImages: modelAcceptsImages,
       supportsScreenshot: supportsScreenshot,
-      fieldCount: field?.totalCount,
+      fieldCount: fieldCount,
       imageLabel: imageLabel,
-      frontmostExcluded: frontmostExcluded)
+      frontmostExcluded: frontmostExcluded,
+      selectionConsentPending: selectionConsentPending)
     DebugLogger.log("\(logPrefix): PROMPT-CONTEXT: field=\(fieldLabel) image=\(imageLabel) reason=\(reason)")
     if screenshotSelectionMode && wantsScreenshot && modelAcceptsImages && screenshot == nil {
       if frontmostExcluded {
@@ -1747,11 +1758,10 @@ class SpeechService {
       fieldTextEnabled: fieldTextEnabled)
     let envelope = DictatePromptEnvelope(
       screenshot: screenshot,
-      screenshotLabel: screenshotSelectionMode
-        ? "Screenshot of the current screen. The text to edit is the currently selected/highlighted region:"
-        : "Front window of the app the user is writing in (context only, do not describe it):",
+      screenshotLabel: Self.promptScreenshotLabel(
+        screenshotSelectionMode: screenshotSelectionMode, isComposeTurn: isComposeTurn),
       fieldBlock: fieldBlock,
-      fieldContextChars: fieldBlock == nil ? 0 : (field?.totalCount ?? 0),
+      fieldContextChars: fieldBlock == nil ? 0 : (fieldCount ?? 0),
       selectionBlock: selectionBlock,
       history: history,
       systemPrompt: systemPrompt(logPrefix: logPrefix, clipboardContext: clipboardContext,
@@ -1767,6 +1777,17 @@ class SpeechService {
     return envelope
   }
 
+  /// Label that introduces the screenshot in the Dictate Prompt payload.
+  static func promptScreenshotLabel(screenshotSelectionMode: Bool, isComposeTurn: Bool) -> String {
+    if screenshotSelectionMode {
+      return "Screenshot of the current screen. The text to edit is the currently selected/highlighted region:"
+    }
+    if isComposeTurn {
+      return "Front window of the app the user is writing in (context only, do not describe it):"
+    }
+    return "Front window of the app the user is writing in. Context only. The text to edit is the SELECTED TEXT below. Use the window only when the voice instruction refers to it (\"like the bullet above\") and to match its format, names and terms. Never describe it, never return other text from it and never add facts from it that the instruction does not ask for:"
+  }
+
   /// Label for the one `PROMPT-CONTEXT` line. Counts and labels only.
   private static func promptContextReason(
     screenshotSelectionMode: Bool,
@@ -1778,14 +1799,15 @@ class SpeechService {
     supportsScreenshot: Bool,
     fieldCount: Int?,
     imageLabel: String,
-    frontmostExcluded: Bool
+    frontmostExcluded: Bool,
+    selectionConsentPending: Bool
   ) -> String {
     if screenshotSelectionMode {
       if frontmostExcluded { return "password-manager" }
       return imageLabel == "none" ? "screenshot-failed" : "screenshot-selection"
     }
     if isTemplate { return "template" }
-    if !isComposeTurn { return "edit" }
+    if !isComposeTurn && selectionConsentPending { return "selection-consent-pending" }
     if !fieldAllowsWindowImage { return "secure" }
     if !settingEnabled { return "setting-off" }
     if !modelAcceptsImages || !supportsScreenshot { return "no-image" }
@@ -2588,7 +2610,8 @@ class SpeechService {
   ///      the shared custom endpoint for that shape — then
   ///   2. send `system prompt + clipboard context + instruction` to the model and collect
   ///      the rewritten text via the streaming provider.
-  /// No screenshot/image is sent (these models are text-only).
+  /// No screenshot/image is sent (these models are text-only). Small on-device models
+  /// (local, MLX) also get no field context; the caller passes nil for those.
   private func executePromptWithLocal(
     audioURL: URL,
     clipboardContext: String?,
@@ -2737,9 +2760,10 @@ class SpeechService {
     }
 
     // Step 2: build the user turn (clipboard context + instruction) and prior history, in the
-    // Gemini-format `contents` the provider expects. `supportsScreenshot: false` — local text
-    // models can't read images in Phase 1 — which also means the screenshot-selection guards are
-    // correctly skipped rather than re-decided here.
+    // Gemini-format `contents` the provider expects. `supportsScreenshot: false` — these text
+    // models can't read images — which also means the screenshot-selection guards are
+    // correctly skipped rather than re-decided here. Small on-device models still receive
+    // `fieldContext: nil` from the caller.
     let envelope = try await buildPromptEnvelope(
       mode: mode,
       clipboardContext: clipboardContext,

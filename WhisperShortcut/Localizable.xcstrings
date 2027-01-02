@@ -29374,22 +29374,22 @@
         }
       }
     },
-    "When nothing is selected, sends a picture of the front window, never the whole screen, unless the text around the cursor already gives enough to go on. Never for password fields or password managers." : {
+    "Sends a picture of the front window, never the whole screen, unless the text around the cursor already gives enough to go on. Never for password fields or password managers." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist nichts markiert, wird ein Bild des vorderen Fensters gesendet, nie der ganze Bildschirm, außer der Text um den Cursor reicht bereits aus. Nie bei Passwortfeldern oder Passwort-Managern."
+            "value" : "Schickt ein Bild des vorderen Fensters mit, nie den ganzen Bildschirm, außer der Text um den Cursor reicht bereits aus. Nie bei Passwortfeldern oder Passwort-Managern."
           }
         }
       }
     },
-    "When nothing is selected, sends the text of the field you are writing in, up to 3,000 characters before the cursor and 1,000 after, so the result fits what is already there. Never from password fields or password managers." : {
+    "Sends the text of the field you are writing in, up to 3,000 characters before the cursor or selection and 1,000 after, so the result fits what is already there. Never from password fields or password managers." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist nichts markiert, wird der Text des Felds gesendet, in dem Sie schreiben: bis zu 3.000 Zeichen vor dem Cursor und 1.000 danach, damit das Ergebnis zum vorhandenen Text passt. Nie aus Passwortfeldern oder Passwort-Managern."
+            "value" : "Schickt den Text des Felds mit, in dem Sie schreiben, bis zu 3.000 Zeichen vor dem Cursor oder der Markierung und 1.000 danach, damit das Ergebnis zum vorhandenen Text passt. Nie aus Passwortfeldern oder Passwort-Managern."
           }
         }
       }
@@ -29414,12 +29414,12 @@
         }
       }
     },
-    "Each time you use Dictate Prompt with nothing selected, it reads up to 4,000 characters around the cursor in the app you are writing in and sends them, with that app's name, to your Dictate Prompt model. With a cloud model, that text goes to its provider.\n\nPassword fields and password managers are never read. You can turn this off here at any time." : {
+    "Each time you use Dictate Prompt, with or without a selection, it reads up to 4,000 characters around the cursor in the app you are writing in and sends them, with that app's name, to your Dictate Prompt model. With a cloud model, that text goes to its provider.\n\nPassword fields and password managers are never read. You can turn this off here at any time." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist nichts markiert, liest Dictate Prompt bei jeder Nutzung bis zu 4.000 Zeichen um den Cursor in der App, in der Sie schreiben, und schickt sie mit dem Namen der App an Ihr Dictate-Prompt-Modell. Bei einem Cloud-Modell geht der Text an dessen Anbieter.\n\nPasswortfelder und Passwort-Manager werden nie gelesen. Sie können das hier jederzeit wieder ausschalten."
+            "value" : "Dictate Prompt liest bei jeder Nutzung, mit oder ohne Markierung, bis zu 4.000 Zeichen um den Cursor in der App, in der Sie schreiben, und schickt sie mit dem Namen der App an Ihr Dictate-Prompt-Modell. Bei einem Cloud-Modell geht der Text an dessen Anbieter.\n\nPasswortfelder und Passwort-Manager werden nie gelesen. Sie können das hier jederzeit wieder ausschalten."
           }
         }
       }
@@ -29434,12 +29434,12 @@
         }
       }
     },
-    "When nothing is selected, Dictate Prompt can send a picture of the window you are writing in, never the whole screen, to your Dictate Prompt model. Everything visible in that window goes with it. With a cloud model, the picture goes to its provider.\n\nNever for password fields or password managers. You can turn this off here at any time." : {
+    "With or without a selection, Dictate Prompt can send a picture of the window you are writing in, never the whole screen, to your Dictate Prompt model. Everything visible in that window goes with it. With a cloud model, the picture goes to its provider.\n\nNever for password fields or password managers. You can turn this off here at any time." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ist nichts markiert, kann Dictate Prompt ein Bild des Fensters, in dem Sie schreiben, an Ihr Dictate-Prompt-Modell schicken, nie den ganzen Bildschirm. Alles, was in diesem Fenster sichtbar ist, geht mit. Bei einem Cloud-Modell geht das Bild an dessen Anbieter.\n\nNie bei Passwortfeldern oder Passwort-Managern. Sie können das hier jederzeit wieder ausschalten."
+            "value" : "Mit oder ohne Markierung kann Dictate Prompt ein Bild des Fensters, in dem Sie schreiben, an Ihr Dictate-Prompt-Modell schicken, nie den ganzen Bildschirm. Alles, was in dem Fenster zu sehen ist, geht mit. Bei einem Cloud-Modell geht das Bild an dessen Anbieter.\n\nNie bei Passwortfeldern oder Passwort-Managern. Sie können das hier jederzeit wieder ausschalten."
           }
         }
       }
@@ -32225,6 +32225,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wert ist unbekannt, ungültig oder auf diesem Mac nicht verfügbar."
+          }
+        }
+      }
+    },
+    "A picture of the front window" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bild des vorderen Fensters"
+          }
+        }
+      }
+    },
+    "Also Use With Selected Text…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch bei markiertem Text nutzen…"
+          }
+        }
+      }
+    },
+    "Only Without Selection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur ohne Markierung"
+          }
+        }
+      }
+    },
+    "Send context with selected text too?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontext auch bei markiertem Text mitschicken?"
+          }
+        }
+      }
+    },
+    "Text around the cursor, up to 4,000 characters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text um den Cursor, bis zu 4.000 Zeichen"
+          }
+        }
+      }
+    },
+    "Until now, Dictate Prompt sent this only when nothing was selected:\n\n%@\n\nIf you allow it, it is also sent when text is selected, so \"format this like the bullet above\" works. With a cloud model, it goes to its provider. Never for password fields or password managers.\n\nYou can change this in Settings → Dictate Prompt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisher hat Dictate Prompt das nur mitgeschickt, wenn nichts markiert war:\n\n%@\n\nWenn Sie es erlauben, geht es auch bei markiertem Text mit. Dann klappt zum Beispiel \"formatiere das wie den Stichpunkt davor\". Bei einem Cloud-Modell geht es an dessen Anbieter. Nie bei Passwortfeldern oder Passwort-Managern.\n\nSie können das unter Einstellungen → Dictate Prompt ändern."
+          }
+        }
+      }
+    },
+    "Used only when nothing is selected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt nur, wenn nichts markiert ist."
           }
         }
       }

@@ -133,6 +133,7 @@ class FullAppDelegate: NSObject, NSApplicationDelegate {
       // every keystroke, which would migrate an openrouter.ai URL mid-edit.
       OpenRouterChatPreferences.migrateCustomEndpointIfNeeded()
       CustomEndpointPreferences.migrateLegacyTranscriptionEndpointIfNeeded()
+      PromptSelectionContextConsent.migrateIfNeeded()
 
       // Adapt per-feature model selections to the API keys actually present, so a user with a single
       // provider's key gets that provider's models by default across every feature.

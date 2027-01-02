@@ -512,9 +512,9 @@ enum MCPSettingsCatalog {
   static func consentText(for id: String) -> String? {
     switch id {
     case "dictate_prompt.field_text_context":
-      return String(localized: "Each time you use Dictate Prompt with nothing selected, it reads up to 4,000 characters around the cursor in the app you are writing in and sends them, with that app's name, to your Dictate Prompt model. With a cloud model, that text goes to its provider.\n\nPassword fields and password managers are never read. You can turn this off here at any time.")
+      return String(localized: "Each time you use Dictate Prompt, with or without a selection, it reads up to 4,000 characters around the cursor in the app you are writing in and sends them, with that app's name, to your Dictate Prompt model. With a cloud model, that text goes to its provider.\n\nPassword fields and password managers are never read. You can turn this off here at any time.")
     case "dictate_prompt.screenshot_context":
-      return String(localized: "When nothing is selected, Dictate Prompt can send a picture of the window you are writing in, never the whole screen, to your Dictate Prompt model. Everything visible in that window goes with it. With a cloud model, the picture goes to its provider.\n\nNever for password fields or password managers. You can turn this off here at any time.")
+      return String(localized: "With or without a selection, Dictate Prompt can send a picture of the window you are writing in, never the whole screen, to your Dictate Prompt model. Everything visible in that window goes with it. With a cloud model, the picture goes to its provider.\n\nNever for password fields or password managers. You can turn this off here at any time.")
     default:
       return nil
     }
@@ -1340,6 +1340,9 @@ enum MCPSettingsCatalog {
       key: UserDefaultsKeys.promptSendsFocusedFieldText,
       defaultValue: SettingsDefaults.promptSendsFocusedFieldText,
       proposalOnly: true,
+      afterApply: { on in
+        if on { PromptSelectionContextConsent.grant(.fieldText, in: defaults) }
+      },
       consentText: consentText(for: "dictate_prompt.field_text_context")))
 
     // MARK: dictate_prompt.screenshot_context — on needs Screen Recording already granted.
@@ -1352,6 +1355,9 @@ enum MCPSettingsCatalog {
         deps.hasScreenRecordingPermission()
           ? nil
           : "Grant Screen Recording in Settings → Permissions first."
+      },
+      afterApply: { on in
+        if on { PromptSelectionContextConsent.grant(.windowImage, in: defaults) }
       },
       readValue: { DictationPreferences.screenshotInPromptModeEnabled(in: defaults) },
       consentText: consentText(for: "dictate_prompt.screenshot_context")))
