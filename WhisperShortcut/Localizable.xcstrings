@@ -11582,6 +11582,46 @@
         }
       }
     },
+    "Mac Sound Isn't Being Recorded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-Ton wird nicht aufgenommen"
+          }
+        }
+      }
+    },
+    "WhisperShortcut can't record the sound your Mac plays right now, so only your microphone is recorded. The other participants may be missing from the transcript." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WhisperShortcut kann den Ton Ihres Macs gerade nicht aufnehmen. Es wird nur Ihr Mikrofon aufgenommen, die anderen Teilnehmer fehlen möglicherweise im Transkript."
+          }
+        }
+      }
+    },
+    "Microphone only · Mac sound unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Mikrofon · Mac-Ton nicht verfügbar"
+          }
+        }
+      }
+    },
+    "Only your microphone is recorded, because the sound your Mac plays can't be captured right now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wird nur Ihr Mikrofon aufgenommen, weil der Ton Ihres Macs gerade nicht aufgenommen werden kann."
+          }
+        }
+      }
+    },
     "Headset · microphone + Mac sound" : {
       "localizations" : {
         "de" : {

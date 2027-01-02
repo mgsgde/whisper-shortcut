@@ -69,6 +69,11 @@ enum MeetingAudioRouting: Equatable, CustomStringConvertible {
     }
   }
 
+  /// The running meeting should record Mac sound and does not. False when no meeting records.
+  func isSystemAudioUnavailable(isCapturing: Bool, isRecording: Bool) -> Bool {
+    isRecording && mixesSystemAudio && !isCapturing
+  }
+
   var isManual: Bool {
     switch self {
     case .manualMix, .manualMicrophoneOnly: return true

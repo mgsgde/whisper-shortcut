@@ -62,6 +62,8 @@ final class LiveMeetingSession: NSObject {
   /// Shows the alert for a chunk that failed after its meeting ended. Tests capture it instead of
   /// opening a window; production leaves it nil.
   private let presentEndedMeetingAlert: ((String) -> Void)?
+  /// Shows the "Mac sound isn't being recorded" alert. Tests count it; production leaves it nil.
+  private let presentSystemAudioUnavailableAlert: (() -> Void)?
 
   init(
     transcribeChunk: @escaping (URL) async throws -> String,
@@ -75,7 +77,8 @@ final class LiveMeetingSession: NSObject {
     postProcessingCalls: PostProcessingCalls? = nil,
     presentEndedMeetingAlert: ((String) -> Void)? = nil,
     transcribeChunkPlain: ((URL) async throws -> String)? = nil,
-    speakerLabeler: MeetingSpeakerLabeler? = nil
+    speakerLabeler: MeetingSpeakerLabeler? = nil,
+    presentSystemAudioUnavailableAlert: (() -> Void)? = nil
   ) {
     self.transcribeChunk = transcribeChunk
     self.transcribeChunkPlain = transcribeChunkPlain
@@ -89,6 +92,7 @@ final class LiveMeetingSession: NSObject {
     self.postProcessingOverride = postProcessingOverride
     self.postProcessingCalls = postProcessingCalls
     self.presentEndedMeetingAlert = presentEndedMeetingAlert
+    self.presentSystemAudioUnavailableAlert = presentSystemAudioUnavailableAlert
     super.init()
     // The meeting bar's preference (automatic / always mix / microphone only) can change mid-meeting.
     audioPreferenceObserver = NotificationCenter.default.addObserver(
@@ -115,10 +119,14 @@ final class LiveMeetingSession: NSObject {
   /// The tap failed to start during this meeting. Reconcile must not start it again until the
   /// meeting starts over or the user changes the preference.
   private var systemAudioStartFailed = false
+  /// The tap came up at least once in this meeting, so the permission is not what is missing.
+  private var systemAudioTapHasRun = false
   private var didShowSystemAudioAlert = false
+  /// The last tap failed and none has come up since. While set, a new attempt is not reported as
+  /// capturing until it has actually started, so the meeting bar stays honest during retries.
+  private var systemAudioCaptureFailed = false
   /// A rebuild failure is not a permission failure, and the next route change may never come.
-  /// Three attempts per meeting (10s, 30s, 60s). A successful start is not observable here —
-  /// failure arrives later, success is silence — so the count is cleared only where
+  /// Three attempts per meeting (10s, 30s, 60s). The count is cleared only where
   /// `sessionGeneration` moves on.
   private var systemAudioRebuildAttempts = 0
   private var systemAudioRebuildRetry: DispatchWorkItem?
@@ -170,15 +178,23 @@ final class LiveMeetingSession: NSObject {
         if suspected { self?.showSystemAudioBlockedAlert() }
       }
     }
+    capture.onStarted = { [weak self, weak capture] in
+      guard let self, let capture, self.systemCapture === capture else { return }
+      self.systemAudioTapHasRun = true
+      self.systemAudioCaptureFailed = false
+      store.isCapturingSystemAudio = true
+    }
     // start() returns at once; the tap comes up off the main thread and a failure arrives via
     // onStartFailed. Never abort the meeting: it keeps recording from the microphone.
     capture.onStartFailed = { [weak self, weak capture] error in
       guard let self, let capture, self.systemCapture === capture else { return }
-      guard SystemAudioCaptureError.suggestsMissingPermission(error) else {
-        // The tap ran and only a rebuild after an output-device change failed. That says nothing
-        // about the permission, so no alert and no latch. A route change may never come, so a
+      self.systemAudioCaptureFailed = true
+      guard SystemAudioCaptureError.suggestsMissingPermission(error, tapHasRun: self.systemAudioTapHasRun)
+      else {
+        // Nothing here points at the permission (no output device, a device still settling, a
+        // failed rebuild), so no alert and no latch. A route change may never come, so a
         // bounded retry starts it again while this meeting is still recording.
-        DebugLogger.logError("LIVE-MEETING: System audio rebuild after a device change failed: \(error)")
+        DebugLogger.logError("LIVE-MEETING: System audio capture unavailable for now: \(error)")
         self.recorder?.systemAudio = nil
         self.systemCapture = nil
         store.isCapturingSystemAudio = false
@@ -195,7 +211,7 @@ final class LiveMeetingSession: NSObject {
     }
     systemCapture = capture
     recorder?.systemAudio = capture.buffer
-    store.isCapturingSystemAudio = true
+    store.isCapturingSystemAudio = !systemAudioCaptureFailed
     // A recovered tap must not leave the "system audio is blocked" banner up. Only tear-down
     // used to clear it, so a retry that actually started still looked failed.
     store.systemAudioSeemsBlocked = false
@@ -203,10 +219,11 @@ final class LiveMeetingSession: NSObject {
   }
 
   /// Arms the next rebuild retry for this meeting, or logs that the three attempts are used up.
-  private func scheduleSystemAudioRebuildRetry() {
+  func scheduleSystemAudioRebuildRetry() {
     let delays = Self.systemAudioRebuildRetryDelays
     guard systemAudioRebuildAttempts < delays.count else {
       DebugLogger.log("LIVE-MEETING: System audio rebuild retries exhausted for this meeting")
+      showSystemAudioUnavailableAlert()
       return
     }
     let delay = delays[systemAudioRebuildAttempts]
@@ -247,6 +264,7 @@ final class LiveMeetingSession: NSObject {
     recorder?.systemAudio = nil
     systemCapture?.stop()
     systemCapture = nil
+    systemAudioCaptureFailed = false
     let store = LiveMeetingTranscriptStore.shared
     store.isCapturingSystemAudio = false
     store.systemAudioSeemsBlocked = false
@@ -260,6 +278,21 @@ final class LiveMeetingSession: NSObject {
       title: "System Audio Is Off",
       retryAction: { PermissionStatusChecker.openSystemSettings(for: .screenRecording) },
       retryActionTitle: "Open System Settings",
+      showsSupport: false)
+  }
+
+  /// The retries are used up: the meeting goes on microphone-only, which the user has to know.
+  /// Not a permission problem, so no System Settings button. Shares the once-per-meeting latch.
+  private func showSystemAudioUnavailableAlert() {
+    guard !didShowSystemAudioAlert else { return }
+    didShowSystemAudioAlert = true
+    if let presentSystemAudioUnavailableAlert {
+      presentSystemAudioUnavailableAlert()
+      return
+    }
+    PopupNotificationWindow.showError(
+      "WhisperShortcut can't record the sound your Mac plays right now, so only your microphone is recorded. The other participants may be missing from the transcript.",
+      title: "Mac Sound Isn't Being Recorded",
       showsSupport: false)
   }
 
@@ -456,6 +489,8 @@ final class LiveMeetingSession: NSObject {
     SleepAssertion.begin(.meeting)
     didShowSystemAudioAlert = false
     systemAudioStartFailed = false
+    systemAudioTapHasRun = false
+    systemAudioCaptureFailed = false
     startOutputRouteMonitor()
 
     // Update state
